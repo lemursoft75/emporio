@@ -29,7 +29,7 @@ export const efecto = (edu: string) => EFECTO[edu] ?? EFECTO.Preparatoria
 export const estudios = (clave: string, dir = false) => elige(serie(clave)(), dir ? ESTUDIOS_DIR : ESTUDIOS)
 /** `p`: puesto, si es de dirección, gerencia o jefatura. */
 export function perfil(g: Estado, q: Empleado | Ejecutivo, p?: Puesto): Perfil {
-  const z = serie(p ? `${p}·${q.desde}` : `${(q as Empleado).id}·${q.nombre}`)
+  const z = serie(p ? `${p}·${q.desde}` : `${(q as Empleado).id}·${(q as Empleado).orig ?? q.nombre}`)
   let alta = p ? 30 + z() * 26 : 18 + z() ** 1.6 * 38, educacion = elige(z(), p ? ESTUDIOS_DIR : ESTUDIOS)
   if (q.edu) { educacion = q.edu; if (alta < 23 && educacion.startsWith('Licenciatura')) alta = 23 + (alta - 18) / 2 } else if (alta < 23 && educacion.startsWith('Licenciatura')) educacion = 'Preparatoria'
   const edad = Math.floor(alta + (g.dia - q.desde) / 360)

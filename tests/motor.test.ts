@@ -445,4 +445,8 @@ describe('estudios y contratación personalizada', () => {
     const [x, y] = R.enEmpresa(g, e).slice(-2); expect(x).toMatchObject({ nombre: 'Doña Lupita', img: 'data:x', edu }); expect(Pf.perfil(g, x).educacion).toBe(edu); expect(y.nombre).toBe(n); expect('img' in y).toBe(false); cuadra(g)
     R.crearPuesto(g, 'jef:comercial'); const c = g.rh.cand['jef:comercial']![0]; c.nombre = 'Beto'; c.img = 'data:y'; R.contratar(g, 'jef:comercial', 0); const j = g.rh.ej['jef:comercial']!; expect(j).toMatchObject({ nombre: 'Beto', img: 'data:y', foto: -1 }); const dir = g.rh.dir.foto; R.ponerFoto(g, 'jef:comercial', 3); R.ponerFoto(g, 'jef:comercial', -1); expect(j).toMatchObject({ foto: -1, img: 'data:y' }); expect(g.rh.dir.foto).toBe(dir)
   })
+  it('cambiar el nombre después no altera su perfil ni su historial', () => {
+    const { g, e } = con(); R.contratarVarios(g, e, 1); const q = R.enEmpresa(g, e).at(-1)!, n = q.nombre, a = Pf.perfil(g, q); q.actas = [5]
+    R.renombrar(q, 'Chayo'); R.renombrar(q, 'Rosario Uc'); expect(q).toMatchObject({ nombre: 'Rosario Uc', orig: n }); expect(Pf.perfil(g, q)).toEqual(a); expect(Pf.historial(q)).toHaveLength(1); R.renombrar(q, n); expect(Pf.perfil(g, q)).toEqual(a)
+  })
 })

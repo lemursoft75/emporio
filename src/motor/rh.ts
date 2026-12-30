@@ -19,7 +19,7 @@ export interface Ejecutivo extends Presion { nombre: string; foto: number; hab: 
 export interface Candidato { nombre: string; hab: number; pide: number; edu?: string; img?: string }
 export interface Empleado extends Presion { id: number; nombre: string; oficio: Oficio; emp: number; sueldo: number; hab: number; desde: number
   /** días en que se le levantó un acta */ actas?: number[]; /** conflictos en los que ha participado */ inc?: number
-  /** último día que no viene */ ausente?: number; /** hasta cuándo sigue de malas */ tenso?: number; /** día en que se irá sin avisar */ seVa?: number; /** ya aprovechó sus estudios al ascender */ prep?: boolean
+  /** último día que no viene */ ausente?: number; /** hasta cuándo sigue de malas */ tenso?: number; /** día en que se irá sin avisar */ seVa?: number; /** ya aprovechó sus estudios al ascender */ prep?: boolean; /** nombre con el que entró, si se lo cambiaron */ orig?: string
   /** relación sin resolver y cuándo vuelve a dar problemas */ amor?: { b?: number; pu?: Puesto; nombre?: string; dia: number } }
 export type Aspirante = Candidato
 export interface Baja { nombre: string; motivo: 'renuncia' | 'despido' | 'abandono' | 'causa' | 'interes'; pago: number; dia: number }
@@ -202,6 +202,8 @@ export function contratarVarios(g: Estado, e: Empresa, n: number) {
   while (k < n && g.co[0].caja >= c) { gasto(g, costoVacante(g)); alta(g, e, aspirante(g, oficioDe(e), e.ci)); k++ }
   return k
 }
+/** Cambia el nombre sin alterar su perfil: edad, estudios y demás siguen igual. */
+export function renombrar(q: Empleado, nombre: string) { if (nombre === q.nombre) return; q.orig ??= q.nombre; q.nombre = nombre }
 export function ascender(g: Estado, q: Empleado) {
   if (!q.prep) { q.prep = true; q.hab = Math.min(90, q.hab + efecto(perfil(g, q).educacion).asc) }
   q.oficio = 'encargado'; q.estres = 40; q.sueldo = Math.max(q.sueldo, Math.round((sueldoOficio(g, 'encargado', ciDe(g, q)) * g.rh.politica) / 50) * 50)

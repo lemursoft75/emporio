@@ -74,7 +74,7 @@ function agua(c: C, g: Estado, x: number, y: number) {
 function fila(c: C, g: Estado, sel: { x: number; y: number } | null, s: number, muestra: boolean) {
   for (let x = 0; x < M.N; x++) {
     const y = s - x; if (y < 0 || y >= M.N) continue
-    const t = g.mapa[M.idx(x, y)], X = mx(x, y), Y = my(x, y), e = g.emp.find(f => f.x === x && f.y === y)
+    const t = g.mapa[M.idx(x, y)], X = mx(x, y), Y = my(x, y), e = g.emp.find(f => f.ci === g.ciudad && f.x === x && f.y === y)
     if (t.t === 'agua') continue
     if (t.t === 'selva') { rombo(c, X, Y, 1.02, '#4c7a3c'); arbol(c, X - 13, Y + 2, 1.15); arbol(c, X + 13, Y, 0.95); if (t.c % 2) arbol(c, X, Y + 11, 1.25); continue }
     if (t.t === 'via') {
@@ -102,7 +102,7 @@ function rotulos(c: C, g: Estado, sel: { x: number; y: number } | null, z: numbe
   const f = Math.max(11, 13 / z); c.font = `700 ${f}px "Figtree Variable",sans-serif`; c.textAlign = 'center'; c.textBaseline = 'middle'
   rotulosVistos = []; if (z <= 0.55) return
   const elegida = (e: Empresa) => (sel && sel.x === e.x && sel.y === e.y ? 0 : 1 + e.co), puestos: number[][] = []
-  for (const e of [...g.emp].sort((p, q) => elegida(p) - elegida(q))) {
+  for (const e of M.locales(g).sort((p, q) => elegida(p) - elegida(q))) {
     const X = mx(e.x, e.y), Y = my(e.x, e.y) + B + f * 0.4, w = c.measureText(e.nombre).width + f
     if (puestos.some(([a, b, v]) => Math.abs(a - X) < (v + w) / 2 && Math.abs(b - Y) < f * 1.5)) continue
     puestos.push([X, Y, w]); rotulosVistos.push([X, Y, w, f * 1.5, e.x, e.y])
@@ -115,7 +115,7 @@ export function tocado(g: Estado, X: number, Y: number) {
   for (const [a, b, w, alto, x, y] of rotulosVistos) if (Math.abs(a - X) < w / 2 && Math.abs(b - Y) < alto / 2) return { x, y }
   for (let s = M.N * 2 - 2; s >= 0; s--) for (let x = Math.max(0, s - M.N + 1); x <= Math.min(s, M.N - 1); x++) {
     const y = s - x, dx = Math.abs(X - mx(x, y)); if (dx > A * 0.7) continue
-    const t = g.mapa[M.idx(x, y)], e = g.emp.find(f => f.x === x && f.y === y); if (!e && t.t !== 'edificio') continue
+    const t = g.mapa[M.idx(x, y)], e = g.emp.find(f => f.ci === g.ciudad && f.x === x && f.y === y); if (!e && t.t !== 'edificio') continue
     const k = e ? KE : KC, pie = my(x, y) + B * k * (1 - dx / A), techo = my(x, y) + B * k - altoDe(e ? local(e) : casa(g, t, x, y), 2 * A * k) * 0.78
     if (Y <= pie && Y >= techo) return { x, y }
   }
@@ -167,6 +167,6 @@ export function Mapa({ g, tic, sel, tocar, muestra = false }: { muestra?: boolea
     antes.current ??= { x: s.x, y: s.y }
     s.x = mx(sel.x, sel.y); s.y = my(sel.x, sel.y) + (s.h * 0.32) / s.z; pide.current()
   }, [sel?.x, sel?.y])
-  useEffect(() => { pide.current() }, [g, g.emp.length, sel, tic])
+  useEffect(() => { pide.current() }, [g, g.ciudad, g.emp.length, sel, tic])
   return <canvas ref={ref} className="mapa" role="img" aria-label="Mapa de la ciudad. También puedes gestionar tus empresas desde la pestaña Empresas." />
 }

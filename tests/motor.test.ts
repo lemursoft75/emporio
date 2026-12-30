@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import * as M from '../src/motor/motor'
 import * as R from '../src/motor/rh'
 import * as S from '../src/motor/socios'
-import { administrar, jugar } from './bot'
+import { administrar, administrarRed, jugar } from './bot'
 import { CIUDADES, CONSUMO, P } from '../src/motor/datos'
 
 const cuadra = (g: M.Estado) => { for (const c of g.co) { const b = M.balance(g, c.id); expect(Math.abs(b.activos - b.deuda - b.capital - b.retenidas)).toBeLessThan(1) } }
@@ -10,7 +10,7 @@ const lote = (g: M.Estado, t: any) => { let r: any, best = 1e9; for (let y = 0; 
 /** Abre sin importar dinero ni requisitos, con el personal necesario. */
 const abrir = (g: M.Estado, t: any, ps: string[]) => {
   const s = lote(g, t), c = g.co[0], antes = c.caja; c.caja = 1e9
-  const falsas = t === 'tienda' ? [] : Array.from({ length: 10 }, () => ({ co: 0, tipo: 'tienda', hist: [1, 1, 1], u: [], x: -1, y: -1 }) as any); if (t === 'granja') falsas.push({ co: 0, tipo: 'fabrica', hist: [], u: [], x: -1, y: -1 })
+  const falsas = t === 'tienda' ? [] : Array.from({ length: 10 }, () => ({ co: 0, tipo: 'tienda', ci: g.ciudad, hist: [1, 1, 1], u: [], x: -1, y: -1 }) as any); if (t === 'granja') falsas.push({ co: 0, tipo: 'fabrica', ci: g.ciudad, hist: [], u: [], x: -1, y: -1 })
   g.emp.push(...falsas); const e = M.construir(g, 0, t, s.x, s.y, ps)!; g.emp = g.emp.filter(q => !falsas.includes(q))
   R.contratarVarios(g, e, t === 'tienda' ? 2 : R.necesita(g, e)); const puesto = 1e9 - c.caja; c.caja = antes; c.capital += puesto; return e
 }
@@ -150,4 +150,37 @@ describe('talleres y compras', () => {
     const t = g.mapa.map((_, i) => [i % M.N, Math.floor(i / M.N)]).filter(([x, y]) => M.seRenta(g, x, y)), l = t.find(([x, y]) => M.yaListo(g, x, y))!, n = t.find(([x, y]) => !M.yaListo(g, x, y))!
     expect(M.costoObra(g, 'tienda', n[0], n[1]) - M.costoObra(g, 'tienda', l[0], l[1])).toBeGreaterThan(100_000)
   })
+})
+describe('cuatro ciudades en una partida', () => {
+  /** Red con tres tiendas que ganan en Mérida y una en Cancún. */
+  const red = () => {
+    const g = M.nuevaPartida('merida', 'X', 5); for (let i = 0; i < 3; i++) abrir(g, 'tienda', ['pan', 'embutidos']).hist = [9, 9, 9]
+    g.co[0].caja += 3e6; g.co[0].capital += 3e6; expect(M.abrirPlaza(g, 'cancun')).toBe(true); const lejana = M.en(g, 'cancun', () => abrir(g, 'tienda', ['pan', 'embutidos'])); return { g, lejana }
+  }
+  it('abrir plaza pide tres tiendas con ganancias y dinero', () => {
+    const g = M.nuevaPartida('merida', 'X', 5); g.co[0].caja = g.co[0].capital = 5e6; expect(M.abrirPlaza(g, 'cancun')).toBe(false)
+    M.ir(g, 'cancun'); const s = M.sitio(g, 'tienda')!; expect(M.construir(g, 0, 'tienda', s.x, s.y, ['pan'])).toBeNull()
+  })
+  it('ir y volver no cambia nada', () => {
+    const { g } = red(), a = JSON.stringify([g.mapa, g.mkt, g.ev]); for (const id of ['cancun', 'campeche', 'villahermosa', 'merida']) M.ir(g, id); expect(JSON.stringify([g.mapa, g.mkt, g.ev])).toBe(a); expect(Object.keys(g.plazas)).toHaveLength(3)
+  })
+  it('ver otra ciudad no altera la simulación', () => {
+    const { g } = red(), b = JSON.parse(JSON.stringify(g)) as M.Estado; M.ir(b, 'cancun'); correr(g, 200); correr(b, 200); expect(b.ciudad).toBe('cancun'); M.ir(b, 'merida')
+    expect(M.balance(b, 0)).toEqual(M.balance(g, 0)); expect(b.mkt).toEqual(g.mkt)
+  })
+  it('cada ciudad tiene su mercado y el rival compite en las dos; todo cuadra', () => {
+    const { g, lejana } = red(); correr(g, 120); expect(lejana.u[1]!.sal).toBeGreaterThan(0); expect(g.emp.some(e => e.co === 1 && e.ci === 'cancun')).toBe(true); cuadra(g)
+    const h = g.co[0].hist.at(-1)!; expect(h.neta + h.l.depreciacion - h.dInv - h.capex + h.dDeuda + h.dSocio).toBeCloseTo(h.dCaja, 0)
+  })
+  it('una dirección regional mejora las tiendas donde no está el dueño', () => {
+    const { g, lejana } = red(); R.abrirPuestos(g); const antes = R.mando(g, lejana), m = R.merma(g, lejana); expect(R.descuidada(g, 'cancun')).toBe(true); expect(R.contratar(g, 'reg:cancun', 2)).toBe(true)
+    expect(R.mando(g, lejana)).toBeGreaterThan(antes * 1.1); expect(R.merma(g, lejana)).toBeLessThan(m); expect(R.descuidada(g, 'merida')).toBe(false); correr(g, 90); cuadra(g)
+  })
+  it('un taller surte a otra ciudad con flete de carretera, y el del rival no', () => {
+    const { g, lejana } = red(); const t = abrir(g, 'taller', ['pan']), o = M.proveedores(g, lejana, 'pan').find(q => q.e === t)!; expect(o).toBeTruthy(); expect(o.flete).toBeGreaterThan(M.proveedores(g, g.emp[0], 'pan').find(q => q.e === t)!.flete)
+    correr(g, 90); expect(lejana.u[1]!.s.c).toBeLessThan(M.en(g, 'cancun', () => M.precioImportacion(g, 'pan'))); cuadra(g); t.co = 1; expect(M.proveedores(g, lejana, 'pan').some(q => q.e === t)).toBe(false); t.co = 0
+  })
+  it('la red cuadra durante 12 años desde cualquier ciudad y llega a las cuatro', () => {
+    for (const c of CIUDADES) { const g = M.nuevaPartida(c.id, 'X', 77); for (let m = 0; m < 288 && !g.fin; m++) { administrarRed(g); correr(g, 15); if (m % 8 === 0) cuadra(g) } expect(g.fin).toBeFalsy(); expect(g.abiertas.length).toBeGreaterThanOrEqual(c.id === 'campeche' ? 2 : 4); cuadra(g) }
+  }, 60000)
 })

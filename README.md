@@ -32,3 +32,7 @@ Cada plaza tiene su dificultad, temporadas, riesgo y capital (`CIUDADES` en `dat
 La primera tienda en Mérida sigue una guía de abarrotes: ventas de 240 a 380 mil al mes, margen de 16 a 22 %, renta de unos 6,500 e inventario de unos 135 mil, con 15,000 para el dueño. Lo vigilan las pruebas.
 
 Cada tienda debe dejar de 12 a 20 mil libres al mes. Los talleres (empacadora, botanas, panadería) pierden si surten a una sola tienda y ganan con abarrotes vecinos o con tres tiendas propias.
+
+## Varias ciudades
+
+Una partida incluye las cuatro ciudades. `Estado.ciudad` es la que está en uso y `plazas` guarda las demás; `ir` cambia de ciudad y `en` hace algo en otra y regresa. La caja, el crédito, la marca y el equipo son de toda la compañía. Requisitos y costo de abrir una plaza: `PLAZA`, en `datos.ts`; distancias: `KM`.

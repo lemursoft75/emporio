@@ -14,6 +14,22 @@ const signo = (v: number) => (v < -0.5 ? 'mal' : 'bien')
 
 const Lista = ({ r }: { r: { txt: string; ok: boolean }[] }) => <ul className="reqs">{r.map(q => <li key={q.txt} className={q.ok ? 'si' : ''}>{q.txt}</li>)}</ul>
 
+// ---------- Ciudades ----------
+/** Nombre de la ciudad de una empresa, cuando operas en varias. */
+export const donde = (g: Estado, e: Empresa) => (g.abiertas.length > 1 ? M.ciudadId(e.ci).nombre : '')
+export function Ciudades({ g, ir }: { g: Estado; ir: (id: string) => void }) {
+  return <div className="ciudades" role="group" aria-label="Ciudad en el mapa">{D.CIUDADES.map(c => { const ab = g.abiertas.includes(c.id), n = g.emp.filter(e => e.co === 0 && e.ci === c.id).length
+    return <button key={c.id} aria-pressed={g.ciudad === c.id} aria-label={`${c.nombre}, ${ab ? `${n} ${n === 1 ? 'empresa' : 'empresas'}` : 'sin abrir'}`} className={ab ? '' : 'nueva'} onClick={() => ir(c.id)}>{c.nombre}{ab && n > 0 && <b>{n}</b>}</button> })}</div>
+}
+export function Plaza({ g, cambio, aviso, cerrar }: Ctx) {
+  const c = M.ciudad(g), k = M.costoPlaza(g), r = M.requisitosPlaza(g), cerca = [...g.abiertas].sort((a, b) => D.km(a, c.id) - D.km(b, c.id))[0], des = D.DESASTRES[c.id]
+  return <><h2>Llegar a {c.nombre}</h2><p>{c.texto}</p>
+    <dl><dt>Dificultad</dt><dd>{c.dificultad}</dd><dt>Crecimiento</dt><dd>{c.crecimiento}</dd><dt>Riesgo</dt><dd>{c.riesgo}{des ? `, ${des.nombre.toLowerCase()}` : ''}</dd><dt>Por carretera desde {M.ciudadId(cerca).nombre}</dt><dd>{D.km(cerca, c.id)} km</dd><dt>Abrir una tienda ahí</dt><dd>{corta(M.costoSucursal(g))}</dd></dl>
+    <h3>Para abrir la plaza necesitas</h3><Lista r={r} />
+    <p className="nota">La caja, el crédito y tu marca son de toda la compañía. Tus talleres y fábricas pueden surtir a otra ciudad pagando el flete por carretera. Necesitarás una dirección regional: donde no estás tú ni nadie a cargo, las tiendas venden 12 % menos.</p>
+    <div className="pie"><button className="principal" disabled={r.some(q => !q.ok)} onClick={() => { if (M.abrirPlaza(g)) { cambio(); cerrar(); aviso(`Ya operas en ${c.nombre}. Renta un local para abrir ahí tu primera tienda.`) } }}>Abrir plaza por {corta(k)}</button></div></>
+}
+
 // ---------- Terreno o local ----------
 export function Terreno({ x, y, ...c }: Ctx & { x: number; y: number }) {
   const { g } = c, t = g.mapa[M.idx(x, y)], ci = M.ciudad(g), renta = M.seRenta(g, x, y)
@@ -58,7 +74,7 @@ export function VistaEmpresa({ e, ...c }: Ctx & { e: Empresa }) {
   const { g } = c, mia = e.co === 0, [i, setI] = useState<number | null>(null), [ask, setAsk] = useState(false)
   const ult = e.hist.at(-1), ls = M.enlaces(e), u = i === null ? null : e.u[i]
   return <>
-    <h2>{e.nombre}</h2>
+    <h2>{e.nombre}</h2>{donde(g, e) && <p className="nota">{donde(g, e)}{mia && RH.descuidada(g, e.ci) ? '. Sin ti y sin dirección regional vende 12 % menos.' : ''}</p>}
     <p>{mia ? `Mes en curso: ` : `De ${g.co[e.co].nombre}. Mes en curso: `}<b className={signo(M.resultado(e.mes))}>{plata(M.resultado(e.mes))}</b>{ult !== undefined && <> · Mes pasado: <b className={signo(ult)}>{plata(ult)}</b></>}</p>
     <div className="plano">
       <svg viewBox="0 0 300 300" preserveAspectRatio="none" aria-hidden="true">{ls.map(([a, b]) => <line key={a + '-' + b} x1={(a % 3) * 100 + 50} y1={((a / 3) | 0) * 100 + 50} x2={(b % 3) * 100 + 50} y2={((b / 3) | 0) * 100 + 50} />)}</svg>
@@ -124,7 +140,7 @@ function Editor({ g, cambio, aviso, e, i, u, mia }: Ctx & { e: Empresa; i: numbe
     </>}
     {mia && u.t === 'compra' && u.p && <><h4>Proveedor</h4><div className="lista">
       <button aria-pressed={u.prov === 'auto'} onClick={() => { u.prov = 'auto'; cambio() }}><span>Automático</span><small>primero lo tuyo, luego lo más conveniente</small></button>
-      {M.proveedores(g, e, u.p).slice(0, 6).map(o => { const id = o.e ? o.e.id : 'imp' as const; return <button key={id} aria-pressed={u.prov === id} onClick={() => { u.prov = id; cambio() }}><span>{o.e ? o.e.nombre : 'Importador'}</span><small>{precio(o.precio)} más {precio(o.flete)} de flete · {o.u && !o.u.s.q ? 'sin existencias' : `calidad ${Math.round(o.ql)}`}</small></button> })}
+      {M.proveedores(g, e, u.p).slice(0, 6).map(o => { const id = o.e ? o.e.id : 'imp' as const; return <button key={id} aria-pressed={u.prov === id} onClick={() => { u.prov = id; cambio() }}><span>{o.e ? o.e.nombre + (o.e.ci !== e.ci ? `, desde ${M.ciudadId(o.e.ci).nombre}` : '') : 'Importador'}</span><small>{precio(o.precio)} más {precio(o.flete)} de flete · {o.u && !o.u.s.q ? 'sin existencias' : `calidad ${Math.round(o.ql)}`}</small></button> })}
     </div></>}
     {mia && u.t === 'publicidad' && <><h4>Gasto diario</h4><div className="fila precio"><button onClick={() => { u.gasto = Math.max(0, Math.round((u.gasto - 100 * g.pl) / 10) * 10); cambio() }} aria-label="Gastar menos">−</button><b>{plata(u.gasto)}</b><button onClick={() => { u.gasto = Math.min(3000 * M.factorNivel(u.nv) * g.pl, Math.round((u.gasto + 100 * g.pl) / 10) * 10); cambio() }} aria-label="Gastar más">+</button></div><p className="nota">Se reparte entre las Ventas vecinas y construye tu marca poco a poco.</p></>}
     {mia && <div className="fila">
@@ -141,7 +157,8 @@ export function Empresas({ g, abrir }: Ctx) {
   const [co, setCo] = useState(0), es = g.emp.filter(e => e.co === co)
   return <><h2>Empresas</h2><div className="seg">{g.co.map(c => <button key={c.id} aria-pressed={co === c.id} onClick={() => setCo(c.id)}>{c.nombre}</button>)}</div>
     {!es.length && <p>{co ? 'Todavía no ha abierto nada.' : 'Aún no tienes empresas. Vuelve al mapa y toca un edificio con letrero rosa.'}</p>}
-    <div className="lista">{es.map(e => { const v = e.hist.at(-1) ?? M.resultado(e.mes), mal = !co && e.u.some((_, i) => M.problema(e, i)); return <button key={e.id} onClick={() => abrir(e)}><span className="fila izq"><Glifo n={e.tipo} /><span>{e.nombre}</span>{mal && <span className="mal"><Glifo n="alerta" s={18} /></span>}</span><span className="fila izq mini">{[...new Set(e.u.filter(u => u?.t === (e.tipo === 'tienda' ? 'venta' : 'produccion') && u.p).map(u => u!.p!))].map(p => <Icono key={p} p={p} s={24} />)}<b className={signo(v)}>{corta(v)}</b></span></button> })}</div>
+    {D.CIUDADES.filter(c => es.some(e => e.ci === c.id)).map(c => { const aqui = es.filter(e => e.ci === c.id), tot = aqui.reduce((a, e) => a + (e.hist.at(-1) ?? M.resultado(e.mes)), 0); return <Fragment key={c.id}>{g.abiertas.length > 1 && <h3 className="partido">{c.nombre} <b className={signo(tot)}>{corta(tot)}</b></h3>}
+    <div className="lista">{aqui.map(e => { const v = e.hist.at(-1) ?? M.resultado(e.mes), mal = !co && e.u.some((_, i) => M.problema(e, i)); return <button key={e.id} onClick={() => abrir(e)}><span className="fila izq"><Glifo n={e.tipo} /><span>{e.nombre}</span>{mal && <span className="mal"><Glifo n="alerta" s={18} /></span>}</span><span className="fila izq mini">{[...new Set(e.u.filter(u => u?.t === (e.tipo === 'tienda' ? 'venta' : 'produccion') && u.p).map(u => u!.p!))].map(p => <Icono key={p} p={p} s={24} />)}<b className={signo(v)}>{corta(v)}</b></span></button> })}</div></Fragment> })}
     {!!es.length && !co && <p>{es.filter(e => e.tipo === 'tienda' && M.rentable(e)).length} de tus tiendas dan ganancia. Con 10, y 10 millones en caja, puedes construir una fábrica.</p>}
     {!!es.length && <p className="nota">Resultado del último mes cerrado, o del mes en curso si es nueva.</p>}</>
 }
@@ -153,7 +170,7 @@ function Temporada({ g }: { g: Estado }) {
 }
 export function Mercado({ g }: Ctx) {
   const [p, setP] = useState<string | null>(null)
-  return <><h2>Mercado</h2><p>Quién le vende a la ciudad. Toca un producto para ver sus números.</p>
+  return <><h2>{g.abiertas.length > 1 || !g.abiertas.includes(g.ciudad) ? `Mercado de ${M.ciudad(g).nombre}` : 'Mercado'}</h2><p>{!g.abiertas.includes(g.ciudad) && 'Aún no operas aquí. '}Quién le vende a la ciudad. Toca un producto para ver sus números.</p>
     <Temporada g={g} />
     <p className="claves"><i className="yo" /> {g.co[0].nombre} <i className="el" /> {g.co[1].nombre} <i className="lo" /> Comercio local</p>
     <div className="lista">{D.CONSUMO.map(d => { const m = g.mkt[d.id], on = p === d.id; return <div key={d.id}><button aria-expanded={on} onClick={() => setP(on ? null : d.id)}><Icono p={d.id} s={32} /><span className="cuota"><span>{d.nombre}<b>{pct(m.v[0])}</b></span><i><i className="yo" style={{ width: m.v[0] * 100 + '%' }} /><i className="el" style={{ width: m.v[1] * 100 + '%' }} /></i></span></button>
@@ -192,7 +209,7 @@ export function Finanzas({ g, cambio, aviso }: Ctx) {
     <Linea v={c.hist.map(h => h.patrimonio)} />
     <div className="cifras"><div><b>{corta(b.patrimonio)}</b><span>patrimonio</span></div><div><b>{corta(b.caja)}</b><span>caja</span></div><div><b>{corta(b.deuda)}</b><span>deuda</span></div></div>
     <Salud g={g} />
-    <h3>Crédito</h3><p>Interés del {pct(M.ciudad(g).interes * RH.efectos(g, 0).interes)} al año. {lim > 0 ? `El banco te presta hasta ${corta(lim)}.` : 'El banco presta a negocios con al menos un año de ventas y patrimonio.'}{lim > 0 && M.tiendasDe(g, 0).filter(M.rentable).length < 2 ? ' Con dos tiendas estables te prestaría más del doble.' : ''}</p>
+    <h3>Crédito</h3><p>Interés del {pct(M.sede(g).interes * RH.efectos(g, 0).interes)} al año. {lim > 0 ? `El banco te presta hasta ${corta(lim)}.` : 'El banco presta a negocios con al menos un año de ventas y patrimonio.'}{lim > 0 && M.tiendasDe(g, 0).filter(M.rentable).length < 2 ? ' Con dos tiendas estables te prestaría más del doble.' : ''}</p>
     <div className="fila"><button disabled={c.deuda >= lim} onClick={() => { const m = M.prestamo(g, 0, monto); cambio(); aviso(`Recibiste ${plata(m)}.`) }}>Pedir {corta(monto)}</button><button disabled={c.deuda < 1 || c.caja < 1} onClick={() => { const m = M.prestamo(g, 0, -monto); cambio(); aviso(`Pagaste ${plata(-m)}.`) }}>Pagar {corta(Math.min(monto, c.deuda || monto))}</button></div>
     <Socio g={g} cambio={cambio} aviso={aviso} />
     <h3>Estados financieros</h3>

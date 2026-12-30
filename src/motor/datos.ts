@@ -110,6 +110,13 @@ export const COSTO_PRODUCIR = 0.54
 export const COSTO_TALLER = 0.67
 /** Energía, empaque y proceso por unidad, sin insumos. */
 export const proceso = (p: Producto, parte = COSTO_PRODUCIR) => p.ref * (1 - p.margen) * parte - Object.entries(p.receta ?? {}).reduce((a, [m, n]) => a + P[m].ref * n, 0)
+/** Expandirse a otra ciudad: tiendas con ganancias que hacen falta y costo de trámites, viajes y bodega. */
+export const PLAZA = { tiendas: 3, costo: 80_000 }
+/** Kilómetros aproximados por carretera. */
+const KM: Record<string, number> = { 'campeche-merida': 177, 'cancun-merida': 309, 'merida-villahermosa': 560, 'campeche-cancun': 480, 'campeche-villahermosa': 385, 'cancun-villahermosa': 870 }
+export const km = (a: string, b: string) => (a === b ? 0 : KM[[a, b].sort().join('-')])
+/** En carretera, estos kilómetros cuestan lo mismo que una calle de reparto en la ciudad. */
+export const KM_CALLE = 20
 export const COSTO_CULTIVO = 0.62
 export const FLETE = 0.0025
 export const IMPUESTO = 0.3

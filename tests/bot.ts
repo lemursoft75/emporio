@@ -2,7 +2,7 @@
 import * as M from '../src/motor/motor'
 import * as R from '../src/motor/rh'
 import * as S from '../src/motor/socios'
-export function administrar(g: M.Estado, socio: boolean, deuda = false) {
+export function administrar(g: M.Estado, socio: boolean, deuda = false, construye = true) {
   const c = g.co[0], es = () => g.emp.filter(e => e.co === 0 && e.tipo === 'tienda')
   if (R.pagoRelativo(g) < 0.99 && es().length >= 2) R.ponerPolitica(g, 1)
   for (const e of es()) {
@@ -18,8 +18,9 @@ export function administrar(g: M.Estado, socio: boolean, deuda = false) {
   const trim = c.hist.slice(-6).reduce((a, h) => a + h.neta, 0) / 6, sano = !es().length || (trim > 8000 * g.pl && c.hist.length >= 6)
   if (es().length >= 8) for (const p of R.PUESTOS) if (c.caja > 300_000 * g.pl) R.contratar(g, p.id, 1)
   if (socio && S.listo(g) && S.buscarSocio(g)) S.aceptar(g, 2)
-  for (const e of es()) if (!e.seguro && M.ciudad(g).robo > 1.5 && c.caja > 110_000 * g.pl) M.asegurar(g, e)
+  for (const e of es()) if (!e.seguro && M.ciudadId(e.ci).robo > 1.5 && c.caja > 110_000 * g.pl) M.asegurar(g, e)
   for (const e of es()) if (!e.empaca && c.caja > 90_000 * g.pl && e.u.some(u => u?.t === 'venta' && (u.p === 'granos' || u.p === 'botanas'))) M.empacar(g, e)
+  if (!construye) return
   const s = M.sitio(g, 'tienda'); if (!s) return
   const ps = M.surtido(g); let k = M.costoTotal(g, 'tienda', s.x, s.y, ps) + (es().length ? 110_000 : 60_000) * g.pl * (es().length ? M.ciudad(g).inversion : 0.5)
   if (deuda && es().filter(M.rentable).length >= 2 && sano && es().length && trim * 14 > k && c.caja < k && c.caja + M.limiteCredito(g, 0) - c.deuda > k) M.prestamo(g, 0, k - c.caja + 1)
@@ -36,4 +37,12 @@ export function jugar(ciudad: string, semilla: number, socio: boolean, deuda = f
     if (n >= 10) break
   }
   return { g, hitos }
+}
+/** Igual que `administrar`, pero abre las demás ciudades y pone dirección regional. */
+export function administrarRed(g: M.Estado, deuda = false, regional = true) {
+  const mias = (id: string) => g.emp.filter(e => e.co === 0 && e.ci === id).length, c = g.co[0]
+  const falta = Object.keys(g.plazas).concat(g.ciudad).filter(id => !g.abiertas.includes(id))[0]
+  if (falta && g.abiertas.every(id => mias(id) >= 3) && c.caja > M.costoPlaza(g, falta) + 520_000 * M.ciudadId(falta).inversion * g.pl) M.abrirPlaza(g, falta)
+  M.ir(g, [...g.abiertas].sort((a, b) => mias(a) - mias(b))[0]); administrar(g, false, deuda, !(falta && g.abiertas.every(id => mias(id) >= 5)))
+  if (regional) for (const p of g.rh.abiertos) if (p.startsWith('reg:') && c.caja > 60_000) R.contratar(g, p, 1)
 }

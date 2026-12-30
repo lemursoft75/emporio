@@ -10,7 +10,7 @@ import f3 from '../retratos/3.jpg'
 import f4 from '../retratos/4.jpg'
 import f5 from '../retratos/5.jpg'
 import { Glifo } from './iconos'
-import { Aspirantes, type Ctx } from './Paneles'
+import { Aspirantes, donde, type Ctx } from './Paneles'
 import { corta, pct, plata } from './util'
 
 const FOTOS = [f1, f2, f3, f4, f5]
@@ -22,7 +22,7 @@ const Iniciales = ({ n }: { n: string }) => <span className="inic" aria-hidden="
 const Barra = ({ v }: { v: number }) => <i className="barra ancha"><i style={{ width: v + '%' }} /></i>
 
 export function Equipo(c: Ctx) {
-  const { g, cambio, abrir } = c, r = g.rh, [tab, setTab] = useState(0), [sel, setSel] = useState<'dir' | Puesto | null>(() => R.vacantes(g)[0] ?? null)
+  const { g, cambio, abrir } = c, r = g.rh, [tab, setTab] = useState(0), [sel, setSel] = useState<'dir' | Puesto | null>(() => g.rh.abiertos.find(p => !g.rh.ej[p]) ?? null), regs = r.abiertos.filter(p => p.startsWith('reg:'))
   const es = g.emp.filter(e => e.co === 0), nomina = es.reduce((a, e) => a + R.nominaEmpresa(g, e), 0) + R.nominaDireccion(g), meta = R.climaMeta(g)
   const grupos = [['Tiendas, a cargo de Comercial', es.filter(e => e.tipo === 'tienda')], ['Talleres, fábricas y granjas, a cargo de Operaciones', es.filter(e => e.tipo !== 'tienda')]] as const
   return <>
@@ -35,6 +35,7 @@ export function Equipo(c: Ctx) {
       <button className="puesto jefe" aria-pressed={sel === 'dir'} onClick={() => setSel(sel === 'dir' ? null : 'dir')}><Retrato n={r.dir.foto} s={84} /><b>{r.dir.nombre}</b>{r.dir.nombre !== 'Dirección general' && <span>Dirección general</span>}</button>
       <div className="ramas">{R.PUESTOS.map(p => { const e = r.ej[p.id], ab = r.abiertos.includes(p.id); return <div key={p.id}><button className={'puesto' + (e ? '' : ab ? ' vacante' : ' cerrado')} aria-pressed={sel === p.id} onClick={() => setSel(sel === p.id ? null : p.id)}>
         {e ? <Retrato n={e.foto} s={60} /> : <span className="hueco"><Glifo n={ab ? 'mas' : 'equipo'} s={24} /></span>}<b>{e ? e.nombre : ab ? 'Vacante' : `Con ${p.desde} empresas`}</b><span>{p.corto}</span></button></div> })}</div>
+      {regs.length > 0 && <><h4 className="regt">Direcciones regionales</h4><div className="regs">{regs.map(id => { const e = r.ej[id], d = R.datosPuesto(id); return <button key={id} className={'puesto' + (e ? '' : ' vacante')} aria-pressed={sel === id} onClick={() => setSel(sel === id ? null : id)}>{e ? <Retrato n={e.foto} s={60} /> : <span className="hueco"><Glifo n="mas" s={24} /></span>}<b>{e ? e.nombre : 'Vacante'}</b><span>{d.corto}</span></button> })}</div></>}
     </div>
     {sel === null && <p className="nota">Toca un puesto para ver a la persona, cambiar su retrato o contratar.</p>}
     {sel === 'dir' && <section className="editor"><h3>Tú diriges {g.co[0].nombre}</h3><label className="et" htmlFor="ed-dir">Nombre</label><input id="ed-dir" className="campo borde" maxLength={26} autoComplete="off" value={r.dir.nombre} onChange={ev => { r.dir.nombre = ev.target.value; cambio() }} /><ElegirRetrato id="dir" valor={r.dir.foto} elegir={n => { R.ponerFoto(g, 'dir', n); cambio() }} /><MiSueldo {...c} /></section>}
@@ -45,7 +46,7 @@ export function Equipo(c: Ctx) {
     <label className="op"><input id="auto-sueldo" type="checkbox" checked={r.auto} onChange={ev => { r.auto = ev.target.checked; cambio() }} /> Ajustar cada trimestre los sueldos de dirección al tamaño del negocio</label>
     <h3>Personal por empresa</h3>
     {!es.length && <p>Estás tú y nadie más. Cuando abras tu primera tienda podrás contratar.</p>}
-    {grupos.map(([t, l]) => l.length > 0 && <div key={t}><h4>{t}</h4><div className="lista">{l.map(e => { const q = R.enEmpresa(g, e), j = r.dueno === e.id ? r.dir.nombre : q.find(p => p.oficio === 'encargado')?.nombre; return <button key={e.id} onClick={() => abrir(e)}><span className="fila izq"><Iniciales n={j ?? '?'} /><span>{e.nombre}<small className="bloque">{j ? `A cargo: ${j}` : 'Sin encargado'}</small></span></span><span className="der"><b className={q.length < R.necesita(g, e) ? 'mal' : ''}>{q.length} de {R.necesita(g, e)}</b><small className="bloque">{corta(R.nominaEmpresa(g, e))} al mes</small></span></button> })}</div></div>)}
+    {grupos.map(([t, l]) => l.length > 0 && <div key={t}><h4>{t}</h4><div className="lista">{l.map(e => { const q = R.enEmpresa(g, e), j = r.dueno === e.id ? r.dir.nombre : q.find(p => p.oficio === 'encargado')?.nombre; return <button key={e.id} onClick={() => abrir(e)}><span className="fila izq"><Iniciales n={j ?? '?'} /><span>{e.nombre}<small className="bloque">{donde(g, e) && donde(g, e) + '. '}{j ? `A cargo: ${j}` : 'Sin encargado'}</small></span></span><span className="der"><b className={q.length < R.necesita(g, e) ? 'mal' : ''}>{q.length} de {R.necesita(g, e)}</b><small className="bloque">{corta(R.nominaEmpresa(g, e))} al mes</small></span></button> })}</div></div>)}
     </>}
   </>
 }
@@ -75,10 +76,10 @@ function Nomina({ g, cambio, aviso, abrir }: Ctx) {
     {es.length > 1 && <><label className="et" htmlFor="filtro">Ver</label><select id="filtro" className="campo borde" value={f} onChange={ev => setF(+ev.target.value)}><option value={0}>Todas las empresas</option>{es.map(e => <option key={e.id} value={e.id}>{e.nombre}</option>)}</select></>}
     <h3>Registro de nómina</h3>
     <div className="lista"><div className="reg"><Iniciales n={r.dir.nombre} /><span className="g1">{r.dir.nombre}<small className="bloque">Dirección general{es.find(e => e.id === r.dueno) ? `, atiende ${es.find(e => e.id === r.dueno)!.nombre}` : ''}</small></span><b>{plata(R.sueldoDirector(g))}</b></div>
-      {R.PUESTOS.map(p => r.ej[p.id] && <div className="reg" key={p.id}><Iniciales n={r.ej[p.id]!.nombre} /><span className="g1">{r.ej[p.id]!.nombre}<small className="bloque">{p.nombre}</small></span><b>{plata(r.ej[p.id]!.sueldo)}</b></div>)}
-      {lista.map(p => { const e = es.find(x => x.id === p.emp)!, on = q === p.id, alto = R.riesgo(g, p); return <div key={p.id}><button aria-expanded={on} onClick={() => { setQ(on ? null : p.id); setAsk(false) }}><span className="fila izq"><Iniciales n={p.nombre} /><span>{p.nombre}<small className="bloque">{NOMBRE_OFICIO[p.oficio]}, {e.nombre}</small></span></span><b>{plata(p.sueldo)}</b></button>
+      {(Object.keys(r.ej) as Puesto[]).map(R.datosPuesto).map(p => r.ej[p.id] && <div className="reg" key={p.id}><Iniciales n={r.ej[p.id]!.nombre} /><span className="g1">{r.ej[p.id]!.nombre}<small className="bloque">{p.nombre}</small></span><b>{plata(r.ej[p.id]!.sueldo)}</b></div>)}
+      {lista.map(p => { const e = es.find(x => x.id === p.emp)!, on = q === p.id, alto = R.riesgo(g, p); return <div key={p.id}><button aria-expanded={on} onClick={() => { setQ(on ? null : p.id); setAsk(false) }}><span className="fila izq"><Iniciales n={p.nombre} /><span>{p.nombre}<small className="bloque">{NOMBRE_OFICIO[p.oficio]}, {e.nombre}{donde(g, e) && `, ${donde(g, e)}`}</small></span></span><b>{plata(p.sueldo)}</b></button>
         {on && <div className="ficha"><dl><dt>Habilidad</dt><dd>{Math.round(p.hab)} / 100</dd><dt>Antigüedad</dt><dd>{antig(p.desde)}</dd><dt>Riesgo de que renuncie este mes</dt><dd className={alto > 0.04 ? 'mal' : ''}>{pct(alto)}</dd><dt>Si renuncia pagas</dt><dd>{plata(R.finiquito(g, p))}</dd><dt>Si lo despides pagas</dt><dd className="mal">{plata(R.indemnizacion(g, p))}</dd></dl>
-          {es.length > 1 && <><label className="et" htmlFor="mover">Trabaja en</label><select id="mover" className="campo borde" value={p.emp} onChange={ev => { const n = es.find(x => x.id === +ev.target.value)!; p.emp = n.id; if (p.oficio !== 'encargado') p.oficio = R.oficioDe(n); cambio(); aviso(`${p.nombre} pasa a ${n.nombre}.`) }}>{es.map(x => <option key={x.id} value={x.id}>{x.nombre}</option>)}</select></>}
+          {es.filter(x => x.ci === e.ci).length > 1 && <><label className="et" htmlFor="mover">Trabaja en</label><select id="mover" className="campo borde" value={p.emp} onChange={ev => { const n = es.find(x => x.id === +ev.target.value)!; p.emp = n.id; if (p.oficio !== 'encargado') p.oficio = R.oficioDe(n); cambio(); aviso(`${p.nombre} pasa a ${n.nombre}.`) }}>{es.filter(x => x.ci === e.ci).map(x => <option key={x.id} value={x.id}>{x.nombre}</option>)}</select></>}
           {ask ? <><p>Despedir a {p.nombre} cuesta {plata(R.indemnizacion(g, p))} y baja el clima laboral.</p><div className="fila"><button className="peligro" onClick={() => { R.despedirEmpleado(g, p); setQ(null); setAsk(false); cambio(); aviso(`${p.nombre} ya no trabaja aquí.`) }}>Sí, despedir</button><button onClick={() => setAsk(false)}>Cancelar</button></div></>
             : <div className="fila"><button onClick={() => { p.sueldo = Math.round(p.sueldo * 1.05 / 50) * 50; cambio() }}>Subir sueldo 5 %</button>{p.oficio !== 'encargado' && <button onClick={() => { R.ascender(g, p); cambio(); aviso(`${p.nombre} queda a cargo de ${e.nombre}.`) }}>Ascender a encargado</button>}<button onClick={() => setAsk(true)}>Despedir</button></div>}</div>}</div> })}</div>
     {!r.gente.length && <p>Todavía no tienes empleados: solo estás tú.</p>}
@@ -87,9 +88,9 @@ function Nomina({ g, cambio, aviso, abrir }: Ctx) {
   </>
 }
 function Direccion({ g, cambio, aviso, p }: Ctx & { p: Puesto }) {
-  const d = R.PUESTOS.find(q => q.id === p)!, r = g.rh, e = r.ej[p], [ask, setAsk] = useState(false), caja = g.co[0].caja
+  const d = R.datosPuesto(p), r = g.rh, e = r.ej[p], [ask, setAsk] = useState(false), caja = g.co[0].caja
   if (!r.abiertos.includes(p)) return <section className="editor"><h3>{d.nombre}</h3><p>{d.texto}</p><p>Este puesto se abre cuando tengas {d.desde} empresas. Hoy tienes {g.emp.filter(q => q.co === 0).length}.</p></section>
-  if (!e) return <section className="editor"><h3>{d.nombre}: elige a quién contratar</h3><p>{d.texto} Mientras siga vacante, gastas 3 % más y el clima empeora.</p>
+  if (!e) return <section className="editor"><h3>{d.nombre}: elige a quién contratar</h3><p>{d.texto} {p.startsWith('reg:') ? 'Mientras siga vacante, ahí vendes 12 % menos.' : 'Mientras siga vacante, gastas 3 % más y el clima empeora.'}</p>
     <div className="cands">{(r.cand[p] ?? []).map((q, i) => <div key={i}><Iniciales n={q.nombre} /><div><b>{q.nombre}</b><small>Habilidad {q.hab} · {plata(q.pide)} al mes</small><Barra v={q.hab} /></div><button onClick={() => { if (R.contratar(g, p, i)) { cambio(); aviso(`${q.nombre} se une a tu equipo.`) } }}>Contratar</button></div>)}</div>
     <button disabled={caja < R.costoBusqueda(g)} onClick={() => { R.otrosCandidatos(g, p); cambio() }}>Buscar otros candidatos por {corta(R.costoBusqueda(g))}</button></section>
   const m = R.sueldoMercado(g, p, e.hab)

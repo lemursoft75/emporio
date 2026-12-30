@@ -13,10 +13,10 @@ import * as E from './estres'
 export type Puesto = 'operaciones' | 'comercial' | 'rh' | 'finanzas' | 'compras' | 'logistica' | 'control' | 'dg' | `reg:${string}` | `ger:${string}` | `jef:${string}`
 export interface DatosPuesto { id: Puesto; nombre: string; corto: string; desde: number; base: number; texto: string }
 /** Lo que se lleva de estrés cada mando. */
-export interface Presion { /** 0 a 100 */ estres?: number; /** último día en que pidió ayuda */ alerta?: number; /** último aumento */ subida?: number; /** meses seguidos al límite */ agotado?: number; /** reportes en su expediente */ hist?: Reporte[]; /** estudios con los que entró */ edu?: string; /** foto que subió el jugador */ img?: string }
+export interface Presion { /** 0 a 100 */ estres?: number; /** último día en que pidió ayuda */ alerta?: number; /** último aumento */ subida?: number; /** meses seguidos al límite */ agotado?: number; /** reportes en su expediente */ hist?: Reporte[]; /** estudios con los que entró */ edu?: string; /** foto que subió el jugador */ img?: string; /** ya se eligieron su nombre y su foto: no se pueden cambiar */ fijo?: boolean }
 export interface Ejecutivo extends Presion { nombre: string; foto: number; hab: number; sueldo: number; desde: number; quejas: number }
 /** Antes de contratar, el jugador puede cambiar `nombre` y poner `img`. */
-export interface Candidato { nombre: string; hab: number; pide: number; edu?: string; img?: string }
+export interface Candidato { nombre: string; hab: number; pide: number; edu?: string; img?: string; /** retrato elegido, solo mandos */ foto?: number; /** empresa que publicó la vacante */ en?: number }
 export interface Empleado extends Presion { id: number; nombre: string; oficio: Oficio; emp: number; sueldo: number; hab: number; desde: number
   /** días en que se le levantó un acta */ actas?: number[]; /** conflictos en los que ha participado */ inc?: number
   /** último día que no viene */ ausente?: number; /** hasta cuándo sigue de malas */ tenso?: number; /** día en que se irá sin avisar */ seVa?: number; /** ya aprovechó sus estudios al ascender */ prep?: boolean; /** nombre con el que entró, si se lo cambiaron */ orig?: string
@@ -184,17 +184,19 @@ function aspirante(g: Estado, o: Oficio, ci: string): Aspirante {
   const nombre = `${de(PERSONAS)} ${de(APELLIDOS)} ${de(APELLIDOS)}`, edu = estudios(`${nombre}·${hab}·${g.dia}`)
   return { nombre, hab, edu, pide: Math.round((sueldoOficio(g, o, ci) * g.rh.politica * (0.94 + hab / 800) * efecto(edu).pide) / 50) * 50 }
 }
-/** Publica la vacante: llegan tres aspirantes. */
-export function publicar(g: Estado, e: Empresa) {
-  if (g.co[0].caja < costoVacante(g)) return false
-  gasto(g, costoVacante(g)); g.rh.aspira = [0, 1, 2].map(() => aspirante(g, oficioDe(e), e.ci)); return true
+/** Publica `n` vacantes: llegan dos aspirantes más que lugares. Los de otras empresas siguen esperando. */
+export function publicar(g: Estado, e: Empresa, n = 1) {
+  const k = costoVacante(g) * n; if (g.co[0].caja < k) return false
+  gasto(g, k); const otros = (g.rh.aspira ?? []).filter(a => a.en !== e.id && mias(g).some(f => f.id === a.en))
+  g.rh.aspira = [...Array.from({ length: n + 2 }, () => ({ ...aspirante(g, oficioDe(e), e.ci), en: e.id })), ...otros]; return true
 }
-function alta(g: Estado, e: Empresa, a: Aspirante) {
-  gasto(g, costoAlta(g)); g.rh.gente.push({ id: g.rh.sig++, nombre: a.nombre, oficio: oficioDe(e), emp: e.id, sueldo: a.pide, hab: a.hab, desde: g.dia, edu: a.edu, ...(a.img ? { img: a.img } : {}) })
+export const aspirantes = (g: Estado, e: Empresa) => (g.rh.aspira ?? []).filter(a => a.en === e.id)
+function alta(g: Estado, e: Empresa, a: Aspirante, fijo = false) {
+  gasto(g, costoAlta(g)); g.rh.gente.push({ id: g.rh.sig++, nombre: a.nombre, oficio: oficioDe(e), emp: e.id, sueldo: a.pide, hab: a.hab, desde: g.dia, edu: a.edu, ...(a.img ? { img: a.img } : {}), ...(fijo ? { fijo } : {}) })
 }
 export function contratarAspirante(g: Estado, e: Empresa, i: number) {
   const a = g.rh.aspira?.[i]; if (!a || g.co[0].caja < costoAlta(g)) return false
-  alta(g, e, a); g.rh.aspira!.splice(i, 1); return true
+  alta(g, e, a, true); g.rh.aspira!.splice(i, 1); return true
 }
 /** Contrata a varias personas sin entrevistar. */
 export function contratarVarios(g: Estado, e: Empresa, n: number) {
@@ -203,7 +205,17 @@ export function contratarVarios(g: Estado, e: Empresa, n: number) {
   return k
 }
 /** Cambia el nombre sin alterar su perfil: edad, estudios y demás siguen igual. */
-export function renombrar(q: Empleado, nombre: string) { if (nombre === q.nombre) return; q.orig ??= q.nombre; q.nombre = nombre }
+function renombrar(q: Empleado, nombre: string) { if (nombre === q.nombre) return; q.orig ??= q.nombre; q.nombre = nombre }
+/** Elige de una vez el nombre y la foto de alguien que ya está en la compañía. Solo se puede una vez. */
+export function fijar(g: Estado, q: Empleado | Ejecutivo | Dueno, x: { nombre: string; img?: string; foto?: number }) {
+  const n = x.nombre.trim().replace(/\s+/g, ' '); if (q.fijo || !n) return false
+  if ('oficio' in q) renombrar(q, n)
+  else { q.nombre = n; q.foto = x.img ? -1 : x.foto !== undefined && !ocupados(g, q).includes(x.foto) ? x.foto : q.foto }
+  if (x.img) q.img = x.img; else delete q.img
+  q.fijo = true; return true
+}
+/** Retratos que ya usa alguien más. */
+export const ocupados = (g: Estado, yo?: Ejecutivo | Dueno) => [g.rh.dir, ...ejes(g)].filter(o => o !== yo && o.foto >= 0).map(o => o.foto)
 export function ascender(g: Estado, q: Empleado) {
   if (!q.prep) { q.prep = true; q.hab = Math.min(90, q.hab + efecto(perfil(g, q).educacion).asc) }
   q.oficio = 'encargado'; q.estres = 40; q.sueldo = Math.max(q.sueldo, Math.round((sueldoOficio(g, 'encargado', ciDe(g, q)) * g.rh.politica) / 50) * 50)
@@ -272,17 +284,10 @@ export function otrosCandidatos(g: Estado, p: Puesto) {
 const pagar = gasto
 export function contratar(g: Estado, p: Puesto, i: number) {
   const c = g.rh.cand[p]?.[i]; if (!c || g.rh.ej[p] || !disponible(g, p)) return false
-  const usados = [g.rh.dir.foto, ...ejes(g).map(e => e.foto)]
-  const foto = c.img ? -1 : Array.from({ length: RETRATOS }, (_, k) => k).find(k => !usados.includes(k)) ?? -1
-  g.rh.ej[p] = { nombre: c.nombre, foto, hab: c.hab, sueldo: c.pide, desde: g.dia, quejas: 0, estres: 30, edu: c.edu, ...(c.img ? { img: c.img } : {}) }
+  const usados = ocupados(g)
+  const foto = c.img ? -1 : c.foto !== undefined && c.foto >= 0 && !usados.includes(c.foto) ? c.foto : Array.from({ length: RETRATOS }, (_, k) => k).find(k => !usados.includes(k)) ?? -1
+  g.rh.ej[p] = { nombre: c.nombre, foto, hab: c.hab, sueldo: c.pide, desde: g.dia, quejas: 0, estres: 30, fijo: true, edu: c.edu, ...(c.img ? { img: c.img } : {}) }
   delete g.rh.cand[p]; return true
-}
-/** Asigna un retrato; si alguien más lo tiene, lo intercambian. */
-export function ponerFoto(g: Estado, quien: 'dir' | Puesto, foto: number) {
-  const yo = quien === 'dir' ? g.rh.dir : g.rh.ej[quien]; if (!yo) return
-  const otro = [g.rh.dir, ...ejes(g)].find(o => o !== yo && o.foto === foto)
-  if (otro && foto >= 0) otro.foto = yo.foto
-  yo.foto = foto
 }
 /** Habilidad que suma un curso, según los estudios. */
 export const puntosCurso = (g: Estado, p: Puesto) => efecto(perfil(g, g.rh.ej[p]!, p).educacion).curso

@@ -92,25 +92,26 @@ export function VistaEmpresa({ e, ...c }: Ctx & { e: Empresa }) {
   </>
 }
 function Personal({ g, cambio, aviso, e }: Ctx & { e: Empresa }) {
-  const q = RH.enEmpresa(g, e), n = RH.necesita(g, e), soy = g.rh.dueno === e.id, faltan = n - q.length, valor = M.precioSuelo(g, e.x, e.y), caja = g.co[0].caja, uno = RH.costoVacante(g) + RH.costoAlta(g)
+  const q = RH.enEmpresa(g, e), n = RH.necesita(g, e), soy = g.rh.dueno === e.id, faltan = n - q.length, valor = M.precioSuelo(g, e.x, e.y), caja = g.co[0].caja
   return <section className="editor">
     <h3>Personal <small>{q.length} {q.length === 1 ? 'persona' : 'personas'}{soy ? ' y tú' : ''}</small></h3>
     {!q.length && !soy ? <p className="mal">Nadie atiende aquí: no {e.tipo === 'tienda' ? 'vende' : 'produce'}.</p> : faltan > 0 ? <p className="mal">{faltan === 1 ? 'Falta 1 persona' : `Faltan ${faltan} personas`} para {e.tipo === 'tienda' ? 'atender a todos los clientes' : 'producir a toda su capacidad'}.</p> : <p>El personal alcanza para lo que se {e.tipo === 'tienda' ? 'vende' : 'produce'}.</p>}
     {!RH.conMando(g, e) && q.length > 0 && <p className="nota">Sin ti y sin supervisor se atiende 12 % peor y sube la merma. Asciende a alguien en Equipo, Nómina.</p>}
     <Aspirantes g={g} cambio={cambio} aviso={aviso} e={e} />
-    <div className="fila">{e.tipo === 'tienda' && !soy && <button onClick={() => { g.rh.dueno = e.id; cambio(); aviso(`Ahora atiendes ${e.nombre}.`) }}>Atender yo esta tienda</button>}
-      {faltan > 1 && <button disabled={caja < uno} onClick={() => { const k = RH.contratarVarios(g, e, faltan); cambio(); aviso(`Contrataste a ${k} personas.`) }}>Contratar {faltan} sin entrevista por {corta(uno * faltan)}</button>}</div>
+    <div className="fila">{e.tipo === 'tienda' && !soy && <button onClick={() => { g.rh.dueno = e.id; cambio(); aviso(`Ahora atiendes ${e.nombre}.`) }}>Atender yo esta tienda</button>}</div>
     {e.tipo === 'tienda' && <><h3>Seguridad</h3>{e.seguro ? <p>Con cámaras y control de inventario pierdes {pct(RH.merma(g, e))} de la venta en merma y robo.</p> : <><p>Hoy pierdes {pct(RH.merma(g, e))} de la venta en merma, robo y limpieza. Con cámaras, rejas y conteo bajaría a {pct(RH.merma(g, { ...e, seguro: true }))}, por {plata(D.SEGURIDAD.mes * g.pl)} al mes.</p><button disabled={caja < D.SEGURIDAD.costo * g.pl} onClick={() => { if (M.asegurar(g, e)) { cambio(); aviso('Seguridad instalada.') } }}>Instalar por {corta(D.SEGURIDAD.costo * g.pl)}</button></>}</>}
     {e.tipo === 'tienda' && <><h3>Trastienda</h3>{e.empaca ? <p>Empacas granos y botanas a granel: te cuestan {pct(D.EMPACAR.ahorro)} menos.</p> : <><p>Con selladora, báscula y bolsas empacas tú los granos y las botanas, y te cuestan {pct(D.EMPACAR.ahorro)} menos.</p>{e.u.some(u => u?.t === 'venta' && u.p && D.EMPACAR.productos.includes(u.p)) ? <button disabled={caja < D.EMPACAR.costo * g.pl} onClick={() => { if (M.empacar(g, e)) { cambio(); aviso('Ya empacas en la trastienda.') } }}>Equipar por {corta(D.EMPACAR.costo * g.pl)}</button> : <p className="nota">Esta tienda no vende ninguno de los dos.</p>}</>}</>}
     {e.rentado && <><h3>Local rentado</h3><p>Pagas {plata(M.rentaMes(g, e.x, e.y))} al mes. Comprarlo cuesta {corta(valor)} menos tu depósito.</p>{caja >= D.CAJA_COMPRAR ? <button disabled={caja < valor - e.suelo} onClick={() => { if (M.comprarLocal(g, e)) { cambio(); aviso('El local ya es tuyo: no pagas más renta.') } }}>Comprar por {corta(valor - e.suelo)}</button> : <p className="nota">Podrás comprar cuando tengas 1.5 millones de pesos en caja.</p>}</>}
   </section>
 }
 export function Aspirantes({ g, cambio, aviso, e }: Pick<Ctx, 'g' | 'cambio' | 'aviso'> & { e: Empresa }) {
-  const [ve, setVe] = useState(false), a = g.rh.aspira, caja = g.co[0].caja
+  const a = RH.aspirantes(g, e), caja = g.co[0].caja, faltan = RH.necesita(g, e) - RH.enEmpresa(g, e).length, k = RH.costoVacante(g)
+  const publica = (n: number) => { if (RH.publicar(g, e, n)) { cambio(); aviso(`Llegaron ${n + 2} candidatos para ${e.nombre}.`) } }
   return <>
-    {ve && a && a.length > 0 && <div className="cands">{a.map((q, i) => <Aspira key={`${q.hab}-${q.pide}-${i}`} id={`asp-${i}`} g={g} q={q} no={caja < RH.costoAlta(g)} cambio={cambio} contratar={() => { if (RH.contratarAspirante(g, e, i)) { cambio(); aviso(`${q.nombre} entra a ${e.nombre}. Alta y capacitación: ${plata(RH.costoAlta(g))}.`) } }} />)}</div>}
-    <button disabled={caja < RH.costoVacante(g)} onClick={() => { if (RH.publicar(g, e)) { setVe(true); cambio() } }}>{ve ? 'Publicar otra vez' : 'Publicar vacante'} por {plata(RH.costoVacante(g))}</button>
-    <p className="nota">Llegan tres aspirantes; antes de contratar puedes cambiarles el nombre y ponerles foto. Quien tiene más estudios aprende más rápido, pero pide un poco más. Contratar suma {plata(RH.costoAlta(g))} de alta y capacitación, y cada sueldo lleva {Math.round(D.CARGA * 100)} % de prestaciones.</p>
+    {a.length > 0 && <div className="cands">{a.map((q, i) => <Aspira key={`${q.hab}-${q.pide}-${i}`} id={`asp-${i}`} g={g} q={q} no={caja < RH.costoAlta(g)} cambio={cambio} contratar={() => { if (RH.contratarAspirante(g, e, g.rh.aspira!.indexOf(q))) { cambio(); aviso(`${q.nombre} entra a ${e.nombre}. Alta y capacitación: ${plata(RH.costoAlta(g))}.`) } }} />)}</div>}
+    <div className="fila"><button disabled={caja < k} onClick={() => publica(1)}>{a.length ? 'Buscar otros candidatos' : 'Publicar vacante'} por {plata(k)}</button>
+      {faltan > 1 && !a.length && <button disabled={caja < k * faltan} onClick={() => publica(faltan)}>Publicar {faltan} vacantes por {plata(k * faltan)}</button>}</div>
+    <p className="nota">Por una vacante llegan tres candidatos, y uno más por cada vacante extra. Antes de contratar puedes cambiarles el nombre y ponerles foto; después quedan fijos. Quien tiene más estudios aprende más rápido, pero pide un poco más. Contratar suma {plata(RH.costoAlta(g))} de alta y capacitación, y cada sueldo lleva {Math.round(D.CARGA * 100)} % de prestaciones.</p>
   </>
 }
 function Celda({ e, u, k, on, mia, tocar }: { e: Empresa; u: Unidad | null; k: number; on: boolean; mia: boolean; tocar: () => void }) {

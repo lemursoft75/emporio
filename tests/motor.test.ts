@@ -443,10 +443,18 @@ describe('estudios y contratación personalizada', () => {
   it('el nombre y la foto elegidos llegan a la nómina; sin cambios, todo queda igual', () => {
     const { g, e } = con(); R.publicar(g, e); const [a, b] = g.rh.aspira!, n = b.nombre; a.nombre = 'Doña Lupita'; a.img = 'data:x'; const edu = a.edu; R.contratarAspirante(g, e, 0); R.contratarAspirante(g, e, 0)
     const [x, y] = R.enEmpresa(g, e).slice(-2); expect(x).toMatchObject({ nombre: 'Doña Lupita', img: 'data:x', edu }); expect(Pf.perfil(g, x).educacion).toBe(edu); expect(y.nombre).toBe(n); expect('img' in y).toBe(false); cuadra(g)
-    R.crearPuesto(g, 'jef:comercial'); const c = g.rh.cand['jef:comercial']![0]; c.nombre = 'Beto'; c.img = 'data:y'; R.contratar(g, 'jef:comercial', 0); const j = g.rh.ej['jef:comercial']!; expect(j).toMatchObject({ nombre: 'Beto', img: 'data:y', foto: -1 }); const dir = g.rh.dir.foto; R.ponerFoto(g, 'jef:comercial', 3); R.ponerFoto(g, 'jef:comercial', -1); expect(j).toMatchObject({ foto: -1, img: 'data:y' }); expect(g.rh.dir.foto).toBe(dir)
+    R.crearPuesto(g, 'jef:comercial'); const c = g.rh.cand['jef:comercial']![0]; c.nombre = 'Beto'; c.img = 'data:y'; R.contratar(g, 'jef:comercial', 0); const j = g.rh.ej['jef:comercial']!; expect(j).toMatchObject({ nombre: 'Beto', img: 'data:y', foto: -1 });
   })
-  it('cambiar el nombre después no altera su perfil ni su historial', () => {
-    const { g, e } = con(); R.contratarVarios(g, e, 1); const q = R.enEmpresa(g, e).at(-1)!, n = q.nombre, a = Pf.perfil(g, q); q.actas = [5]
-    R.renombrar(q, 'Chayo'); R.renombrar(q, 'Rosario Uc'); expect(q).toMatchObject({ nombre: 'Rosario Uc', orig: n }); expect(Pf.perfil(g, q)).toEqual(a); expect(Pf.historial(q)).toHaveLength(1); R.renombrar(q, n); expect(Pf.perfil(g, q)).toEqual(a)
+  it('nombre y foto se eligen una sola vez, sin alterar el perfil', () => {
+    const { g, e } = con(); R.contratarVarios(g, e, 1); const q = R.enEmpresa(g, e).at(-1)!, n = q.nombre, a = Pf.perfil(g, q); expect(q.fijo).toBeUndefined(); expect(R.fijar(g, q, { nombre: '  ' })).toBe(false)
+    expect(R.fijar(g, q, { nombre: ' Rosario  Uc ', img: 'data:x' })).toBe(true); expect(q).toMatchObject({ nombre: 'Rosario Uc', orig: n, img: 'data:x', fijo: true }); expect(Pf.perfil(g, q)).toEqual(a); expect(R.fijar(g, q, { nombre: 'Otra' })).toBe(false); expect(q.nombre).toBe('Rosario Uc')
+    R.publicar(g, e); R.contratarAspirante(g, e, 0); const z = R.enEmpresa(g, e).at(-1)!; expect(z.fijo).toBe(true); expect(R.fijar(g, z, { nombre: 'Otra' })).toBe(false)
+    const d = g.rh.dir; R.crearPuesto(g, 'jef:comercial'); g.rh.cand['jef:comercial']![0].foto = d.foto; R.contratar(g, 'jef:comercial', 0); const j = g.rh.ej['jef:comercial']!; expect(j.foto).not.toBe(d.foto); expect(R.fijar(g, j, { nombre: 'Otro' })).toBe(false); const f = d.foto; expect(R.fijar(g, d, { nombre: 'Ana', foto: j.foto })).toBe(true); expect(d).toMatchObject({ nombre: 'Ana', foto: f }); expect(R.fijar(g, d, { nombre: 'Eva' })).toBe(false)
+  })
+  it('cada empresa tiene sus candidatos, y uno más por vacante extra', () => {
+    const { g, e } = con(), f = abrir(g, 'tienda', ['pan', 'granos']), caja = g.co[0].caja; expect(R.publicar(g, e, 3)).toBe(true); expect(g.co[0].caja).toBeCloseTo(caja - 3 * R.costoVacante(g), 5); expect(R.aspirantes(g, e)).toHaveLength(5); R.publicar(g, f); expect(R.aspirantes(g, e)).toHaveLength(5); expect(R.aspirantes(g, f)).toHaveLength(3); R.publicar(g, e); expect(R.aspirantes(g, e)).toHaveLength(3); cuadra(g)
+  })
+  it('cuando alguien se va sin avisar puedes buscar candidatos', () => {
+    const { g, e } = con(), n = R.enEmpresa(g, e).length, c = { id: 900, tipo: 'abandono', emp: e.id, a: 777, nombre: 'Luis', sueldo: 9000, dia: g.dia, txt: '', justo: false } as C.Caso; g.rh.casos.push(c); expect(C.decidir(g, c, 'candidatos')).toContain('Luis'); expect(R.aspirantes(g, e)).toHaveLength(3); expect(R.enEmpresa(g, e)).toHaveLength(n); expect(g.rh.casos).not.toContain(c); cuadra(g)
   })
 })

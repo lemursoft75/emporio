@@ -17,7 +17,7 @@ export const MODOS: { id: Modo; nombre: string; cada: number; texto: string }[] 
 export const modoDe = (g: Estado) => MODOS.find(m => m.id === g.modo)!
 export const tocaConsejo = (g: Estado) => !g.fin && g.dia > 0 && g.dia % (30 * modoDe(g).cada) === 0
 
-export type Destino = { t: 'terreno'; ci: string; x: number; y: number; tipo: D.Tipo; ps: string[] } | { t: 'empresa'; id: number } | { t: 'panel'; panel: 'equipo' | 'finanzas' | 'plaza'; ci?: string }
+export type Destino = { t: 'terreno'; ci: string; x: number; y: number; tipo: D.Tipo; ps: string[] } | { t: 'empresa'; id: number; /** vacantes que se publican al llegar */ vacantes?: number } | { t: 'panel'; panel: 'equipo' | 'finanzas' | 'plaza'; ci?: string }
 export interface Consejo {
   id: string; titulo: string; texto: string
   /** qué pasa si lo aceptas; vacío si solo informa */ accion: string
@@ -87,7 +87,7 @@ export function consejos(g: Estado, max = 3): Consejo[] {
   if (mal85) r.push({ id: 'estres:' + mal85, urgente: true, titulo: `${g.rh.ej[mal85]!.nombre} ya no puede con su trabajo`, texto: `Su estrés va en ${Math.round(E.de(g.rh.ej[mal85]))} %. ${E.causa(g, mal85).t}`, accion: 'Hago lo que más le ayude: apoyo, sueldo, curso o relevo', hacer: () => E.resolver(g, mal85) ?? 'Por ahora solo hay que esperar a que baje.' })
   // Personal
   const sin = es.filter(e => falta(g, e) > 0), n = sin.reduce((a, e) => a + falta(g, e), 0), cada = R.costoVacante(g) + R.costoAlta(g)
-  if (n && c.caja > cada * n + 20_000 * g.pl) r.push({ id: 'contratar', urgente: true, titulo: n === 1 ? 'Te falta una persona' : `Te faltan ${n} personas`, texto: `En ${lista(sin.map(e => e.nombre))} no se alcanza a atender o producir todo. Cada persona suma su sueldo cada mes.`, accion: `Contratas a ${n} por ${pesos(cada * n)}`, hacer: () => { const k = sin.reduce((a, e) => a + (g.emp.includes(e) ? R.contratarVarios(g, e, falta(g, e)) : 0), 0); return k ? `Contrataste a ${k} ${k === 1 ? 'persona' : 'personas'}.` : null } })
+  if (n && c.caja > cada * n + 20_000 * g.pl) r.push({ id: 'contratar', urgente: true, titulo: n === 1 ? 'Te falta una persona' : `Te faltan ${n} personas`, texto: `En ${lista(sin.map(e => e.nombre))} no se alcanza a atender o producir todo. Cada persona suma su sueldo cada mes.`, accion: `Publicas ${falta(g, sin[0]) === 1 ? 'la vacante' : `${falta(g, sin[0])} vacantes`} de ${sin[0].nombre} por ${pesos(R.costoVacante(g) * falta(g, sin[0]))} y eliges entre los candidatos`, ir: { t: 'empresa', id: sin[0].id, vacantes: falta(g, sin[0]) }, hacer: () => { const k = sin.reduce((a, e) => a + (g.emp.includes(e) ? R.contratarVarios(g, e, falta(g, e)) : 0), 0); return k ? `Contrataste a ${k} ${k === 1 ? 'persona' : 'personas'}.` : null } })
   const solas = ts.filter(e => !R.conMando(g, e) && R.enEmpresa(g, e).length)
   if (solas.length) r.push({ id: 'encargado', titulo: solas.length === 1 ? `${solas[0].nombre} no tiene supervisor` : `${solas.length} tiendas no tienen supervisor`, texto: 'Sin nadie a cargo se vende 12 % menos y se pierde más mercancía. Asciende a la persona más hábil de cada una; ganará un poco más.', accion: `Asciendes a ${solas.length === 1 ? 'una persona' : solas.length + ' personas'}`, hacer: () => { let k = 0; for (const e of solas) { const q = R.enEmpresa(g, e).sort((a, b) => b.hab - a.hab)[0]; if (q && !R.conMando(g, e)) { R.ascender(g, q); k++ } } return k ? 'Listo: ya hay alguien a cargo.' : null } })
   const mal = es.find(e => e.u.some((_, i) => M.problema(e, i)))

@@ -102,6 +102,7 @@ export function opciones(g: Estado, c: Caso): Opcion[] {
   if (c.tipo === 'abandono') {
     const k = costoReemplazo(g), h = horasExtra(c)
     return [
+      { id: 'candidatos', nombre: 'Buscar candidatos', efecto: `Publicar la vacante cuesta ${pesos(R.costoVacante(g))}. Llegan tres y eliges en Equipo, Nómina.`, no: caja < R.costoVacante(g) ? 'No te alcanza.' : undefined },
       { id: 'reemplazar', nombre: 'Contratar reemplazo', efecto: `Cuesta ${pesos(k)} y empieza mañana.`, no: caja < k ? 'No te alcanza.' : undefined },
       { id: 'cubrir', nombre: 'Pagar horas extra al equipo', efecto: `Cuesta ${pesos(h)}. Cubren parte del trabajo durante un mes.`, no: !R.enEmpresa(g, e).length ? 'No queda nadie que lo cubra.' : caja < h ? 'No te alcanza.' : undefined },
       { id: 'dejar', nombre: 'Dejar la vacante', efecto: 'No gastas, pero quienes se quedan cargan con su trabajo y el clima baja.' },
@@ -153,6 +154,7 @@ export function decidir(g: Estado, c: Caso, id: string, jefe?: Jefe): string | n
   let t = '', bien = ok
   if (!jefe && id === 'hablar') r.dir.energia = Math.max(0, r.dir.energia - 3)
   if (id === 'reemplazar') { const n = reemplaza(g, e, c.encargado); t = n ? `${n.nombre} toma el lugar de ${A}.` : `Nadie tomó el lugar de ${A}.`; bien = !!n }
+  else if (id === 'candidatos') { R.publicar(g, e); bien = true; t = `Publicaste la vacante de ${A} en ${e.nombre}: tres candidatos te esperan en Equipo, Nómina.` }
   else if (id === 'cubrir') { R.gasto(g, horasExtra(c)); r.extra[e.id] = g.dia + 30; animo(g, 1); t = `El equipo de ${e.nombre} cubre el trabajo de ${A} durante un mes.` }
   else if (id === 'separar') { const d = destino(g, c), m = mueve(g, c)!; m.emp = d.id; calma(g, a); calma(g, b); t = `${m.nombre} pasó a ${d.nombre} y el pleito terminó.` }
   else if (id === 'despedir') { const con = R.conCausa(g, a!), k = R.costoDespido(g, a!); R.despedirEmpleado(g, a!); t = `${A} ya no trabaja aquí. ${con ? 'Había actas suficientes: solo pagaste el finiquito' : 'Pagaste la liquidación completa'}, ${pesos(k)}.` }

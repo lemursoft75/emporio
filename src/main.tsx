@@ -10,11 +10,12 @@ import { Glifo } from './ui/iconos'
 import { Mapa } from './ui/Mapa'
 import { Musica } from './ui/Musica'
 import { Intro, preparaIntro } from './ui/Intro'
-import { Equipo, ElegirRetrato, Retrato } from './ui/Equipo'
+import { Equipo } from './ui/Equipo'
+import { ElegirRetrato, Retrato, SubirFoto } from './ui/Personas'
 import { ElegirLogo, VerLogo, type Eleccion } from './ui/Logo'
 import { Buzon, Conflicto } from './ui/Conflictos'
 import { AvisoEstres } from './ui/Estres'
-import { crearPuesto, type Puesto } from './motor/rh'
+import { aspirantes, publicar, crearPuesto, type Puesto } from './motor/rh'
 import { Consejos, Tablero, type Fallo } from './ui/Asesor'
 import { MODOS, consejos, tocaConsejo, type Consejo, type Destino, type Modo } from './motor/asesor'
 import { Ciudades, Empresas, Finanzas, Mercado, Objetivos, Plaza, Terreno, VistaEmpresa } from './ui/Paneles'
@@ -33,9 +34,9 @@ function Confirmar({ g, si, no, boton }: { g: Estado; si: () => void; no: () => 
 
 function Inicio({ jugar, verIntro }: { jugar: (g: Estado, nueva?: boolean) => void; verIntro: () => void }) {
   useEffect(() => { preparaIntro() }, [])
-  const [previa, setPrevia] = useState(cargar), [vieja, setVieja] = useState(hayVieja), [ask, setAsk] = useState<null | 'borrar' | 'nueva'>(null), [ci, setCi] = useState(() => previa?.sede ?? 'merida'), [n, setN] = useState('Mi Emporio'), [dir, setDir] = useState(''), [foto, setFoto] = useState(0), [propio, setPropio] = useState(0.5), [modo, setModo] = useState<Modo>('aprendiz'), [logo, setLogo] = useState<Eleccion>({ n: 0 }), plaza = M.ciudadId(ci)
+  const [previa, setPrevia] = useState(cargar), [vieja, setVieja] = useState(hayVieja), [ask, setAsk] = useState<null | 'borrar' | 'nueva'>(null), [ci, setCi] = useState(() => previa?.sede ?? 'merida'), [n, setN] = useState('Mi Emporio'), [dir, setDir] = useState(''), [foto, setFoto] = useState(0), [img, setImg] = useState<string>(), [propio, setPropio] = useState(0.5), [modo, setModo] = useState<Modo>('aprendiz'), [logo, setLogo] = useState<Eleccion>({ n: 0 }), plaza = M.ciudadId(ci)
   const fondo = useMemo(() => M.nuevaPartida(ci, '', 11), [ci])
-  const nueva = () => { const p = M.nuevaPartida(ci, n.trim() || 'Mi Emporio', (Math.random() * 2 ** 31) | 0, dir.trim() || 'Dirección general', foto, propio); p.modo = modo; M.ponerLogo(p, logo.n, logo.img); jugar(p, true) }
+  const nueva = () => { const p = M.nuevaPartida(ci, n.trim() || 'Mi Emporio', (Math.random() * 2 ** 31) | 0, dir.trim() || 'Dirección general', foto, propio); p.modo = modo; if (foto < 0) p.rh.dir.img = img; if (dir.trim()) p.rh.dir.fijo = true; M.ponerLogo(p, logo.n, logo.img); jugar(p, true) }
   return <div className="inicio"><Mapa g={fondo} tic={0} sel={null} tocar={() => {}} muestra /><Musica />
     <form onSubmit={e => { e.preventDefault(); if (previa) setAsk('nueva'); else nueva() }}>
       
@@ -44,7 +45,8 @@ function Inicio({ jugar, verIntro }: { jugar: (g: Estado, nueva?: boolean) => vo
       {previa && <button type="button" className="suave" onClick={() => setAsk('borrar')}>Eliminar esta partida</button>}
       {vieja && <p className="nota">Tienes una partida de la versión anterior. Las reglas cambiaron por completo y no se puede continuar. <button type="button" className="enlace" onClick={() => { borrarVieja(); setVieja(false) }}>Borrarla</button></p>}
       <label htmlFor="director">Tu nombre, como director general</label><input id="director" className="campo" maxLength={26} placeholder="Escribe tu nombre" autoComplete="off" value={dir} onChange={e => setDir(e.target.value)} />
-      <ElegirRetrato id="inicio" valor={foto} elegir={setFoto} />
+      <ElegirRetrato id="inicio" valor={foto} img={img} elegir={setFoto} /><SubirFoto id="inicio-foto" img={img} poner={i => { setImg(i); setFoto(i ? -1 : 0) }} />
+      <p className="nota">Tu nombre y tu foto quedan fijos al empezar. La foto se queda en tu dispositivo.</p>
       <label htmlFor="nombre">Nombre de tu compañía</label><input id="nombre" className="campo" maxLength={22} value={n} onChange={e => setN(e.target.value)} />
       <ElegirLogo id="inicio" valor={logo} elegir={setLogo} />
       <p className="nota">Podrás cambiarlo cada tres años de juego. Si subes una imagen, se queda en tu dispositivo.</p>
@@ -108,7 +110,7 @@ function Juego({ g, salir }: { g: Estado; salir: () => void }) {
   const viaja = (id: string) => { M.ir(g, id); setVista(v => (v && typeof v === 'object') || v === 'plaza' ? null : v); cambio() }, abierta = g.abiertas.includes(g.ciudad)
   const lleva = (d: Destino, id: string) => {
     cons!.hechos[id] = 'Te llevé a decidirlo.'; setCons({ ...cons!, abierto: false })
-    if (d.t === 'empresa') { const f = g.emp.find(q => q.id === d.id); if (f) abrir(f) } else if (d.t === 'panel') { if (d.ci) M.ir(g, d.ci); setVista(d.panel) } else { M.ir(g, d.ci); setVista({ x: d.x, y: d.y, ini: { tipo: d.tipo, ps: d.ps } }) }
+    if (d.t === 'empresa') { const f = g.emp.find(q => q.id === d.id); if (f) { abrir(f); if (d.vacantes && !aspirantes(g, f).length && publicar(g, f, d.vacantes)) setMsg(`Llegaron ${d.vacantes + 2} candidatos para ${f.nombre}. Están en Personal.`) } } else if (d.t === 'panel') { if (d.ci) M.ir(g, d.ci); setVista(d.panel) } else { M.ir(g, d.ci); setVista({ x: d.x, y: d.y, ini: { tipo: d.tipo, ps: d.ps } }) }
     cambio()
   }, quedan = cons && !cons.abierto ? cons.lista.filter(k => !cons.hechos[k.id]).length : 0
   // Se guarda antes de salir: la pantalla de inicio lee la partida al abrirse.
@@ -116,7 +118,7 @@ function Juego({ g, salir }: { g: Estado; salir: () => void }) {
   const casos = g.rh.casos.length, alBuzon = () => { setVel(0); setIni(undefined); setBuzon(n => n + 1); setVista('equipo') }
   const pend = M.MISIONES.find(m => !g.hechas.includes(m.id)), ult = c.hist.at(-1)
   return <div className={'juego' + (vista ? ' abierto' : '')}>
-    <header><button className="yo-foto" aria-label="Ver tu equipo" onClick={() => { setBuzon(0); setVista('equipo') }}><Retrato n={g.rh.dir.foto} de={g.rh.dir.nombre} s={48} /></button><VerLogo l={g.logo} s={44} /><div className="marca"><b>{c.nombre}</b><span>{M.ciudad(g).nombre}</span></div>
+    <header><button className="yo-foto" aria-label="Ver tu equipo" onClick={() => { setBuzon(0); setVista('equipo') }}><Retrato n={g.rh.dir.foto} img={g.rh.dir.img} de={g.rh.dir.nombre} s={48} /></button><VerLogo l={g.logo} s={44} /><div className="marca"><b>{c.nombre}</b><span>{M.ciudad(g).nombre}</span></div>
       <div className="caja"><b className={c.caja < 0 ? 'mal' : ''}>{corta(c.caja)}</b><span>{ult ? <>{corta(ult.neta)} <span className="largo">el </span>mes ant.</> : 'en caja'}</span></div>
       <Buzon n={casos} abrir={alBuzon} /><div className="tiempo"><span>{M.fecha(g.dia)}</span><div role="group" aria-label="Velocidad">{['Pausa', 'Normal', 'Rápido', 'Muy rápido'].map((t, i) => <button key={t} aria-label={t} aria-pressed={vel === i} onClick={() => setVel(i)}>{i ? <>{Array.from({ length: i }, (_, k) => <Glifo key={k} n="play" s={12} />)}</> : <Glifo n="pausa" s={18} />}</button>)}</div></div></header>
     <Tablero g={g} />

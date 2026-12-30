@@ -17,7 +17,7 @@ export function VerCaso({ g, c, hecho }: { g: Estado; c: Caso; hecho: (t: string
   const queda = C.PLAZO - (g.dia - c.dia)
   return <><h3>{C.titulo(c)}</h3><p>{c.txt}</p>
     {c.tipo !== 'abandono' && c.tipo !== 'demanda' && !C.externo(c) && <ul className="quienes"><Persona g={g} id={c.a} /><Persona g={g} id={c.b} />{c.pu && g.rh.ej[c.pu] && <li><b>{g.rh.ej[c.pu]!.nombre}</b><span>{R.datosPuesto(c.pu).nombre}, habilidad {Math.round(g.rh.ej[c.pu]!.hab)}</span></li>}</ul>}{c.tipo === 'romance' && <p className="nota"><b>{c.evid ? 'Hay evidencia.' : 'No hay evidencia.'}</b> {c.evid ? 'Lo que cuenta es el conflicto de intereses en el trabajo, no su vida privada.' : 'Es solo un rumor.'}</p>}
-    <div className="opciones">{C.opciones(g, c).map(o => <button key={o.id} className={o.peligro ? 'borrar' : ''} disabled={!!o.no} onClick={() => hecho(C.decidir(g, c, o.id) ?? 'Ya no hizo falta: la situación cambió.')}><b>{o.nombre}</b><small>{o.no ?? o.efecto}{!o.no && o.prob !== undefined && ` ${VECES(o.prob)}`}</small></button>)}</div>
+    <div className="opciones">{C.opciones(g, c).filter(o => o.id !== 'reemplazar').map(o => <button key={o.id} className={o.peligro ? 'borrar' : ''} disabled={!!o.no} onClick={() => hecho(C.decidir(g, c, o.id) ?? 'Ya no hizo falta: la situación cambió.')}><b>{o.nombre}</b><small>{o.no ?? o.efecto}{!o.no && o.prob !== undefined && ` ${VECES(o.prob)}`}</small></button>)}</div>
     <p className="nota">{queda <= 1 ? 'Es el último día para decidir.' : `Tienes ${queda} días para decidir.`} Después cuenta como no hacer nada.</p></>
 }
 /** Aviso con el juego en pausa: solo sale cuando nadie más puede atenderlo. */

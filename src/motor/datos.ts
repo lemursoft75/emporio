@@ -83,7 +83,7 @@ export const CAJA_COMPRAR = 1_500_000
 export const CAJA_FABRICA = 10_000_000
 export const TIENDAS_FABRICA = 10
 export const MESES_SOCIO = 36
-export const META = 30_000_000
+export const META = 100_000_000
 /** Renta mensual como parte del valor del local, y meses de depósito. */
 export const RENTA = 0.004
 export const DEPOSITO = 2

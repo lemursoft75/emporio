@@ -184,3 +184,13 @@ describe('cuatro ciudades en una partida', () => {
     for (const c of CIUDADES) { const g = M.nuevaPartida(c.id, 'X', 77); for (let m = 0; m < 288 && !g.fin; m++) { administrarRed(g); correr(g, 15); if (m % 8 === 0) cuadra(g) } expect(g.fin).toBeFalsy(); expect(g.abiertas.length).toBeGreaterThanOrEqual(c.id === 'campeche' ? 2 : 4); cuadra(g) }
   }, 60000)
 })
+describe('diez direcciones', () => {
+  it('siete centrales y tres regionales, sin repetir retratos, y todo cuadra', () => {
+    const g = M.nuevaPartida('merida', 'X', 5), c = g.co[0]; const e = abrir(g, 'tienda', ['pan', 'granos']); c.caja += 5e7; c.capital += 5e7
+    const costo = () => M.proveedores(g, e, 'pan').at(-1)!, a = costo(), m = R.merma(g, e)
+    g.emp.push(...['cancun', 'campeche', 'villahermosa'].flatMap(ci => Array.from({ length: 8 }, (_, i) => ({ ...JSON.parse(JSON.stringify(e)), id: 900 + g.emp.length + i + ci.length * 10, ci }))))
+    const antes = g.emp; R.abrirPuestos(g); expect(g.rh.abiertos).toHaveLength(10); for (const p of [...g.rh.abiertos]) expect(R.contratar(g, p, 2)).toBe(true); g.emp = antes.filter(q => q.id < 900)
+    const fotos = [g.rh.dir, ...R.ejes(g)].map(q => q.foto); expect(fotos).toHaveLength(11); expect(new Set(fotos.filter(f => f >= 0)).size).toBe(R.RETRATOS); expect(fotos.filter(f => f < 0)).toHaveLength(11 - R.RETRATOS)
+    expect(costo().precio).toBeLessThan(a.precio * 0.99); expect(costo().flete).toBeLessThan(a.flete * 0.8); expect(R.merma(g, e)).toBeLessThan(m); correr(g, 60); cuadra(g)
+  })
+})

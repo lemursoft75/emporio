@@ -15,10 +15,11 @@ import { corta, pct, plata } from './util'
 
 const FOTOS = [f1, f2, f3, f4, f5]
 const DESC = ['con lentes y sonrisa', 'con barba y cabello ondulado', 'de cabello largo peinado de lado', 'con lentes y expresión seria', 'calvo con barba de candado']
-export const Retrato = ({ n, s = 64 }: { n: number; s?: number }) => <img className="retrato" src={FOTOS[n]} width={s} height={s} alt="" draggable={false} />
+const letras = (n: string) => n.split(' ').map(p => p[0]).slice(0, 2).join('')
+export const Retrato = ({ n, de, s = 64 }: { n: number; de: string; s?: number }) => !FOTOS[n] ? <span className="retrato letras" style={{ width: s, height: s, fontSize: s * 0.36 }} aria-hidden="true">{letras(de)}</span> : <img className="retrato" src={FOTOS[n]} width={s} height={s} alt="" draggable={false} />
 export const ElegirRetrato = ({ id, valor, elegir }: { id: string; valor: number; elegir: (n: number) => void }) =>
   <fieldset className="retratos"><legend>Retrato</legend><div>{FOTOS.map((f, i) => <label key={i}><input id={`${id}-foto-${i}`} type="radio" name={`${id}-foto`} checked={valor === i} onChange={() => elegir(i)} /><img src={f} alt={`Retrato ${i + 1}, ${DESC[i]}`} /></label>)}</div></fieldset>
-const Iniciales = ({ n }: { n: string }) => <span className="inic" aria-hidden="true">{n.split(' ').map(p => p[0]).slice(0, 2).join('')}</span>
+const Iniciales = ({ n }: { n: string }) => <span className="inic" aria-hidden="true">{letras(n)}</span>
 const Barra = ({ v }: { v: number }) => <i className="barra ancha"><i style={{ width: v + '%' }} /></i>
 
 export function Equipo(c: Ctx) {
@@ -32,10 +33,11 @@ export function Equipo(c: Ctx) {
     {tab === 1 && <Nomina {...c} />}
     {tab === 0 && <>
     <div className="organigrama">
-      <button className="puesto jefe" aria-pressed={sel === 'dir'} onClick={() => setSel(sel === 'dir' ? null : 'dir')}><Retrato n={r.dir.foto} s={84} /><b>{r.dir.nombre}</b>{r.dir.nombre !== 'Dirección general' && <span>Dirección general</span>}</button>
-      <div className="ramas">{R.PUESTOS.map(p => { const e = r.ej[p.id], ab = r.abiertos.includes(p.id); return <div key={p.id}><button className={'puesto' + (e ? '' : ab ? ' vacante' : ' cerrado')} aria-pressed={sel === p.id} onClick={() => setSel(sel === p.id ? null : p.id)}>
-        {e ? <Retrato n={e.foto} s={60} /> : <span className="hueco"><Glifo n={ab ? 'mas' : 'equipo'} s={24} /></span>}<b>{e ? e.nombre : ab ? 'Vacante' : `Con ${p.desde} empresas`}</b><span>{p.corto}</span></button></div> })}</div>
-      {regs.length > 0 && <><h4 className="regt">Direcciones regionales</h4><div className="regs">{regs.map(id => { const e = r.ej[id], d = R.datosPuesto(id); return <button key={id} className={'puesto' + (e ? '' : ' vacante')} aria-pressed={sel === id} onClick={() => setSel(sel === id ? null : id)}>{e ? <Retrato n={e.foto} s={60} /> : <span className="hueco"><Glifo n="mas" s={24} /></span>}<b>{e ? e.nombre : 'Vacante'}</b><span>{d.corto}</span></button> })}</div></>}
+      <button className="puesto jefe" aria-pressed={sel === 'dir'} onClick={() => setSel(sel === 'dir' ? null : 'dir')}><Retrato n={r.dir.foto} de={r.dir.nombre} s={84} /><b>{r.dir.nombre}</b>{r.dir.nombre !== 'Dirección general' && <span>Dirección general</span>}</button>
+      <div className="ramas">{R.PUESTOS.slice(0, 4).map(p => { const e = r.ej[p.id], ab = r.abiertos.includes(p.id); return <div key={p.id}><button className={'puesto' + (e ? '' : ab ? ' vacante' : ' cerrado')} aria-pressed={sel === p.id} onClick={() => setSel(sel === p.id ? null : p.id)}>
+        {e ? <Retrato n={e.foto} de={e.nombre} s={60} /> : <span className="hueco"><Glifo n={ab ? 'mas' : 'equipo'} s={24} /></span>}<b>{e ? e.nombre : ab ? 'Vacante' : `Con ${p.desde} empresas`}</b><span>{p.corto}</span></button></div> })}</div>
+      <h4 className="regt">Direcciones de apoyo</h4><div className="regs">{R.PUESTOS.slice(4).map(p => { const e = r.ej[p.id], ab = r.abiertos.includes(p.id); return <button key={p.id} className={'puesto' + (e ? '' : ab ? ' vacante' : ' cerrado')} aria-pressed={sel === p.id} onClick={() => setSel(sel === p.id ? null : p.id)}>{e ? <Retrato n={e.foto} de={e.nombre} s={60} /> : <span className="hueco"><Glifo n={ab ? 'mas' : 'equipo'} s={24} /></span>}<b>{e ? e.nombre : ab ? 'Vacante' : `Con ${p.desde} empresas`}</b><span>{p.corto}</span></button> })}</div>
+      {regs.length > 0 && <><h4 className="regt">Direcciones regionales</h4><div className="regs">{regs.map(id => { const e = r.ej[id], d = R.datosPuesto(id); return <button key={id} className={'puesto' + (e ? '' : ' vacante')} aria-pressed={sel === id} onClick={() => setSel(sel === id ? null : id)}>{e ? <Retrato n={e.foto} de={e.nombre} s={60} /> : <span className="hueco"><Glifo n="mas" s={24} /></span>}<b>{e ? e.nombre : 'Vacante'}</b><span>{d.corto}</span></button> })}</div></>}
     </div>
     {sel === null && <p className="nota">Toca un puesto para ver a la persona, cambiar su retrato o contratar.</p>}
     {sel === 'dir' && <section className="editor"><h3>Tú diriges {g.co[0].nombre}</h3><label className="et" htmlFor="ed-dir">Nombre</label><input id="ed-dir" className="campo borde" maxLength={26} autoComplete="off" value={r.dir.nombre} onChange={ev => { r.dir.nombre = ev.target.value; cambio() }} /><ElegirRetrato id="dir" valor={r.dir.foto} elegir={n => { R.ponerFoto(g, 'dir', n); cambio() }} /><MiSueldo {...c} /></section>}
@@ -96,7 +98,7 @@ function Direccion({ g, cambio, aviso, p }: Ctx & { p: Puesto }) {
   const m = R.sueldoMercado(g, p, e.hab)
   return <section className="editor"><h3>{d.nombre}</h3><p>{d.texto}</p>
     <label className="et" htmlFor={'ed-' + p}>Nombre</label><input id={'ed-' + p} className="campo borde" maxLength={26} autoComplete="off" value={e.nombre} onChange={ev => { e.nombre = ev.target.value; cambio() }} />
-    <ElegirRetrato id={p} valor={e.foto} elegir={n => { R.ponerFoto(g, p, n); cambio() }} /><p className="nota">Si otra persona ya usa ese retrato, los intercambian.</p>
+    <ElegirRetrato id={p} valor={e.foto} elegir={n => { R.ponerFoto(g, p, n); cambio() }} /><p className="nota">{e.foto < 0 ? 'Aún no tiene retrato: se muestran sus iniciales. Si eliges uno ocupado, la otra persona se queda sin él.' : 'Si otra persona ya usa ese retrato, los intercambian.'}</p>
     <dl><dt>Habilidad</dt><dd>{e.hab} / 100</dd><dt>Sueldo mensual</dt><dd>{plata(e.sueldo)}</dd><dt>Sueldo de mercado</dt><dd className={e.sueldo < m * 0.88 ? 'mal' : ''}>{plata(m)}</dd><dt>En el puesto desde</dt><dd>{M.fecha(e.desde)}</dd></dl>
     {ask ? <><p>Pagarás {plata(R.liquidacion(e))} de liquidación, tres meses de sueldo, y el clima bajará un poco.</p><div className="fila"><button className="peligro" onClick={() => { R.despedir(g, p); cambio(); aviso('El puesto quedó vacante.') }}>Sí, despedir</button><button onClick={() => setAsk(false)}>Cancelar</button></div></>
       : <div className="fila">{e.sueldo < m && <button onClick={() => { R.igualar(g, p); cambio() }}>Subir a {corta(m)}</button>}{e.hab < R.HAB_MAX && <button disabled={caja < R.costoCurso(g, e)} onClick={() => { R.capacitar(g, p); cambio() }}>Capacitar por {corta(R.costoCurso(g, e))}</button>}<button onClick={() => setAsk(true)}>Despedir</button></div>}

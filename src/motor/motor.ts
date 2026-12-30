@@ -361,12 +361,12 @@ export interface Oferta { e: Empresa | null; u: Unidad | null; precio: number; f
 export const lejos = (a: Empresa, b: Empresa) => a.ci === b.ci ? dist(a, b) : dist(a, PUERTO) + dist(b, PUERTO) + D.km(a.ci, b.ci) / D.KM_CALLE
 export function proveedores(g: Estado, e: Empresa, p: string): Oferta[] {
   if (e.ci !== g.ciudad) return en(g, e.ci, () => proveedores(g, e, p))
-  const r: Oferta[] = []
+  const r: Oferta[] = [], fx = RH.efectos(g, e.co)
   // A otra ciudad solo se manda mercancía propia.
   for (const f of g.emp) if (f !== e && f.tipo !== 'tienda' && (f.ci === e.ci || f.co === e.co)) for (const u of f.u)
     if (u && u.t === 'venta' && u.p === p && (f.co === e.co || !u.interno))
-      r.push({ e: f, u, precio: u.precio, flete: flete(g, p, lejos(e, f)), ql: u.s.ql, propio: f.co === e.co })
-  r.push({ e: null, u: null, precio: precioImportacion(g, p) * (e.co === 0 && g.soc.socio ? 1 - SOC.DESCUENTO : 1), flete: flete(g, p, dist(e, PUERTO)), ql: 45, propio: false })
+      r.push({ e: f, u, precio: u.precio, flete: flete(g, p, lejos(e, f)) * fx.flete, ql: u.s.ql, propio: f.co === e.co })
+  r.push({ e: null, u: null, precio: precioImportacion(g, p) * fx.compras * (e.co === 0 && g.soc.socio ? 1 - SOC.DESCUENTO : 1), flete: flete(g, p, dist(e, PUERTO)) * fx.flete, ql: 45, propio: false })
   const imp = r[r.length - 1]
   if (P[p].receta) imp.precio *= 1 - D.volumen(tiendasDe(g, e.co).length)
   if (e.empaca && D.EMPACAR.productos.includes(p)) imp.precio *= 1 - D.EMPACAR.ahorro
@@ -538,7 +538,7 @@ export function dia(g: Estado) {
   g.dia++
   for (const e of g.emp) for (const u of e.u) if (u) u.hoy = 0
   enTodas(g, () => operar(g)); enTodas(g, () => mercado(g)); publicidad(g)
-  for (const c of g.co) { const k = D.central(tiendasDe(g, c.id).length); if (k) gastar(g, c.id, 'central', (k * g.pl * sede(g).salarios) / 0.9 / 30) }
+  for (const c of g.co) { const k = D.central(tiendasDe(g, c.id).length); if (k) gastar(g, c.id, 'central', (k * g.pl * sede(g).salarios * RH.efectos(g, c.id).central) / 0.9 / 30) }
   RH.pagarDireccion(g)
   for (const e of g.emp) for (const u of e.u) if (u) u.sal = u.sal * 0.8 + u.hoy * 0.2
   if (g.dia % 10 === 0) enTodas(g, () => gerentes(g))
@@ -670,11 +670,11 @@ export const MISIONES: { id: string; txt: string; ok: (g: Estado) => boolean }[]
   { id: 'cuatro', txt: 'Ten tiendas en las cuatro ciudades', ok: g => new Set(tiendas(g).map(e => e.ci)).size === D.CIUDADES.length },
   { id: 'fabrica', txt: 'Junta 10 millones y construye tu fábrica', ok: g => g.emp.some(e => e.co === 0 && e.tipo === 'fabrica') },
   { id: 'granja', txt: 'Abre una granja que surta a tu fábrica', ok: g => g.emp.some(e => e.co === 0 && e.tipo === 'granja' && e.u.some(u => u?.t === 'venta' && u.sal > 0)) },
-  { id: 'meta', txt: 'Llega a 30 millones de patrimonio (descontando inflación)', ok: g => balance(g, 0).patrimonio / g.pl >= D.META },
+  { id: 'cien', txt: 'Llega a 100 millones de patrimonio (descontando inflación)', ok: g => balance(g, 0).patrimonio / g.pl >= D.META },
 ]
 function misiones(g: Estado) {
   for (const m of MISIONES) if (!g.hechas.includes(m.id) && m.ok(g)) {
-    g.hechas.push(m.id); avisar(g, `Objetivo cumplido: ${m.txt.toLowerCase()}.`, 'bien'); if (m.id === 'meta') g.gano = true
+    g.hechas.push(m.id); avisar(g, `Objetivo cumplido: ${m.txt.toLowerCase()}.`, 'bien'); if (m.id === 'cien') g.gano = true
   }
 }
 

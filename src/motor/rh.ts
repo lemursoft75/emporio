@@ -4,8 +4,8 @@ import * as D from './datos'
 import type { Oficio } from './datos'
 import { valor } from './socios'
 
-/** Cuatro direcciones centrales y una regional por ciudad: `reg:cancun`. */
-export type Puesto = 'operaciones' | 'comercial' | 'rh' | 'finanzas' | `reg:${string}`
+/** Siete direcciones centrales y una regional por ciudad: `reg:cancun`. */
+export type Puesto = 'operaciones' | 'comercial' | 'rh' | 'finanzas' | 'compras' | 'logistica' | 'control' | `reg:${string}`
 export interface DatosPuesto { id: Puesto; nombre: string; corto: string; desde: number; base: number; texto: string }
 export interface Ejecutivo { nombre: string; foto: number; hab: number; sueldo: number; desde: number; quejas: number }
 export interface Candidato { nombre: string; hab: number; pide: number }
@@ -34,6 +34,9 @@ export const PUESTOS: DatosPuesto[] = [
   { id: 'comercial', nombre: 'Dirección Comercial', corto: 'Comercial', desde: 7, base: 15000, texto: 'Atrae más clientes a tus tiendas y hace rendir la publicidad.' },
   { id: 'rh', nombre: 'Dirección de Recursos Humanos', corto: 'Personal', desde: 9, base: 13000, texto: 'Mejora el clima laboral y reduce las renuncias.' },
   { id: 'finanzas', nombre: 'Dirección de Finanzas', corto: 'Finanzas', desde: 11, base: 15000, texto: 'Consigue crédito más barato y un límite más alto.' },
+  { id: 'compras', nombre: 'Dirección de Compras', corto: 'Compras', desde: 14, base: 14000, texto: 'Negocia con los mayoristas: tu mercancía cuesta hasta 3 % menos.' },
+  { id: 'logistica', nombre: 'Dirección de Logística', corto: 'Logística', desde: 18, base: 13000, texto: 'Organiza rutas y bodegas: bajan los fletes y el gasto central de reparto.' },
+  { id: 'control', nombre: 'Dirección de Control Interno', corto: 'Control', desde: 22, base: 13000, texto: 'Vigila inventarios y cajas: bajan la merma y el robo en todas tus tiendas.' },
 ]
 const plaza = (p: Puesto) => (p.startsWith('reg:') ? ciudadId(p.slice(4)) : null)
 export const datosPuesto = (p: Puesto): DatosPuesto => {
@@ -41,7 +44,10 @@ export const datosPuesto = (p: Puesto): DatosPuesto => {
   return { id: p, nombre: `Dirección Regional de ${c.nombre}`, corto: c.nombre, desde: 0, base: 14000, texto: `Cuida tus empresas de ${c.nombre} cuando tú no estás ahí: evita que pierdan clientes y mercancía.` }
 }
 export const POLITICAS = [{ v: 0.87, n: 'Austera' }, { v: 1, n: 'De mercado' }, { v: 1.12, n: 'Competitiva' }, { v: 1.25, n: 'Generosa' }]
+/** Retratos disponibles. Quien no alcanza lleva `foto: -1` y se muestra con sus iniciales. */
 export const RETRATOS = 5
+/** Quita los retratos repetidos de partidas anteriores. */
+export function sinRepetir(g: Estado) { const v = new Set([g.rh.dir.foto]); for (const e of ejes(g)) { if (v.has(e.foto)) e.foto = -1; v.add(e.foto) } }
 export const HAB_MAX = 95
 
 export const equipoNuevo = (nombre: string, foto: number): Equipo => ({ dir: duenoNuevo(nombre, foto), ej: {}, cand: {}, politica: 0.87, clima: 55, auto: true, abiertos: [], gente: [], bajas: [], aspira: null, sig: 1, dueno: 0, reponer: false })
@@ -56,7 +62,7 @@ const regional = (g: Estado, ci: string) => { const r = g.rh.ej[`reg:${ci}`]; re
 const atencion = (g: Estado, ci: string) => (descuidada(g, ci) ? 0.88 : Math.max(miPlaza(g) === ci ? 1 : 0, regional(g, ci)))
 
 export function efectos(g: Estado, co: number) {
-  if (co !== 0) return { op: 1, prod: 1, calidad: 0, atrae: 1, anuncios: 1, interes: 1, credito: 0.3 }
+  if (co !== 0) return { op: 1, prod: 1, calidad: 0, atrae: 1, anuncios: 1, interes: 1, credito: 0.3, compras: 1, flete: 1, central: 1, merma: 1 }
   const r = g.rh, h = (p: Puesto) => (r.ej[p]?.hab ?? 0) / 100, animo = (r.clima - 60) / 100
   return {
     op: (1 - 0.13 * h('operaciones')) * (1 + 0.03 * vacantes(g).length),
@@ -64,6 +70,7 @@ export function efectos(g: Estado, co: number) {
     calidad: 9 * h('operaciones') + 10 * animo,
     atrae: (1 + 0.18 * h('comercial')) * (1 + 0.25 * animo), anuncios: 1 + 0.4 * h('comercial'),
     interes: 1 - 0.3 * h('finanzas'), credito: 0.3 + 0.3 * h('finanzas'),
+    compras: 1 - 0.03 * h('compras'), flete: 1 - 0.5 * h('logistica'), central: 1 - 0.3 * h('logistica'), merma: 1 - 0.35 * h('control'),
   }
 }
 
@@ -95,7 +102,7 @@ export const conMando = (g: Estado, e: Empresa) => e.co !== 0 || g.rh.dueno === 
 export const mando = (g: Estado, e: Empresa) => (e.co === 0 ? atencion(g, e.ci) : 1) * (!conMando(g, e) ? 0.88 : e.co === 0 && g.rh.dueno === e.id ? 0.88 + 0.12 * (g.rh.dir.energia / 100) : 1)
 
 /** Merma y robo hormiga: suben sin nadie a cargo y con mal clima laboral. */
-export const merma = (g: Estado, e: Empresa) => (D.MERMA + (conMando(g, e) ? 0 : 0.013) + (e.co === 0 && descuidada(g, e.ci) ? 0.008 : 0) + (e.co === 0 && enEmpresa(g, e).length ? Math.max(0, 55 - g.rh.clima) / 55 * 0.015 : 0)) * (e.seguro ? 0.15 + 0.45 * ciudadId(e.ci).robo : ciudadId(e.ci).robo)
+export const merma = (g: Estado, e: Empresa) => (D.MERMA + (conMando(g, e) ? 0 : 0.013) + (e.co === 0 && descuidada(g, e.ci) ? 0.008 : 0) + (e.co === 0 && enEmpresa(g, e).length ? Math.max(0, 55 - g.rh.clima) / 55 * 0.015 : 0)) * (e.seguro ? 0.15 + 0.45 * ciudadId(e.ci).robo : ciudadId(e.ci).robo) * efectos(g, e.co).merma
 
 export const plantillaTotal = (g: Estado) => g.rh.gente.length + 1 + Object.keys(g.rh.ej).length
 /** Costo mensual con prestaciones. */
@@ -211,7 +218,7 @@ const pagar = gasto
 export function contratar(g: Estado, p: Puesto, i: number) {
   const c = g.rh.cand[p]?.[i]; if (!c || g.rh.ej[p] || !g.rh.abiertos.includes(p)) return false
   const usados = [g.rh.dir.foto, ...ejes(g).map(e => e.foto)]
-  const foto = Array.from({ length: RETRATOS }, (_, k) => k).find(k => !usados.includes(k)) ?? 0
+  const foto = Array.from({ length: RETRATOS }, (_, k) => k).find(k => !usados.includes(k)) ?? -1
   g.rh.ej[p] = { nombre: c.nombre, foto, hab: c.hab, sueldo: c.pide, desde: g.dia, quejas: 0 }
   delete g.rh.cand[p]; return true
 }

@@ -147,3 +147,6 @@ header{position:relative}header .logo{margin-left:-10px}
 .rotulo{position:absolute;inset:0 0 auto;height:42%;padding-top:2.5%;display:flex;justify-content:center;align-items:flex-start;gap:14px;background:linear-gradient(#0b0a09 45%,#0b0a0900);opacity:0;transition:opacity .5s;color:#fff}.rotulo.ver{opacity:1}
 .rotulo b{font:400 clamp(24px,5vw,60px)/1.1 "Lilita One",sans-serif;align-self:flex-start;padding-top:4px}.rotulo .logo{width:clamp(36px,6vw,72px);height:auto}
 .intro button{position:absolute;right:calc(16px + var(--sr));bottom:calc(16px + var(--sb));background:#1c1f3acc;border-color:#ffffff80;color:#fff}.intro button:hover:not(:disabled){background:var(--noche)}
+
+.opciones{display:grid;gap:8px;margin:10px 0}.opciones button{text-align:left;display:grid;gap:2px;padding:10px 14px}.opciones small{font-weight:450;font-size:14px;color:var(--gris);line-height:1.35}.opciones button:disabled{border-color:var(--raya)}
+.quienes{list-style:none;padding:0;margin:0 0 8px}.quienes li{display:grid;padding:6px 0;border-bottom:1px solid var(--raya)}.quienes span{font-size:14px;color:var(--gris)}.consejos .todo+.principal{margin-top:8px}

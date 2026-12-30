@@ -1,0 +1,184 @@
+// Conflictos del personal: pleitos, insubordinación, retardos, faltas y abandonos.
+// Los atiende quien esté a cargo; si no hay nadie, llegan al dueño.
+import { avisar, type Empresa, type Estado } from './motor'
+import * as R from './rh'
+import type { Empleado, Puesto } from './rh'
+
+export type TipoCaso = 'pleito' | 'insubordinacion' | 'retardo' | 'falta' | 'abandono'
+export interface Caso {
+  id: number; tipo: TipoCaso; emp: number; /** empleado principal */ a: number; b?: number; dia: number
+  txt: string; /** la persona tenía una razón válida */ justo: boolean
+  /** de quien se fue sin avisar */ nombre?: string; encargado?: boolean; sueldo?: number
+  /** ya se le mostró al dueño */ visto?: boolean
+}
+export interface Resuelto { dia: number; tipo: TipoCaso; txt: string; quien: string; ok: boolean }
+export interface Opcion { id: string; nombre: string; efecto: string; /** de 0 a 1 */ prob?: number; /** por qué no se puede */ no?: string; peligro?: boolean }
+
+export const TITULO: Record<TipoCaso, string> = { pleito: 'Pleito entre empleados', insubordinacion: 'Insubordinación', retardo: 'Llega tarde', falta: 'No se presentó', abandono: 'Se fue sin avisar' }
+/** Días que espera un caso antes de contar como ignorado. */
+export const PLAZO = 12
+/** Probabilidad mensual por persona con clima normal. */
+const TASA = { retardo: 0.032, falta: 0.026, pleito: 0.017, insubordinacion: 0.012 }
+
+type Motivo = [string, boolean]
+const PLEITO = { ventas: ['por los turnos del fin de semana', 'por quién acomoda la mercancía', 'por un comentario en el grupo de WhatsApp', 'porque uno siente que hace el trabajo del otro', 'frente a los clientes, por un cobro mal hecho'], otros: ['por quién dejó sucia el área de trabajo', 'por el turno de la noche', 'por una herramienta que no aparece', 'porque uno siente que hace el trabajo del otro', 'por quién descarga el camión'] }
+const INSUB: Motivo[] = [['se negó a hacer el inventario y contestó de mal modo', false], ['sigue usando el celular aunque ya se le pidió que no', false], ['se fue antes de terminar su turno, aunque se le pidió quedarse', false], ['se negó a trabajar horas extra porque las anteriores no se le pagaron', true], ['se negó a cargar bultos pesados porque trae lastimada la espalda', true]]
+const RETARDO: Motivo[] = [['lleva una semana llegando media hora tarde. Dice que es el tráfico', false], ['llegó tarde cuatro veces este mes y no da explicación', false], ['llega tarde los lunes, casi siempre con desvelo', false], ['llega tarde desde que lleva a su mamá a sus terapias', true], ['llega tarde porque cambiaron la ruta de su camión', true]]
+const FALTA: Motivo[] = [['no llegó hoy y no contesta el teléfono', false], ['faltó hoy. Alguien del equipo vio fotos suyas en la playa', false], ['volvió a faltar después del día de quincena', false], ['no llegó hoy: su hijo amaneció con fiebre y avisó tarde', true], ['no llegó hoy: está en urgencias del Seguro Social', true]]
+
+const persona = (g: Estado, id?: number) => g.rh.gente.find(q => q.id === id)
+export const empresaDe = (g: Estado, c: Caso) => g.emp.find(e => e.id === c.emp)
+const elige = <T,>(g: Estado, l: T[]) => l[Math.floor(R.dado(g) * l.length)]
+/** En un equipo grande, un solo caso pesa menos en el ánimo de todos. */
+const animo = (g: Estado, v: number) => { g.rh.clima = Math.max(0, Math.min(100, g.rh.clima + v * Math.min(1, 6 / (g.rh.gente.length + 2)))) }
+/** Una de cada cinco personas da bastante más lata que las demás. */
+const caracter = (q: Empleado) => (((q.id * 7919) % 97) % 5 === 0 ? 2.6 : 0.6)
+const tenso = (g: Estado, q: Empleado) => (q.tenso ?? 0) > g.dia
+
+// ---------- Quién lo atiende ----------
+export interface Jefe { nombre: string; cargo: string; hab: number }
+/** Encargado del local; si el caso es grave, la dirección del departamento, la regional o Recursos Humanos. */
+export function responsable(g: Estado, c: Caso): Jefe | null {
+  const e = empresaDe(g, c); if (!e) return null
+  const enc = R.enEmpresa(g, e).find(q => q.oficio === 'encargado' && q.id !== c.a && q.id !== c.b && !R.ausente(g, q))
+  if (enc && c.tipo !== 'insubordinacion') return { nombre: enc.nombre, cargo: `a cargo de ${e.nombre}`, hab: enc.hab }
+  for (const p of [e.tipo === 'tienda' ? 'comercial' : 'operaciones', `reg:${e.ci}`, 'rh'] as Puesto[]) { const j = g.rh.ej[p]; if (j) return { nombre: j.nombre, cargo: R.datosPuesto(p).nombre, hab: j.hab } }
+  return enc ? { nombre: enc.nombre, cargo: `a cargo de ${e.nombre}`, hab: enc.hab - 15 } : null
+}
+
+// ---------- Opciones ----------
+const acotar = (p: number) => Math.max(0.1, Math.min(0.95, p))
+function probabilidad(g: Estado, c: Caso, id: string, jefe?: Jefe) {
+  const a = persona(g, c.a), n = a ? R.actas(g, a) : 0
+  const mano = jefe ? 0.35 + 0.5 * (jefe.hab / 100) : 0.42 + 0.25 * (g.rh.clima / 100) + 0.13 * (g.rh.dir.energia / 100)
+  if (id === 'hablar') return acotar(mano + (c.justo ? 0.2 : 0) - 0.08 * n - (c.tipo === 'insubordinacion' ? 0.1 : 0))
+  if (id === 'acta') return c.justo ? 0.45 : 0.75
+  if (id === 'suspender') return c.justo ? 0.5 : 0.88
+  if (id === 'horario') return c.justo ? 0.95 : 0.55
+  if (id === 'descontar') return c.justo ? 0.4 : 0.65
+  return 1
+}
+/** Lo que el dueño ve: sin saber si la razón es válida, eso lo juzga por el relato. */
+const vista = (g: Estado, c: Caso, id: string) => probabilidad(g, { ...c, justo: false }, id)
+const destino = (g: Estado, c: Caso) => { const e = empresaDe(g, c)!; return g.emp.filter(f => f.co === 0 && f !== e && f.ci === e.ci && R.oficioDe(f) === R.oficioDe(e)).sort((x, y) => (R.enEmpresa(g, x).length - R.necesita(g, x)) - (R.enEmpresa(g, y).length - R.necesita(g, y)))[0] }
+/** Quién se cambia de lugar: nunca el encargado. */
+const mueve = (g: Estado, c: Caso) => [persona(g, c.b), persona(g, c.a)].find(q => q && q.oficio !== 'encargado')
+const pesos = (v: number) => '$' + Math.round(v).toLocaleString('es-MX')
+const costoReemplazo = (g: Estado) => R.costoVacante(g) + R.costoAlta(g)
+const horasExtra = (c: Caso) => Math.round((c.sueldo ?? 0) * 0.4)
+
+export function opciones(g: Estado, c: Caso): Opcion[] {
+  const caja = g.co[0].caja, e = empresaDe(g, c)!, a = persona(g, c.a), l: Opcion[] = []
+  if (c.tipo === 'abandono') {
+    const k = costoReemplazo(g), h = horasExtra(c)
+    return [
+      { id: 'reemplazar', nombre: 'Contratar reemplazo', efecto: `Cuesta ${pesos(k)} y empieza mañana.`, no: caja < k ? 'No te alcanza.' : undefined },
+      { id: 'cubrir', nombre: 'Pagar horas extra al equipo', efecto: `Cuesta ${pesos(h)}. Cubren parte del trabajo durante un mes.`, no: !R.enEmpresa(g, e).length ? 'No queda nadie que lo cubra.' : caja < h ? 'No te alcanza.' : undefined },
+      { id: 'dejar', nombre: 'Dejar la vacante', efecto: 'No gastas, pero quienes se quedan cargan con su trabajo y el clima baja.' },
+    ]
+  }
+  l.push({ id: 'hablar', nombre: c.tipo === 'pleito' ? 'Sentarlos a hablar' : c.tipo === 'falta' ? 'Preguntarle qué pasó' : 'Hablar en privado', efecto: 'Si funciona, mejora el clima. Te cansa un poco.', prob: vista(g, c, 'hablar') })
+  if (c.tipo === 'pleito') { const d = destino(g, c), m = mueve(g, c); l.push({ id: 'separar', nombre: 'Separarlos', efecto: d && m ? `${m.nombre} pasa a ${d.nombre}. Se acaba el pleito.` : 'Uno de los dos pasa a otra empresa.', no: !d ? 'Necesitas otra empresa del mismo tipo en esta ciudad.' : undefined }) }
+  if (c.tipo === 'retardo') l.push({ id: 'horario', nombre: 'Ajustarle el horario', efecto: 'Bueno si tiene una razón válida. Si no, los demás pedirán lo mismo.', prob: vista(g, c, 'horario') })
+  if (c.tipo === 'falta') l.push({ id: 'descontar', nombre: 'Descontarle el día', efecto: 'Ahorras un día de sueldo. Si tenía una razón válida, el equipo lo verá injusto.', prob: vista(g, c, 'descontar') })
+  l.push({ id: 'acta', nombre: c.tipo === 'pleito' ? 'Acta a los dos' : 'Levantar un acta', efecto: 'Baja un poco el clima. Con 3 actas en un año puedes despedir sin indemnización.', prob: vista(g, c, 'acta') })
+  if (c.tipo === 'insubordinacion') l.push({ id: 'suspender', nombre: 'Suspender 3 días sin sueldo', efecto: 'Cuenta como acta y esos días te falta esa persona.', prob: vista(g, c, 'suspender') })
+  if (a && c.tipo !== 'pleito' && (c.tipo === 'insubordinacion' || R.actas(g, a) >= 2)) { const k = R.costoDespido(g, a); l.push({ id: 'despedir', nombre: 'Despedir', efecto: R.conCausa(g, a) ? `Tiene ${R.actas(g, a)} actas: solo pagas ${pesos(k)} de finiquito.` : `Pagas ${pesos(k)}, porque tiene ${R.actas(g, a) === 1 ? '1 acta' : `${R.actas(g, a)} actas`} de 3.`, peligro: true, no: caja < k ? 'No te alcanza para liquidarlo.' : undefined }) }
+  l.push({ id: 'dejar', nombre: 'Dejarlo pasar', efecto: c.tipo === 'pleito' ? 'Puede calmarse solo o empeorar.' : 'El equipo lo nota y puede repetirse.' })
+  return l
+}
+
+// ---------- Decidir ----------
+const calma = (g: Estado, q?: Empleado) => { if (q) q.tenso = 0 }
+const altera = (g: Estado, q?: Empleado) => { if (q) q.tenso = g.dia + 90 }
+const acta = (g: Estado, q?: Empleado) => { if (q) q.actas = [...(q.actas ?? []).filter(d => d > g.dia - 360), g.dia] }
+function reemplaza(g: Estado, e: Empresa, encargado?: boolean) {
+  if (R.contratarVarios(g, e, 1) !== 1) return null
+  const n = g.rh.gente.at(-1)!; if (encargado && !R.conMando(g, e)) R.ascender(g, R.enEmpresa(g, e).sort((x, y) => y.hab - x.hab)[0])
+  return n
+}
+/** Aplica una decisión. Sin `jefe`, decide el dueño. Devuelve qué pasó, o null si ya no se pudo. */
+export function decidir(g: Estado, c: Caso, id: string, jefe?: Jefe): string | null {
+  const e = empresaDe(g, c), a = persona(g, c.a), b = persona(g, c.b), r = g.rh
+  if (!e || (c.tipo !== 'abandono' && !a) || (c.tipo === 'pleito' && !b)) { quita(g, c); return null }
+  const op = opciones(g, c).find(o => o.id === id); if (!op || op.no) return null
+  const ok = R.dado(g) < probabilidad(g, c, id, jefe), A = a?.nombre ?? c.nombre ?? '', dos = b ? `${A} y ${b.nombre}` : A, son = !!b
+  let t = '', bien = ok
+  if (!jefe && id === 'hablar') r.dir.energia = Math.max(0, r.dir.energia - 3)
+  if (id === 'reemplazar') { const n = reemplaza(g, e, c.encargado); t = n ? `${n.nombre} toma el lugar de ${A}.` : `Nadie tomó el lugar de ${A}.`; bien = !!n }
+  else if (id === 'cubrir') { R.gasto(g, horasExtra(c)); r.extra[e.id] = g.dia + 30; animo(g, 1); t = `El equipo de ${e.nombre} cubre el trabajo de ${A} durante un mes.` }
+  else if (id === 'separar') { const d = destino(g, c), m = mueve(g, c)!; m.emp = d.id; calma(g, a); calma(g, b); t = `${m.nombre} pasó a ${d.nombre} y el pleito terminó.` }
+  else if (id === 'despedir') { const con = R.conCausa(g, a!), k = R.costoDespido(g, a!); R.despedirEmpleado(g, a!); t = `${A} ya no trabaja aquí. ${con ? 'Había actas suficientes: solo pagaste el finiquito' : 'Pagaste la liquidación completa'}, ${pesos(k)}.` }
+  else if (id === 'dejar') {
+    if (c.tipo === 'abandono') { const falta = R.enEmpresa(g, e).length < R.necesita(g, e); animo(g, falta ? -3 : 0); t = falta ? 'La vacante sigue abierta y el equipo está cargado de trabajo.' : 'El equipo alcanza sin esa persona.'; bien = !falta }
+    else if (c.tipo === 'pleito' && R.dado(g) < 0.45) { calma(g, a); calma(g, b); t = `${dos} se arreglaron por su cuenta.`; bien = true }
+    else { bien = false; animo(g, c.tipo === 'pleito' ? -5 : c.tipo === 'insubordinacion' ? -4 : -2); altera(g, a); altera(g, b); t = c.tipo === 'pleito' ? 'El pleito creció y ya afecta a todo el equipo.' : c.tipo === 'insubordinacion' ? 'Los demás vieron que no pasó nada.' : 'Nadie dijo nada y es probable que se repita.'
+      if (c.tipo === 'pleito' && R.dado(g) < 0.3) { const q = R.dado(g) < 0.5 ? a! : b!; q.seVa ??= g.dia + 5 + Math.floor(R.dado(g) * 15) } }
+  } else {
+    if (id === 'suspender') { a!.ausente = g.dia + 3; R.gasto(g, -Math.min(a!.sueldo / 10, Math.max(0, g.co[0].l.personal))); }
+    if (id === 'descontar') R.gasto(g, -Math.min(a!.sueldo / 30, Math.max(0, g.co[0].l.personal)))
+    if (id === 'acta' || id === 'suspender') { acta(g, a); acta(g, b) }
+    if (ok) { calma(g, a); calma(g, b) } else { altera(g, a); altera(g, b) }
+    const injusto = c.justo && (id === 'acta' || id === 'suspender' || id === 'descontar')
+    animo(g, injusto ? -4 : id === 'hablar' ? (ok ? 3 : -1.5) : id === 'horario' ? (c.justo ? 3 : ok ? 0 : -2.5) : id === 'descontar' ? (ok ? 0 : -1) : ok ? -1 : -2.5)
+    const que = { hablar: 'La plática', acta: son ? 'El acta a los dos' : 'El acta', suspender: 'La suspensión', horario: 'El nuevo horario', descontar: 'El descuento' }[id]
+    t = injusto ? `${A} tenía una razón válida y al equipo le pareció injusto.` : ok ? `${que} funcionó con ${dos}.` : `${que} no sirvió: ${dos} ${son ? 'siguen' : 'sigue'} igual.`
+    if (injusto) bien = false
+  }
+  quita(g, c)
+  r.resueltos.unshift({ dia: g.dia, tipo: c.tipo, txt: t, quien: jefe ? `${jefe.nombre}, ${jefe.cargo}` : r.dir.nombre, ok: bien }); r.resueltos.length = Math.min(60, r.resueltos.length)
+  return t
+}
+const quita = (g: Estado, c: Caso) => { g.rh.casos = g.rh.casos.filter(x => x !== c && x.id !== c.id) }
+
+/** Un gerente decide con criterio: habla primero, levanta actas si se repite y despide con causa. */
+function gestionar(g: Estado, c: Caso, jefe: Jefe) {
+  const a = persona(g, c.a), e = empresaDe(g, c)!, puede = new Set(opciones(g, c).filter(o => !o.no).map(o => o.id))
+  let id = 'hablar'
+  if (c.tipo === 'abandono') id = R.enEmpresa(g, e).length < R.necesita(g, e) && puede.has('reemplazar') && g.co[0].caja > costoReemplazo(g) * 5 ? 'reemplazar' : 'dejar'
+  else if (a && R.conCausa(g, a) && puede.has('despedir')) id = 'despedir'
+  else if (c.tipo === 'pleito') id = a && tenso(g, a) && puede.has('separar') ? 'separar' : 'hablar'
+  else if (!c.justo && a && ((a.inc ?? 0) >= 3 || tenso(g, a) || c.tipo === 'insubordinacion')) id = 'acta'
+  const nombre = a?.nombre ?? c.nombre, t = decidir(g, c, id, jefe)
+  if (c.tipo === 'abandono') avisar(g, `${nombre} dejó ${e.nombre} sin avisar. ${jefe.nombre} se hizo cargo: ${t}`, 'mal')
+  else if (id === 'despedir') { avisar(g, `${jefe.nombre} despidió a ${nombre} en ${e.nombre} por acumular actas.`, 'mal'); if (R.enEmpresa(g, e).length < R.necesita(g, e) && g.co[0].caja > costoReemplazo(g) * 5) reemplaza(g, e) }
+}
+
+function nuevo(g: Estado, x: Omit<Caso, 'id' | 'dia'>) {
+  const c: Caso = { ...x, id: ++g.rh.numCaso, dia: g.dia }, jefe = responsable(g, c)
+  for (const id of [c.a, c.b]) { const q = persona(g, id); if (q) q.inc = (q.inc ?? 0) + 1 }
+  if (jefe) return gestionar(g, c, jefe)
+  g.rh.ultimoCaso = g.dia
+  if (c.tipo === 'abandono' && g.rh.reponer) { const e = empresaDe(g, c)!, t = R.enEmpresa(g, e).length < R.necesita(g, e) ? decidir(g, c, 'reemplazar') : decidir(g, c, 'dejar'); if (t) { avisar(g, `${c.nombre} dejó ${e.nombre} sin avisar. ${t}`, 'mal'); return } }
+  g.rh.casos.push(c)
+}
+export function dia(g: Estado) {
+  const r = g.rh
+  if (r.casos.length) {
+    r.casos = r.casos.filter(c => empresaDe(g, c) && (c.tipo === 'abandono' || (persona(g, c.a)?.emp === c.emp && (c.b === undefined || persona(g, c.b)?.emp === c.emp))))
+    for (const c of [...r.casos]) if (g.dia - c.dia >= PLAZO) { const e = empresaDe(g, c)!, t = decidir(g, c, 'dejar'); if (t) avisar(g, `No atendiste un conflicto en ${e.nombre}. ${t}`, 'mal') }
+  }
+  if (!r.gente.length || g.dia % 30 === 0) return // el cierre de mes ya trae consejos y avisos
+  const f = Math.max(0.45, Math.min(2.8, Math.exp((60 - r.clima) / 28)))
+  for (const q of [...r.gente]) {
+    if (!r.gente.includes(q)) continue
+    const e = g.emp.find(x => x.id === q.emp)!
+    if (q.seVa && q.seVa <= g.dia) { const k = { nombre: q.nombre, encargado: q.oficio === 'encargado', sueldo: q.sueldo }; R.salir(g, q, 'abandono'); nuevo(g, { tipo: 'abandono', emp: e.id, a: q.id, justo: false, txt: `${q.nombre} dejó de venir a ${e.nombre} y mandó un mensaje: ya no regresa. Le pagaste lo que se le debía.`, ...k }); continue }
+    if (R.ausente(g, q) || r.casos.some(c => c.a === q.id || c.b === q.id)) continue
+    const p = (f * caracter(q) * (tenso(g, q) ? 2.5 : 1) * (q.oficio === 'encargado' ? 0.35 : 1)) / 30, z = R.dado(g)
+    let s = 0; const tipo = (Object.keys(TASA) as (keyof typeof TASA)[]).find(t => z < (s += TASA[t] * p)); if (!tipo) continue
+    const otros = tipo === 'pleito' ? R.enEmpresa(g, e).filter(x => x !== q && !R.ausente(g, x) && !r.casos.some(c => c.a === x.id || c.b === x.id)) : []
+    if (tipo === 'pleito' && !otros.length) continue
+    const b = tipo === 'pleito' ? elige(g, otros) : undefined, base = { tipo, emp: e.id, a: q.id, ...(b ? { b: b.id } : {}) }
+    // Al dueño no se le juntan: como mucho uno cada diez días.
+    if ((r.casos.length >= 2 || g.dia - r.ultimoCaso < 10) && !responsable(g, { ...base, id: 0, dia: 0, txt: '', justo: false })) continue
+    const [txt, justo] = tipo === 'pleito' ? [`${q.nombre} y ${b!.nombre} discutieron en ${e.nombre} ${elige(g, e.tipo === 'tienda' ? PLEITO.ventas : PLEITO.otros)}.`, false] as Motivo : (([m, j]) => [`${q.nombre}, de ${e.nombre}, ${m}.`, j] as Motivo)(elige(g, tipo === 'insubordinacion' ? INSUB : tipo === 'retardo' ? RETARDO : FALTA))
+    if (tipo === 'falta') q.ausente = g.dia + 1 + Math.floor(R.dado(g) * 2)
+    nuevo(g, { ...base, txt, justo })
+  }
+}
+/** Lo que haría una persona sensata; para simulaciones. */
+export function atender(g: Estado) {
+  for (const c of [...g.rh.casos]) { const o = opciones(g, c).filter(x => !x.no), a = persona(g, c.a), e = empresaDe(g, c); if (!e) continue
+    decidir(g, c, c.tipo === 'abandono' ? (R.enEmpresa(g, e).length < R.necesita(g, e) && o.some(x => x.id === 'reemplazar') ? 'reemplazar' : 'dejar') : a && R.conCausa(g, a) && o.some(x => x.id === 'despedir') ? 'despedir' : 'hablar') }
+}

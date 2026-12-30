@@ -11,6 +11,7 @@ import f4 from '../retratos/4.jpg'
 import f5 from '../retratos/5.jpg'
 import { Glifo } from './iconos'
 import { Aspirantes, donde, type Ctx } from './Paneles'
+import { Conflictos } from './Conflictos'
 import { corta, pct, plata } from './util'
 
 const FOTOS = [f1, f2, f3, f4, f5]
@@ -29,7 +30,8 @@ export function Equipo(c: Ctx) {
   return <>
     <h2>Recursos humanos</h2>
     <div className="cifras"><div><b>{R.plantillaTotal(g)}</b><span>personas</span></div><div><b>{corta(nomina)}</b><span>nómina al mes</span></div><div><b>{Math.round(r.clima)}</b><span>clima laboral{Math.abs(meta - r.clima) > 1.5 ? (meta > r.clima ? ', subiendo' : ', bajando') : ' de 100'}</span></div></div>
-    <div className="seg">{['Organigrama', 'Nómina'].map((t, i) => <button key={t} aria-pressed={tab === i} onClick={() => setTab(i)}>{t}</button>)}</div>
+    <div className="seg">{['Organigrama', 'Nómina', `Conflictos${r.casos.length ? ` (${r.casos.length})` : ''}`].map((t, i) => <button key={i} aria-pressed={tab === i} onClick={() => setTab(i)}>{t}</button>)}</div>
+    {tab === 2 && <Conflictos {...c} />}
     {tab === 1 && <Nomina {...c} />}
     {tab === 0 && <>
     <div className="organigrama">
@@ -80,13 +82,13 @@ function Nomina({ g, cambio, aviso, abrir }: Ctx) {
     <div className="lista"><div className="reg"><Iniciales n={r.dir.nombre} /><span className="g1">{r.dir.nombre}<small className="bloque">Dirección general{es.find(e => e.id === r.dueno) ? `, atiende ${es.find(e => e.id === r.dueno)!.nombre}` : ''}</small></span><b>{plata(R.sueldoDirector(g))}</b></div>
       {(Object.keys(r.ej) as Puesto[]).map(R.datosPuesto).map(p => r.ej[p.id] && <div className="reg" key={p.id}><Iniciales n={r.ej[p.id]!.nombre} /><span className="g1">{r.ej[p.id]!.nombre}<small className="bloque">{p.nombre}</small></span><b>{plata(r.ej[p.id]!.sueldo)}</b></div>)}
       {lista.map(p => { const e = es.find(x => x.id === p.emp)!, on = q === p.id, alto = R.riesgo(g, p); return <div key={p.id}><button aria-expanded={on} onClick={() => { setQ(on ? null : p.id); setAsk(false) }}><span className="fila izq"><Iniciales n={p.nombre} /><span>{p.nombre}<small className="bloque">{NOMBRE_OFICIO[p.oficio]}, {e.nombre}{donde(g, e) && `, ${donde(g, e)}`}</small></span></span><b>{plata(p.sueldo)}</b></button>
-        {on && <div className="ficha"><dl><dt>Habilidad</dt><dd>{Math.round(p.hab)} / 100</dd><dt>Antigüedad</dt><dd>{antig(p.desde)}</dd><dt>Riesgo de que renuncie este mes</dt><dd className={alto > 0.04 ? 'mal' : ''}>{pct(alto)}</dd><dt>Si renuncia pagas</dt><dd>{plata(R.finiquito(g, p))}</dd><dt>Si lo despides pagas</dt><dd className="mal">{plata(R.indemnizacion(g, p))}</dd></dl>
+        {on && <div className="ficha"><dl><dt>Habilidad</dt><dd>{Math.round(p.hab)} / 100</dd><dt>Antigüedad</dt><dd>{antig(p.desde)}</dd><dt>Riesgo de que renuncie este mes</dt><dd className={alto > 0.04 ? 'mal' : ''}>{pct(alto)}</dd><dt>Incidentes</dt><dd>{p.inc ?? 0}</dd><dt>Actas en 12 meses</dt><dd className={R.actas(g, p) ? 'mal' : ''}>{R.actas(g, p)} de {R.ACTAS}</dd>{R.ausente(g, p) && <><dt>Hoy</dt><dd className="mal">no vino</dd></>}<dt>Si renuncia pagas</dt><dd>{plata(R.finiquito(g, p))}</dd><dt>Si lo despides pagas</dt><dd className={R.conCausa(g, p) ? '' : 'mal'}>{plata(R.costoDespido(g, p))}</dd></dl>
           {es.filter(x => x.ci === e.ci).length > 1 && <><label className="et" htmlFor="mover">Trabaja en</label><select id="mover" className="campo borde" value={p.emp} onChange={ev => { const n = es.find(x => x.id === +ev.target.value)!; p.emp = n.id; if (p.oficio !== 'encargado') p.oficio = R.oficioDe(n); cambio(); aviso(`${p.nombre} pasa a ${n.nombre}.`) }}>{es.filter(x => x.ci === e.ci).map(x => <option key={x.id} value={x.id}>{x.nombre}</option>)}</select></>}
-          {ask ? <><p>Despedir a {p.nombre} cuesta {plata(R.indemnizacion(g, p))} y baja el clima laboral.</p><div className="fila"><button className="peligro" onClick={() => { R.despedirEmpleado(g, p); setQ(null); setAsk(false); cambio(); aviso(`${p.nombre} ya no trabaja aquí.`) }}>Sí, despedir</button><button onClick={() => setAsk(false)}>Cancelar</button></div></>
+          {ask ? <><p>Despedir a {p.nombre} cuesta {plata(R.costoDespido(g, p))} y baja el clima laboral.{R.conCausa(g, p) && ' Tiene tres actas: no hay indemnización.'}</p><div className="fila"><button className="peligro" onClick={() => { R.despedirEmpleado(g, p); setQ(null); setAsk(false); cambio(); aviso(`${p.nombre} ya no trabaja aquí.`) }}>Sí, despedir</button><button onClick={() => setAsk(false)}>Cancelar</button></div></>
             : <div className="fila"><button onClick={() => { p.sueldo = Math.round(p.sueldo * 1.05 / 50) * 50; cambio() }}>Subir sueldo 5 %</button>{p.oficio !== 'encargado' && <button onClick={() => { R.ascender(g, p); cambio(); aviso(`${p.nombre} queda a cargo de ${e.nombre}.`) }}>Ascender a encargado</button>}<button onClick={() => setAsk(true)}>Despedir</button></div>}</div>}</div> })}</div>
     {!r.gente.length && <p>Todavía no tienes empleados: solo estás tú.</p>}
     {es.length > 0 && (falta ?? es[0]) && <><h3>Contratar para {(falta ?? es[0]).nombre}</h3><Aspirantes g={g} cambio={cambio} aviso={aviso} e={falta ?? es[0]} />{es.length > 1 && <button onClick={() => abrir(falta ?? es[0])}>Ver {(falta ?? es[0]).nombre}</button>}</>}
-    {r.bajas.length > 0 && <><h3>Quiénes se fueron</h3><ul className="not">{r.bajas.slice(0, 12).map((b, i) => <li key={i}><small>{M.fecha(b.dia)}</small>{b.nombre}: {b.motivo}, {plata(b.pago)}</li>)}</ul></>}
+    {r.bajas.length > 0 && <><h3>Quiénes se fueron</h3><ul className="not">{r.bajas.slice(0, 12).map((b, i) => <li key={i}><small>{M.fecha(b.dia)}</small>{b.nombre}: {{ renuncia: 'renuncia', despido: 'despido', abandono: 'se fue sin avisar', causa: 'despido justificado' }[b.motivo]}, {plata(b.pago)}</li>)}</ul></>}
   </>
 }
 function Direccion({ g, cambio, aviso, p }: Ctx & { p: Puesto }) {

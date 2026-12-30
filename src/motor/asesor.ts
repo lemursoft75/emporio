@@ -52,6 +52,7 @@ const LECCIONES: [string, string][] = [
   ['La publicidad trabaja despacio', 'Un departamento de Publicidad junto a Ventas construye tu marca poco a poco. Rinde más cuando tienes varias tiendas con el mismo producto.'],
   ['Mejora lo que ya vende bien', 'Si una casilla de Ventas trabaja casi a tope, subirla de nivel puede costar mucho menos que abrir otra tienda.'],
   ['Primero tiendas, después taller', 'Un taller necesita volumen: con una sola tienda pierde dinero, salvo que también venda a vecinos. Con tres tiendas ya conviene.'],
+  ['Deja constancia de los problemas', 'Si alguien se insubordina o falta seguido, levanta un acta. Con tres en un año puedes despedir pagando solo el finiquito. Pero escucha antes: castigar a quien tiene una buena razón enoja a todos.'],
   ['Prepárate para un socio', 'Desde el tercer año puedes buscar uno. Revisa en Finanzas qué números le van a importar.'],
 ]
 export function consejos(g: Estado, max = 3): Consejo[] {

@@ -3,15 +3,18 @@ import { avisar, azar, ciudadId, sede, type Empresa, type Estado } from './motor
 import * as D from './datos'
 import type { Oficio } from './datos'
 import { valor } from './socios'
+import type { Caso, Resuelto } from './conflictos'
 
 /** Siete direcciones centrales y una regional por ciudad: `reg:cancun`. */
 export type Puesto = 'operaciones' | 'comercial' | 'rh' | 'finanzas' | 'compras' | 'logistica' | 'control' | `reg:${string}`
 export interface DatosPuesto { id: Puesto; nombre: string; corto: string; desde: number; base: number; texto: string }
 export interface Ejecutivo { nombre: string; foto: number; hab: number; sueldo: number; desde: number; quejas: number }
 export interface Candidato { nombre: string; hab: number; pide: number }
-export interface Empleado { id: number; nombre: string; oficio: Oficio; emp: number; sueldo: number; hab: number; desde: number }
+export interface Empleado { id: number; nombre: string; oficio: Oficio; emp: number; sueldo: number; hab: number; desde: number
+  /** días en que se le levantó un acta */ actas?: number[]; /** conflictos en los que ha participado */ inc?: number
+  /** último día que no viene */ ausente?: number; /** hasta cuándo sigue de malas */ tenso?: number; /** día en que se irá sin avisar */ seVa?: number }
 export interface Aspirante { nombre: string; hab: number; pide: number }
-export interface Baja { nombre: string; motivo: 'renuncia' | 'despido'; pago: number; dia: number }
+export interface Baja { nombre: string; motivo: 'renuncia' | 'despido' | 'abandono' | 'causa'; pago: number; dia: number }
 export interface Dueno {
   nombre: string; foto: number
   /** sueldo mensual fijado a mano; con `auto` se usa el sugerido */ sueldo: number; auto: boolean
@@ -27,6 +30,8 @@ export interface Equipo {
   gente: Empleado[]; bajas: Baja[]; aspira: Aspirante[] | null; sig: number
   /** tienda que atiende el dueño */ dueno: number
   /** cubrir renuncias sin preguntar */ reponer: boolean
+  /** conflictos que esperan al dueño */ casos: Caso[]; resueltos: Resuelto[]; numCaso: number; ultimoCaso: number
+  /** empresas con horas extra y hasta qué día */ extra: Record<number, number>; /** azar propio de los conflictos */ sem: number
 }
 /** `desde`: cuántas empresas necesitas para que se abra el puesto. */
 export const PUESTOS: DatosPuesto[] = [
@@ -50,7 +55,8 @@ export const RETRATOS = 5
 export function sinRepetir(g: Estado) { const v = new Set([g.rh.dir.foto]); for (const e of ejes(g)) { if (v.has(e.foto)) e.foto = -1; v.add(e.foto) } }
 export const HAB_MAX = 95
 
-export const equipoNuevo = (nombre: string, foto: number): Equipo => ({ dir: duenoNuevo(nombre, foto), ej: {}, cand: {}, politica: 0.87, clima: 55, auto: true, abiertos: [], gente: [], bajas: [], aspira: null, sig: 1, dueno: 0, reponer: false })
+export const sinCasos = () => ({ casos: [], resueltos: [], numCaso: 0, ultimoCaso: -99, extra: {}, sem: 20011 })
+export const equipoNuevo = (nombre: string, foto: number): Equipo => ({ dir: duenoNuevo(nombre, foto), ej: {}, cand: {}, politica: 0.87, clima: 55, auto: true, abiertos: [], gente: [], bajas: [], aspira: null, sig: 1, dueno: 0, reponer: false, ...sinCasos() })
 const mias = (g: Estado) => g.emp.filter(e => e.co === 0)
 export const ejes = (g: Estado) => Object.values(g.rh.ej).filter((e): e is Ejecutivo => !!e)
 export const vacantes = (g: Estado) => g.rh.abiertos.filter(p => !g.rh.ej[p] && !plaza(p))
@@ -80,6 +86,11 @@ export const enEmpresa = (g: Estado, e: Empresa) => g.rh.gente.filter(q => q.emp
 export const sueldoOficio = (g: Estado, o: Oficio, ci: string) => D.OFICIOS[o].sueldo * g.pl * ciudadId(ci).salarios
 const ciDe = (g: Estado, q: Empleado) => g.emp.find(e => e.id === q.emp)?.ci ?? g.sede
 const rinde = (hab: number) => 0.75 + hab / 200
+/** Azar aparte: los conflictos no alteran clientes, clima ni rival de la misma partida. */
+export function dado(g: Estado) { let t = (g.rh.sem = (g.rh.sem + 0x6d2b79f5) | 0); t = Math.imul(t ^ (t >>> 15), 1 | t); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296 }
+export const ausente = (g: Estado, q: Empleado) => (q.ausente ?? -1) >= g.dia
+/** Personas que de verdad trabajan hoy: sin ausentes, y quien anda de malas rinde menos. */
+const manos = (g: Estado, e: Empresa) => enEmpresa(g, e).reduce((a, q) => a + (ausente(g, q) ? 0 : rinde(q.hab) * ((q.tenso ?? 0) > g.dia ? 0.9 : 1)), 0) + ((g.rh.extra[e.id] ?? -1) >= g.dia ? 0.6 : 0)
 /** Personas que hacen falta para no perder ventas ni producción (sin contar al dueño). */
 export function necesita(g: Estado, e: Empresa) {
   if (e.tipo === 'tienda') return Math.max(g.rh.dueno === e.id && e.co === 0 ? 0 : 1, Math.ceil(e.pot / (D.VENTA_PERSONA * g.pl) - (g.rh.dueno === e.id && e.co === 0 ? rindeDueno(g) : 0) - 0.08))
@@ -89,12 +100,12 @@ export function necesita(g: Estado, e: Empresa) {
 /** Venta diaria máxima que atiende el personal de una tienda. */
 export function atiende(g: Estado, e: Empresa) {
   if (e.co !== 0) return Infinity
-  const n = enEmpresa(g, e).reduce((a, q) => a + rinde(q.hab), 0) + (g.rh.dueno === e.id ? rindeDueno(g) : 0)
+  const n = manos(g, e) + (g.rh.dueno === e.id ? rindeDueno(g) : 0)
   return n * D.VENTA_PERSONA * g.pl * efectos(g, 0).prod
 }
 export function rendimiento(g: Estado, e: Empresa) {
   if (e.co !== 0) return 1
-  const n = enEmpresa(g, e).reduce((a, q) => a + rinde(q.hab), 0)
+  const n = manos(g, e)
   return Math.min(1, (n / Math.max(1, necesita(g, e))) * efectos(g, 0).prod)
 }
 /** Una tienda sin dueño ni encargado atiende peor. */
@@ -143,7 +154,7 @@ function descanso(g: Estado) {
 }
 export const nominaDireccion = (g: Estado) => sueldoDirector(g) + ejes(g).reduce((a, e) => a + e.sueldo, 0)
 
-const gasto = (g: Estado, m: number) => { g.co[0].caja -= m; g.co[0].l.personal += m }
+export const gasto = (g: Estado, m: number) => { g.co[0].caja -= m; g.co[0].l.personal += m }
 export const costoVacante = (g: Estado) => Math.round(D.COSTO_VACANTE * g.pl)
 export const costoAlta = (g: Estado) => Math.round(D.COSTO_ALTA * g.pl)
 function aspirante(g: Estado, o: Oficio, ci: string): Aspirante {
@@ -176,12 +187,18 @@ const anos = (g: Estado, q: { desde: number }) => (g.dia - q.desde) / 360
 export const finiquito = (g: Estado, q: { desde: number; sueldo: number }) => Math.round((q.sueldo / 30) * 27 * (anos(g, q) % 1))
 /** Despedir: tres meses, veinte días por año y el finiquito. */
 export const indemnizacion = (g: Estado, q: { desde: number; sueldo: number }) => Math.round(q.sueldo * 3 + (q.sueldo / 30) * 20 * anos(g, q)) + finiquito(g, q)
-function salir(g: Estado, q: Empleado, motivo: Baja['motivo']) {
+/** Actas levantadas en los últimos doce meses. */
+export const actas = (g: Estado, q: Empleado) => (q.actas ?? []).filter(d => d > g.dia - 360).length
+export const ACTAS = 3
+/** Con tres actas en un año el despido es justificado y solo se paga el finiquito. */
+export const conCausa = (g: Estado, q: Empleado) => actas(g, q) >= ACTAS
+export const costoDespido = (g: Estado, q: Empleado) => (conCausa(g, q) ? finiquito(g, q) : indemnizacion(g, q))
+export function salir(g: Estado, q: Empleado, motivo: Baja['motivo']) {
   const pago = motivo === 'despido' ? indemnizacion(g, q) : finiquito(g, q)
   gasto(g, pago); g.rh.gente.splice(g.rh.gente.indexOf(q), 1)
   g.rh.bajas.unshift({ nombre: q.nombre, motivo, pago, dia: g.dia }); g.rh.bajas.length = Math.min(200, g.rh.bajas.length)
 }
-export function despedirEmpleado(g: Estado, q: Empleado) { salir(g, q, 'despido'); g.rh.clima = Math.max(0, g.rh.clima - 30 / (g.rh.gente.length + 3)) }
+export function despedirEmpleado(g: Estado, q: Empleado) { const causa = conCausa(g, q); salir(g, q, causa ? 'causa' : 'despido'); g.rh.clima = Math.max(0, g.rh.clima - (causa ? 8 : 30) / (g.rh.gente.length + 3)) }
 export const costoCierre = (g: Estado, e: Empresa) => (e.co === 0 ? enEmpresa(g, e).reduce((a, q) => a + indemnizacion(g, q), 0) : 0)
 /** Al cerrar una empresa se liquida a quien siga ahí. */
 export function cerrar(g: Estado, e: Empresa) {
@@ -262,7 +279,9 @@ export function cierre(g: Estado, inflacion: number) {
   const r = g.rh; descanso(g)
   for (const q of [...r.gente]) {
     q.sueldo *= inflacion; q.hab = Math.min(90, q.hab + 0.35)
-    if (azar(g) >= riesgo(g, q)) continue
+    if (azar(g) >= riesgo(g, q) || q.seVa) continue
+    // Tres de cada diez renuncias son sin avisar y ocurren cualquier día del mes.
+    if (dado(g) < 0.3) { q.seVa = g.dia + 1 + Math.floor(dado(g) * 28); continue }
     const e = g.emp.find(f => f.id === q.emp)!, pago = finiquito(g, q); salir(g, q, 'renuncia')
     const nuevo = r.reponer && enEmpresa(g, e).length < necesita(g, e) && contratarVarios(g, e, 1) === 1
     if (nuevo && q.oficio === 'encargado') ascender(g, enEmpresa(g, e).sort((a, b) => b.hab - a.hab)[0])

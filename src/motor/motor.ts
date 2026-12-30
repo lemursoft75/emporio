@@ -2,6 +2,7 @@ import * as D from './datos'
 import type { Ciudad, Depto, Tipo } from './datos'
 import type { Modo } from './asesor'
 import * as RH from './rh'
+import * as CON from './conflictos'
 import * as SOC from './socios'
 const { P } = D
 
@@ -147,6 +148,7 @@ export function nuevaPartida(ciudadId: string, nombre: string, semilla = 1, dire
   }
   if (g.credito) g.co[0].capital -= g.credito.monto
   crearPlazas(g)
+  g.rh.sem = semilla ^ 0x5bd1e995
   avisar(g, `Bienvenido a ${ciudad(g).nombre}. Tienes ${ci.capital / 1000} mil pesos${g.credito ? `, ${g.credito.monto === ci.capital ? 'todos' : g.credito.monto / 1000 + ' mil'} prestados` : ''}: renta un local (edificios con letrero) para abrir tu primera tienda.`, 'info')
   return g
 }
@@ -575,7 +577,7 @@ export function dia(g: Estado) {
   for (const e of g.emp) for (const u of e.u) if (u) u.hoy = 0
   enTodas(g, () => operar(g)); enTodas(g, () => mercado(g)); publicidad(g)
   for (const c of g.co) { const k = D.central(tiendasDe(g, c.id).length); if (k) gastar(g, c.id, 'central', (k * g.pl * sede(g).salarios * RH.efectos(g, c.id).central) / 0.9 / 30) }
-  RH.pagarDireccion(g)
+  RH.pagarDireccion(g); CON.dia(g)
   for (const e of g.emp) for (const u of e.u) if (u) u.sal = u.sal * 0.8 + u.hoy * 0.2
   if (g.dia % 10 === 0) enTodas(g, () => gerentes(g))
   enTodas(g, () => { g.ev = g.ev.filter(e => e.fin > g.dia) })

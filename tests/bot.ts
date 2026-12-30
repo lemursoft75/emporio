@@ -1,6 +1,7 @@
 // "Gran administrador": juega bien, sin trampas, para calibrar el ritmo.
 import * as A from '../src/motor/asesor'
 import * as M from '../src/motor/motor'
+import * as C from '../src/motor/conflictos'
 import * as R from '../src/motor/rh'
 import * as S from '../src/motor/socios'
 export function administrar(g: M.Estado, socio: boolean, deuda = false, construye = true) {
@@ -33,7 +34,7 @@ export function administrar(g: M.Estado, socio: boolean, deuda = false, construy
 export function jugar(ciudad: string, semilla: number, socio: boolean, deuda = false, anos = 20, propio = 1) {
   const g = M.nuevaPartida(ciudad, 'x', semilla, 'X', 0, propio), hitos: Record<number, number> = {}
   for (let d = 0; d < anos * 360 && !g.fin; d++) {
-    if (d % 15 === 0) administrar(g, socio, deuda); M.dia(g)
+    if (d % 15 === 0) administrar(g, socio, deuda); M.dia(g); C.atender(g)
     const n = g.emp.filter(e => e.co === 0 && e.tipo === 'tienda' && M.rentable(e)).length; for (let k = 1; k <= n; k++) hitos[k] ??= +(d / 360).toFixed(1)
     if (n >= 10) break
   }
@@ -58,6 +59,6 @@ export function obedecer(ciudad: string, semilla: number, modo: A.Modo, anos: nu
     else if (d.t === 'panel' && c.id === 'socio' && S.buscarSocio(g)) S.aceptar(g, 0)
   } }
   atiende(); for (const e of g.emp.filter(q => q.co === 0)) R.contratarVarios(g, e, 1)
-  for (let i = 0; i < anos * 360 && !g.fin; i++) { M.dia(g); if (A.tocaConsejo(g)) atiende() }
+  for (let i = 0; i < anos * 360 && !g.fin; i++) { M.dia(g); C.atender(g); if (A.tocaConsejo(g)) atiende() }
   return g
 }

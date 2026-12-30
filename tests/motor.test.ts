@@ -415,7 +415,7 @@ describe('expediente de cada persona', () => {
   const caso = (g: M.Estado, a: R.Empleado, x: Partial<C.Caso> = {}) => { const c = { id: 900, tipo: 'retardo', emp: a.emp, a: a.id, dia: g.dia, txt: 'Llegó tarde.', justo: false, ...x } as C.Caso; g.rh.casos.push(c); return c }
   it('los datos personales son coherentes, estables y la edad avanza', () => {
     const { g, q } = con(), base = q[0], vistos = new Set<string>()
-    for (let i = 0; i < 2000; i++) { const p = Pf.perfil(g, { ...base, id: i, desde: g.dia }); expect(p.edad).toBeGreaterThanOrEqual(18); expect(p.edad).toBeLessThan(57); expect(p.hijos).toBeLessThanOrEqual(Math.max(0, Math.floor((p.edad + 1 - 18) / 3))); if (p.edad < 22) expect(p.educacion).not.toMatch(/^Licenciatura/); vistos.add(p.civil).add(p.educacion) } expect(vistos.size).toBe(11)
+    for (let i = 0; i < 2000; i++) { const p = Pf.perfil(g, { ...base, id: i, desde: g.dia, edu: undefined }); expect(p.edad).toBeGreaterThanOrEqual(18); expect(p.edad).toBeLessThan(57); expect(p.hijos).toBeLessThanOrEqual(Math.max(0, Math.floor((p.edad + 1 - 18) / 3))); if (p.edad < 22) expect(p.educacion).not.toMatch(/^Licenciatura/); vistos.add(p.civil).add(p.educacion) } expect(vistos.size).toBe(11)
     const a = Pf.perfil(g, base); expect(Pf.perfil(JSON.parse(JSON.stringify(g)), base)).toEqual(a); g.dia += 720; expect(Pf.perfil(g, base)).toEqual({ ...a, edad: a.edad + 2 })
     const j = { nombre: 'A', foto: -1, hab: 60, sueldo: 1, desde: 10, quejas: 0 } as R.Ejecutivo, d = Pf.perfil(g, j, 'rh'); j.nombre = 'B'; expect(Pf.perfil(g, j, 'rh')).toEqual(d); expect(d.edad).toBeGreaterThanOrEqual(30)
   })
@@ -427,5 +427,22 @@ describe('expediente de cada persona', () => {
   })
   it('las partidas anteriores recuperan sus reportes y actas', () => {
     const { g, q } = con(); C.decidir(g, caso(g, q[0]), 'acta'); q[1].actas = [20]; for (const x of q) delete x.hist; g.rh.resueltos[0].txt = `El acta funcionó con ${q[0].nombre}.`; Pf.recuperar(g); expect(Pf.historial(q[0])).toHaveLength(1); expect(Pf.historial(q[0])[0]).toMatchObject({ tit: 'Llega tarde', acta: true }); expect(Pf.historial(q[1])[0]).toMatchObject({ tit: 'Acta levantada', dia: 20 }); expect(Pf.historial(q[2])).toEqual([])
+  })
+})
+describe('estudios y contratación personalizada', () => {
+  const con = () => { const g = M.nuevaPartida('merida', 'X', 5); g.co[0].caja += 3e6; g.co[0].capital += 3e6; const e = abrir(g, 'tienda', ['pan', 'granos']); return { g, e } }
+  it('más estudios: aprende más rápido, pide más y asciende mejor, una sola vez', () => {
+    const { g, e } = con(); R.contratarVarios(g, e, 2); const [a, b] = R.enEmpresa(g, e); a.edu = 'Licenciatura'; b.edu = 'Primaria'; a.hab = b.hab = 40; for (const q of [a, b]) q.sueldo = 30000; g.rh.clima = 100
+    for (let i = 0; i < 12; i++) R.cierre(g, 1); expect(a.hab).toBeCloseTo(40 + 12 * 0.35 * 1.4, 5); expect(b.hab).toBeCloseTo(40 + 12 * 0.35 * 0.7, 5); expect(Pf.efecto('Licenciatura').pide).toBeGreaterThan(Pf.efecto('Primaria').pide)
+    const h = a.hab; R.ascender(g, a); expect(a.hab).toBeCloseTo(h + 6, 5); a.oficio = 'ventas'; R.ascender(g, a); expect(a.hab).toBeCloseTo(h + 6, 5)
+    g.rh.ej.rh = { nombre: 'Z', foto: -1, hab: 50, sueldo: 20000, desde: 0, quejas: 0, edu: 'Maestría' }; R.capacitar(g, 'rh'); expect(g.rh.ej.rh!.hab).toBe(58)
+  })
+  it('en promedio los estudios no cambian el ritmo del juego', () => {
+    let r = 0, k = 0; const n = 20000; for (let i = 0; i < n; i++) { const x = Pf.efecto(Pf.estudios('p' + i)); r += x.ritmo; k += x.pide } expect(r / n).toBeCloseTo(1, 1); expect(k / n).toBeGreaterThan(0.99); expect(k / n).toBeLessThan(1.02)
+  })
+  it('el nombre y la foto elegidos llegan a la nómina; sin cambios, todo queda igual', () => {
+    const { g, e } = con(); R.publicar(g, e); const [a, b] = g.rh.aspira!, n = b.nombre; a.nombre = 'Doña Lupita'; a.img = 'data:x'; const edu = a.edu; R.contratarAspirante(g, e, 0); R.contratarAspirante(g, e, 0)
+    const [x, y] = R.enEmpresa(g, e).slice(-2); expect(x).toMatchObject({ nombre: 'Doña Lupita', img: 'data:x', edu }); expect(Pf.perfil(g, x).educacion).toBe(edu); expect(y.nombre).toBe(n); expect('img' in y).toBe(false); cuadra(g)
+    R.crearPuesto(g, 'jef:comercial'); const c = g.rh.cand['jef:comercial']![0]; c.nombre = 'Beto'; c.img = 'data:y'; R.contratar(g, 'jef:comercial', 0); const j = g.rh.ej['jef:comercial']!; expect(j).toMatchObject({ nombre: 'Beto', img: 'data:y', foto: -1 }); const dir = g.rh.dir.foto; R.ponerFoto(g, 'jef:comercial', 3); R.ponerFoto(g, 'jef:comercial', -1); expect(j).toMatchObject({ foto: -1, img: 'data:y' }); expect(g.rh.dir.foto).toBe(dir)
   })
 })

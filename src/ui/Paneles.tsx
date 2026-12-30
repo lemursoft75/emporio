@@ -9,6 +9,7 @@ import * as SOC from '../motor/socios'
 import { Glifo, Icono } from './iconos'
 import { MiLogo } from './Logo'
 import { corta, num, pct, plata, precio } from './util'
+import { Aspira } from './Personas'
 
 const { P } = D
 export interface Ctx { g: Estado; cambio: () => void; abrir: (e: Empresa) => void; aviso: (t: string) => void; cerrar: () => void }
@@ -107,9 +108,9 @@ function Personal({ g, cambio, aviso, e }: Ctx & { e: Empresa }) {
 export function Aspirantes({ g, cambio, aviso, e }: Pick<Ctx, 'g' | 'cambio' | 'aviso'> & { e: Empresa }) {
   const [ve, setVe] = useState(false), a = g.rh.aspira, caja = g.co[0].caja
   return <>
-    {ve && a && a.length > 0 && <div className="cands">{a.map((q, i) => <div key={q.nombre + i}><div><b>{q.nombre}</b><small>Habilidad {q.hab} · pide {plata(q.pide)} al mes</small><i className="barra ancha"><i style={{ width: q.hab + '%' }} /></i></div><button disabled={caja < RH.costoAlta(g)} onClick={() => { if (RH.contratarAspirante(g, e, i)) { cambio(); aviso(`${q.nombre} entra a ${e.nombre}. Alta y capacitación: ${plata(RH.costoAlta(g))}.`) } }}>Contratar</button></div>)}</div>}
+    {ve && a && a.length > 0 && <div className="cands">{a.map((q, i) => <Aspira key={`${q.hab}-${q.pide}-${i}`} id={`asp-${i}`} g={g} q={q} no={caja < RH.costoAlta(g)} cambio={cambio} contratar={() => { if (RH.contratarAspirante(g, e, i)) { cambio(); aviso(`${q.nombre} entra a ${e.nombre}. Alta y capacitación: ${plata(RH.costoAlta(g))}.`) } }} />)}</div>}
     <button disabled={caja < RH.costoVacante(g)} onClick={() => { if (RH.publicar(g, e)) { setVe(true); cambio() } }}>{ve ? 'Publicar otra vez' : 'Publicar vacante'} por {plata(RH.costoVacante(g))}</button>
-    <p className="nota">Llegan tres aspirantes. Contratar suma {plata(RH.costoAlta(g))} de alta y capacitación, y cada sueldo lleva {Math.round(D.CARGA * 100)} % de prestaciones.</p>
+    <p className="nota">Llegan tres aspirantes; antes de contratar puedes cambiarles el nombre y ponerles foto. Quien tiene más estudios aprende más rápido, pero pide un poco más. Contratar suma {plata(RH.costoAlta(g))} de alta y capacitación, y cada sueldo lleva {Math.round(D.CARGA * 100)} % de prestaciones.</p>
   </>
 }
 function Celda({ e, u, k, on, mia, tocar }: { e: Empresa; u: Unidad | null; k: number; on: boolean; mia: boolean; tocar: () => void }) {

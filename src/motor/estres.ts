@@ -125,7 +125,7 @@ export function salidas(g: Estado, q: Quien): Salida[] {
   l.push({ id: 'aumento', nombre: 'Subirle el sueldo 10 %', efecto: `Pasa a ${pesos(e.sueldo * 1.1)} al mes. ${e.subida !== undefined && g.dia - e.subida < 90 ? 'Ya le subiste hace poco: ahora casi no se notará.' : 'Le quita presión, pero no trabajo.'}`, hacer: () => (aumento(g, e) ? `${e.nombre} agradece el aumento y se siente mejor.` : `${e.nombre} gana más, pero sigue con la misma presión.`) })
   const ap = q === 'dg' ? r.abiertos.find(p => !R.cubierto(g, p)) ?? (['comercial', 'operaciones'] as Puesto[]).filter(p => !R.cubierto(g, p)).map(p => `jef:${p}` as Puesto)[0] : R.apoyos(q).find(p => !r.ej[p])
   if (ap) nuevo(ap, 'Reparte su trabajo.')
-  if (e.hab < R.HAB_MAX) { const k = R.costoCurso(g, e); l.push({ id: 'curso', nombre: 'Capacitar', efecto: `Cuesta ${pesos(k)} y suma 6 puntos de habilidad, hoy ${e.hab}.`, no: caja < k ? 'No te alcanza.' : undefined, hacer: () => { R.capacitar(g, q); return `${e.nombre} ya tiene habilidad ${e.hab}.` } }) }
+  if (e.hab < R.HAB_MAX) { const k = R.costoCurso(g, e); l.push({ id: 'curso', nombre: 'Capacitar', efecto: `Cuesta ${pesos(k)} y suma ${R.puntosCurso(g, q as Puesto)} puntos de habilidad, hoy ${e.hab}.`, no: caja < k ? 'No te alcanza.' : undefined, hacer: () => { R.capacitar(g, q); return `${e.nombre} ya tiene habilidad ${e.hab}.` } }) }
   const k = R.liquidacion(e); l.push({ id: 'despedir', nombre: 'Despedir y buscar a alguien más', efecto: `Cuesta ${pesos(k)} y baja un poco el clima.`, no: caja < k ? 'No te alcanza para liquidar.' : undefined, hacer: () => { R.despedir(g, q); return `${e.nombre} ya no trabaja aquí. Ya hay candidatos para su puesto.` } })
   return l
 }

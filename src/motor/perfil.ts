@@ -1,6 +1,7 @@
 // Expediente de cada persona: datos personales e historial de reportes.
-// Los datos personales son informativos: no cambian el rendimiento, el sueldo ni el riesgo de renuncia.
-// Salen siempre iguales a partir de quién es la persona, así que no ocupan lugar en la partida guardada.
+// La edad, el estado civil y los hijos son informativos. Los estudios sí cuentan: cambian qué tan rápido se aprende,
+// cuánto se pide de sueldo y qué tan bien se llega a un ascenso.
+// Los datos salen siempre iguales a partir de quién es la persona; solo se guardan los estudios con los que se contrató.
 import type { Caso } from './conflictos'
 import type { Estado } from './motor'
 import type { Ejecutivo, Empleado, Puesto } from './rh'
@@ -17,11 +18,21 @@ function serie(clave: string) {
 const elige = (z: number, l: [string, number][]) => { let s = 0; return (l.find(x => z < (s += x[1])) ?? l[l.length - 1])[0] }
 const ESTUDIOS: [string, number][] = [['Primaria', 0.06], ['Secundaria', 0.3], ['Preparatoria', 0.36], ['Carrera técnica', 0.16], ['Licenciatura trunca', 0.06], ['Licenciatura', 0.06]]
 const ESTUDIOS_DIR: [string, number][] = [['Carrera técnica', 0.12], ['Licenciatura', 0.5], ['Ingeniería', 0.2], ['Maestría', 0.18]]
+interface Estudio { /** velocidad para aprender */ ritmo: number; /** sueldo que pide */ pide: number; /** habilidad extra al ascender */ asc: number; /** habilidad que suma un curso de dirección */ curso: number }
+const EFECTO: Record<string, Estudio> = {
+  Primaria: { ritmo: 0.7, pide: 0.98, asc: 0, curso: 4 }, Secundaria: { ritmo: 0.85, pide: 0.99, asc: 0, curso: 4 }, Preparatoria: { ritmo: 1, pide: 1, asc: 0, curso: 5 },
+  'Carrera técnica': { ritmo: 1.2, pide: 1.02, asc: 3, curso: 5 }, 'Licenciatura trunca': { ritmo: 1.2, pide: 1.02, asc: 3, curso: 5 }, Licenciatura: { ritmo: 1.4, pide: 1.04, asc: 6, curso: 6 },
+  Ingeniería: { ritmo: 1.4, pide: 1.04, asc: 6, curso: 7 }, Maestría: { ritmo: 1.5, pide: 1.07, asc: 8, curso: 8 },
+}
+export const efecto = (edu: string) => EFECTO[edu] ?? EFECTO.Preparatoria
+/** Estudios de quien pide trabajo. No gasta números al azar de la partida. */
+export const estudios = (clave: string, dir = false) => elige(serie(clave)(), dir ? ESTUDIOS_DIR : ESTUDIOS)
 /** `p`: puesto, si es de dirección, gerencia o jefatura. */
 export function perfil(g: Estado, q: Empleado | Ejecutivo, p?: Puesto): Perfil {
   const z = serie(p ? `${p}·${q.desde}` : `${(q as Empleado).id}·${q.nombre}`)
-  const alta = p ? 30 + z() * 26 : 18 + z() ** 1.6 * 38, edad = Math.floor(alta + (g.dia - q.desde) / 360)
-  let educacion = elige(z(), p ? ESTUDIOS_DIR : ESTUDIOS); if (alta < 23 && educacion.startsWith('Licenciatura')) educacion = 'Preparatoria'
+  let alta = p ? 30 + z() * 26 : 18 + z() ** 1.6 * 38, educacion = elige(z(), p ? ESTUDIOS_DIR : ESTUDIOS)
+  if (q.edu) { educacion = q.edu; if (alta < 23 && educacion.startsWith('Licenciatura')) alta = 23 + (alta - 18) / 2 } else if (alta < 23 && educacion.startsWith('Licenciatura')) educacion = 'Preparatoria'
+  const edad = Math.floor(alta + (g.dia - q.desde) / 360)
   const civil = elige(z(), alta < 24 ? [['Soltero(a)', 0.8], ['Unión libre', 0.15], ['Casado(a)', 0.05]] : alta < 35 ? [['Soltero(a)', 0.4], ['Unión libre', 0.25], ['Casado(a)', 0.3], ['Divorciado(a)', 0.05]] : [['Soltero(a)', 0.16], ['Unión libre', 0.17], ['Casado(a)', 0.47], ['Divorciado(a)', 0.15], ['Viudo(a)', 0.05]])
   const solo = civil === 'Soltero(a)', hijos = Math.min(Math.max(0, Math.floor((alta - 18) / 3)), z() < (solo ? 0.8 : 0.25) ? 0 : 1 + Math.floor(z() ** 1.5 * 4))
   return { edad, civil, hijos, educacion }

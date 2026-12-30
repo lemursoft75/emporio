@@ -5,7 +5,7 @@ import type { Oficio } from './datos'
 import { valor } from './socios'
 import type { Caso, Resuelto } from './conflictos'
 import type { Demanda } from './romances'
-import type { Reporte } from './perfil'
+import { efecto, estudios, perfil, type Reporte } from './perfil'
 import { factor } from './incidentes'
 import * as E from './estres'
 
@@ -13,14 +13,15 @@ import * as E from './estres'
 export type Puesto = 'operaciones' | 'comercial' | 'rh' | 'finanzas' | 'compras' | 'logistica' | 'control' | 'dg' | `reg:${string}` | `ger:${string}` | `jef:${string}`
 export interface DatosPuesto { id: Puesto; nombre: string; corto: string; desde: number; base: number; texto: string }
 /** Lo que se lleva de estrés cada mando. */
-export interface Presion { /** 0 a 100 */ estres?: number; /** último día en que pidió ayuda */ alerta?: number; /** último aumento */ subida?: number; /** meses seguidos al límite */ agotado?: number; /** reportes en su expediente */ hist?: Reporte[] }
+export interface Presion { /** 0 a 100 */ estres?: number; /** último día en que pidió ayuda */ alerta?: number; /** último aumento */ subida?: number; /** meses seguidos al límite */ agotado?: number; /** reportes en su expediente */ hist?: Reporte[]; /** estudios con los que entró */ edu?: string; /** foto que subió el jugador */ img?: string }
 export interface Ejecutivo extends Presion { nombre: string; foto: number; hab: number; sueldo: number; desde: number; quejas: number }
-export interface Candidato { nombre: string; hab: number; pide: number }
+/** Antes de contratar, el jugador puede cambiar `nombre` y poner `img`. */
+export interface Candidato { nombre: string; hab: number; pide: number; edu?: string; img?: string }
 export interface Empleado extends Presion { id: number; nombre: string; oficio: Oficio; emp: number; sueldo: number; hab: number; desde: number
   /** días en que se le levantó un acta */ actas?: number[]; /** conflictos en los que ha participado */ inc?: number
-  /** último día que no viene */ ausente?: number; /** hasta cuándo sigue de malas */ tenso?: number; /** día en que se irá sin avisar */ seVa?: number
+  /** último día que no viene */ ausente?: number; /** hasta cuándo sigue de malas */ tenso?: number; /** día en que se irá sin avisar */ seVa?: number; /** ya aprovechó sus estudios al ascender */ prep?: boolean
   /** relación sin resolver y cuándo vuelve a dar problemas */ amor?: { b?: number; pu?: Puesto; nombre?: string; dia: number } }
-export interface Aspirante { nombre: string; hab: number; pide: number }
+export type Aspirante = Candidato
 export interface Baja { nombre: string; motivo: 'renuncia' | 'despido' | 'abandono' | 'causa' | 'interes'; pago: number; dia: number }
 export interface Dueno extends Presion {
   nombre: string; foto: number
@@ -180,7 +181,8 @@ export const costoVacante = (g: Estado) => Math.round(D.COSTO_VACANTE * g.pl)
 export const costoAlta = (g: Estado) => Math.round(D.COSTO_ALTA * g.pl)
 function aspirante(g: Estado, o: Oficio, ci: string): Aspirante {
   const de = (a: string[]) => a[Math.floor(azar(g) * a.length)], hab = Math.round(Math.max(15, Math.min(85, 25 + azar(g) * 45 + (g.rh.politica - 1) * 80)))
-  return { nombre: `${de(PERSONAS)} ${de(APELLIDOS)} ${de(APELLIDOS)}`, hab, pide: Math.round((sueldoOficio(g, o, ci) * g.rh.politica * (0.94 + hab / 800)) / 50) * 50 }
+  const nombre = `${de(PERSONAS)} ${de(APELLIDOS)} ${de(APELLIDOS)}`, edu = estudios(`${nombre}·${hab}·${g.dia}`)
+  return { nombre, hab, edu, pide: Math.round((sueldoOficio(g, o, ci) * g.rh.politica * (0.94 + hab / 800) * efecto(edu).pide) / 50) * 50 }
 }
 /** Publica la vacante: llegan tres aspirantes. */
 export function publicar(g: Estado, e: Empresa) {
@@ -188,7 +190,7 @@ export function publicar(g: Estado, e: Empresa) {
   gasto(g, costoVacante(g)); g.rh.aspira = [0, 1, 2].map(() => aspirante(g, oficioDe(e), e.ci)); return true
 }
 function alta(g: Estado, e: Empresa, a: Aspirante) {
-  gasto(g, costoAlta(g)); g.rh.gente.push({ id: g.rh.sig++, nombre: a.nombre, oficio: oficioDe(e), emp: e.id, sueldo: a.pide, hab: a.hab, desde: g.dia })
+  gasto(g, costoAlta(g)); g.rh.gente.push({ id: g.rh.sig++, nombre: a.nombre, oficio: oficioDe(e), emp: e.id, sueldo: a.pide, hab: a.hab, desde: g.dia, edu: a.edu, ...(a.img ? { img: a.img } : {}) })
 }
 export function contratarAspirante(g: Estado, e: Empresa, i: number) {
   const a = g.rh.aspira?.[i]; if (!a || g.co[0].caja < costoAlta(g)) return false
@@ -201,6 +203,7 @@ export function contratarVarios(g: Estado, e: Empresa, n: number) {
   return k
 }
 export function ascender(g: Estado, q: Empleado) {
+  if (!q.prep) { q.prep = true; q.hab = Math.min(90, q.hab + efecto(perfil(g, q).educacion).asc) }
   q.oficio = 'encargado'; q.estres = 40; q.sueldo = Math.max(q.sueldo, Math.round((sueldoOficio(g, 'encargado', ciDe(g, q)) * g.rh.politica) / 50) * 50)
 }
 const anos = (g: Estado, q: { desde: number }) => (g.dia - q.desde) / 360
@@ -244,7 +247,8 @@ export function buscar(g: Estado, p: Puesto) {
   const de = (a: string[]) => a[Math.floor(azar(g) * a.length)]
   g.rh.cand[p] = [0, 1, 2].map(k => {
     const hab = Math.round(32 + k * 16 + azar(g) * 16)
-    return { nombre: `${de(NOMBRES)} ${de(APELLIDOS)}`, hab, pide: Math.round((sueldoMercado(g, p, hab) * (0.94 + azar(g) * 0.14)) / 100) * 100 }
+    const nombre = `${de(NOMBRES)} ${de(APELLIDOS)}`, edu = estudios(`${nombre}·${hab}·${g.dia}`, true)
+    return { nombre, hab, edu, pide: Math.round((sueldoMercado(g, p, hab) * (0.94 + azar(g) * 0.14) * efecto(edu).pide / efecto('Licenciatura').pide) / 100) * 100 }
   })
 }
 export const disponible = (g: Estado, p: Puesto) => g.rh.abiertos.includes(p) || g.rh.creados.includes(p)
@@ -267,22 +271,24 @@ const pagar = gasto
 export function contratar(g: Estado, p: Puesto, i: number) {
   const c = g.rh.cand[p]?.[i]; if (!c || g.rh.ej[p] || !disponible(g, p)) return false
   const usados = [g.rh.dir.foto, ...ejes(g).map(e => e.foto)]
-  const foto = Array.from({ length: RETRATOS }, (_, k) => k).find(k => !usados.includes(k)) ?? -1
-  g.rh.ej[p] = { nombre: c.nombre, foto, hab: c.hab, sueldo: c.pide, desde: g.dia, quejas: 0, estres: 30 }
+  const foto = c.img ? -1 : Array.from({ length: RETRATOS }, (_, k) => k).find(k => !usados.includes(k)) ?? -1
+  g.rh.ej[p] = { nombre: c.nombre, foto, hab: c.hab, sueldo: c.pide, desde: g.dia, quejas: 0, estres: 30, edu: c.edu, ...(c.img ? { img: c.img } : {}) }
   delete g.rh.cand[p]; return true
 }
 /** Asigna un retrato; si alguien más lo tiene, lo intercambian. */
 export function ponerFoto(g: Estado, quien: 'dir' | Puesto, foto: number) {
   const yo = quien === 'dir' ? g.rh.dir : g.rh.ej[quien]; if (!yo) return
   const otro = [g.rh.dir, ...ejes(g)].find(o => o !== yo && o.foto === foto)
-  if (otro) otro.foto = yo.foto
+  if (otro && foto >= 0) otro.foto = yo.foto
   yo.foto = foto
 }
+/** Habilidad que suma un curso, según los estudios. */
+export const puntosCurso = (g: Estado, p: Puesto) => efecto(perfil(g, g.rh.ej[p]!, p).educacion).curso
 export const costoCurso = (g: Estado, e: Ejecutivo) => Math.round((e.sueldo * 1.5) / 100) * 100
 export function capacitar(g: Estado, p: Puesto) {
   const e = g.rh.ej[p]; if (!e || e.hab >= HAB_MAX) return false
   const k = costoCurso(g, e); if (g.co[0].caja < k) return false
-  pagar(g, k); e.hab = Math.min(HAB_MAX, e.hab + 6); return true
+  pagar(g, k); e.hab = Math.min(HAB_MAX, e.hab + puntosCurso(g, p)); return true
 }
 export const igualar = (g: Estado, p: Puesto) => { const e = g.rh.ej[p]; if (e) { e.sueldo = Math.max(e.sueldo, sueldoMercado(g, p, e.hab)); e.quejas = 0 } }
 export const liquidacion = (e: Ejecutivo) => e.sueldo * 3
@@ -320,7 +326,7 @@ export function abrirPuestos(g: Estado) {
 export function cierre(g: Estado, inflacion: number) {
   const r = g.rh; descanso(g); E.cierre(g)
   for (const q of [...r.gente]) {
-    q.sueldo *= inflacion; q.hab = Math.min(90, q.hab + 0.35)
+    q.sueldo *= inflacion; q.hab = Math.min(90, q.hab + 0.35 * efecto(perfil(g, q).educacion).ritmo)
     if (azar(g) >= riesgo(g, q) || q.seVa) continue
     // Tres de cada diez renuncias son sin avisar y ocurren cualquier día del mes.
     if (dado(g) < 0.3) { q.seVa = g.dia + 1 + Math.floor(dado(g) * 28); continue }

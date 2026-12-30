@@ -160,3 +160,11 @@ header{position:relative}header .logo{margin-left:-10px}
 .editor>.estres,.consejos .estres{margin-bottom:10px}
 .tablero{grid-template-columns:repeat(7,minmax(0,1fr))}.tablero .estres.corta{font-size:15px;font-weight:700;max-width:150px}
 @media(max-width:760px){.tablero{grid-template-columns:repeat(3,minmax(0,1fr))}.tablero .mio{grid-column:1/-1;display:flex;align-items:center;gap:10px}.tablero .mio dd{flex:1}.tablero .mio .estres.corta{max-width:none}}
+.buzon{position:relative;flex:none;width:46px;height:46px;min-height:0;padding:0;display:grid;place-items:center;border:0;border-radius:12px;background:#ffffff1f;color:#d3d9ff}
+.buzon i{position:absolute;top:-4px;right:-4px;min-width:20px;height:20px;padding:0 5px;border-radius:10px;background:#fff;color:#b3261e;font-weight:750;font-style:normal;font-size:13px;line-height:20px;text-align:center}
+.buzon.lleno{background:#c5281c;color:#fff;animation:buzon 1s ease-in-out infinite}
+@keyframes buzon{50%{background:#ffd54a;color:#1c1f3a}}
+@media(prefers-reduced-motion:reduce){.buzon.lleno{animation:none;box-shadow:0 0 0 3px #ffd54a}}
+@media(max-width:760px){header{gap:8px}.buzon{width:42px;height:42px}.tiempo>div{gap:3px}.tiempo button{min-width:36px;padding:0 4px}}
+.buzon:hover{background:#ffffff3d;color:#fff}.buzon.lleno:hover{background:#a81f15;color:#fff}.tiempo{flex:none}
+@media(max-width:380px){header{gap:6px}.yo-foto{width:40px;height:40px}.buzon{width:40px;height:40px}.tiempo button{min-width:34px}.caja span{display:none}}

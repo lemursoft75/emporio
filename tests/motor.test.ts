@@ -394,3 +394,18 @@ describe('relaciones entre empleados', () => {
     g.rh.demandas = [{ nombre: 'Eva', emp: e.id, monto: 9000, dia: g.dia }]; M.venderEmpresa(g, e); C.dia(g); expect(g.rh.casos.find(c => c.tipo === 'demanda')!.emp).toBe(f.id); correr(g, C.PLAZO + 1); expect(g.rh.casos.some(c => c.tipo === 'demanda')).toBe(false); cuadra(g)
   })
 })
+describe('buzón: tres días para decidir', () => {
+  const con = () => { const g = M.nuevaPartida('merida', 'X', 5); g.co[0].caja += 3e6; g.co[0].capital += 3e6; const e = abrir(g, 'tienda', ['pan', 'granos']); R.contratarVarios(g, e, 4); g.dia = 31; g.rh.ultimoCaso = 1e9; return { g, e, q: R.enEmpresa(g, e) } }
+  const mete = (g: M.Estado, a: R.Empleado, x: Partial<C.Caso> = {}) => { const c = { id: 900 + g.rh.casos.length, tipo: 'falta', emp: a.emp, a: a.id, dia: g.dia, txt: '', justo: false, ...x } as C.Caso; g.rh.casos.push(c); return c }
+  const pasa = (g: M.Estado) => { g.dia++; C.dia(g) }
+  it('espera dos días y al tercero cuenta como no hacer nada', () => {
+    const { g, q } = con(), c = mete(g, q[0]), clima = g.rh.clima; expect(C.PLAZO).toBe(3); pasa(g); pasa(g); expect(g.rh.casos).toContain(c); expect(g.rh.clima).toBe(clima)
+    pasa(g); expect(g.rh.casos).not.toContain(c); expect(g.rh.clima).toBeLessThan(clima); expect(g.avisos.some(a => a.txt.startsWith('No atendiste'))).toBe(true)
+  })
+  it('elegir antes del plazo lo saca del buzón y no se cobra dos veces', () => {
+    const { g, q } = con(), c = mete(g, q[0]); pasa(g); expect(C.decidir(g, c, 'hablar')).toBeTruthy(); expect(g.rh.casos).not.toContain(c); for (let i = 0; i < 4; i++) pasa(g); expect(g.avisos.some(a => a.txt.startsWith('No atendiste'))).toBe(false)
+  })
+  it('cada problema lleva su propio plazo, también tras guardar y cargar', () => {
+    let { g, q } = con(); mete(g, q[0]); pasa(g); pasa(g); mete(g, q[1], { id: 950 }); g = JSON.parse(JSON.stringify(g)); expect(g.rh.casos.map(c => c.id)).toEqual([900, 950]); pasa(g); expect(g.rh.casos.map(c => c.id)).toEqual([950]); pasa(g); expect(g.rh.casos.map(c => c.id)).toEqual([950]); pasa(g); expect(g.rh.casos.some(c => c.id === 950)).toBe(false)
+  })
+})

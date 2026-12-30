@@ -25,7 +25,7 @@ export const TITULO: Record<TipoCaso, string> = { pleito: 'Pleito entre empleado
 export const externo = (c: { tipo: TipoCaso }) => c.tipo === 'proveedor' || c.tipo === 'equipo' || c.tipo === 'cliente'
 export const titulo = (c: Caso) => (externo(c) ? I.titulo(c) : c.tipo === 'romance' && !c.evid ? 'Rumor de una relación' : TITULO[c.tipo])
 /** Días que espera un caso antes de contar como ignorado. */
-export const PLAZO = 12
+export const PLAZO = 3
 /** Probabilidad mensual por persona con clima normal. */
 const TASA_EXT = { tienda: { proveedor: 0.034, equipo: 0.024, cliente: 0.042 }, otra: { proveedor: 0.024, equipo: 0.045, cliente: 0 } }
 /** Hasta cuánto puede gastar por su cuenta quien está a cargo de un local. */

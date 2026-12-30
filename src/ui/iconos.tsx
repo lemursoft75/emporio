@@ -42,6 +42,7 @@ const G: Record<string, string> = {
   inicio: 'M3 11.5 12 4l9 7.5M5.500 9.500V20h13V9.500M10 20v-5.500h4V20',
   sonido: 'M4 9.5v5h4l5 4v-13l-5 4ZM16.5 9a4 4 0 0 1 0 6M19 6.500a8 8 0 0 1 0 11', silencio: 'M4 9.5v5h4l5 4v-13l-5 4ZM16.5 9.500l5 5m0-5-5 5',
   mapa: 'm3 6 6-3 6 3 6-3v15l-6 3-6-3-6 3ZM9 3v15m6-12v15', empresas: 'M4 21V4h10v17M14 9h6v12M2 21h20M8 8h2m-2 4h2m-2 4h2', mercado: 'M4 20V10m6 10V4m6 16v-8m5 8H2', finanzas: 'M4 4h16v16H4ZM8 15l3-4 2 2 3-5', objetivos: 'M5 21V4h13l-3 4.500L18 13H5',
+  buzon: 'M3 6h18v13H3ZM3 7l9 7 9-7',
   pausa: 'M8 5v14M16 5v14', play: 'M7 4v16l13-8Z', x: 'M6 6l12 12M18 6 6 18', atras: 'M15 5l-7 7 7 7', mas: 'M12 5v14M5 12h14', alerta: 'M12 3 2 20h20ZM12 10v4m0 3h.01',
 }
 export const Glifo = ({ n, s = 22 }: { n: Depto | Tipo | string; s?: number }) => <svg width={s} height={s} viewBox="0 0 24 24" aria-hidden="true"><path d={G[n]} {...T} /></svg>

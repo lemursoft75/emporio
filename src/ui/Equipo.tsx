@@ -25,8 +25,8 @@ export const ElegirRetrato = ({ id, valor, elegir }: { id: string; valor: number
 const Iniciales = ({ n }: { n: string }) => <span className="inic" aria-hidden="true">{letras(n)}</span>
 const Barra = ({ v }: { v: number }) => <i className="barra ancha"><i style={{ width: v + '%' }} /></i>
 
-export function Equipo({ ini, ...c }: Ctx & { ini?: Puesto }) {
-  const { g, cambio, abrir } = c, r = g.rh, [tab, setTab] = useState(0), [sel, setSel] = useState<'dir' | Puesto | null>(() => ini ?? g.rh.abiertos.find(p => !R.cubierto(g, p)) ?? null), regs = r.abiertos.filter(p => p.startsWith('reg:'))
+export function Equipo({ ini, pestana = 0, ...c }: Ctx & { ini?: Puesto; pestana?: number }) {
+  const { g, cambio, abrir } = c, r = g.rh, [tab, setTab] = useState(pestana), [sel, setSel] = useState<'dir' | Puesto | null>(() => ini ?? g.rh.abiertos.find(p => !R.cubierto(g, p)) ?? null), regs = r.abiertos.filter(p => p.startsWith('reg:'))
   const es = g.emp.filter(e => e.co === 0), nomina = es.reduce((a, e) => a + R.nominaEmpresa(g, e), 0) + R.nominaDireccion(g), meta = R.climaMeta(g)
   const nodo = (id: Puesto) => { const e = r.ej[id]; return <button key={id} className={'puesto' + (e ? '' : ' vacante')} aria-pressed={sel === id} onClick={() => setSel(sel === id ? null : id)}>{e ? <Retrato n={e.foto} de={e.nombre} s={60} /> : <span className="hueco"><Glifo n="mas" s={24} /></span>}<b>{e ? e.nombre : 'Vacante'}</b><span>{R.datosPuesto(id).corto}</span>{e && <BarraEstres x={e} corta />}</button> }
   const ver = (p: Puesto) => { R.crearPuesto(g, p); setSel(p); cambio() }

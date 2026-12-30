@@ -4,6 +4,7 @@ import type { Caso } from '../motor/conflictos'
 import * as M from '../motor/motor'
 import type { Estado } from '../motor/motor'
 import * as R from '../motor/rh'
+import { Glifo } from './iconos'
 import { pct } from './util'
 
 const VECES = (p: number) => `Funciona ${Math.round(p * 10)} de cada 10 veces.`
@@ -17,7 +18,7 @@ export function VerCaso({ g, c, hecho }: { g: Estado; c: Caso; hecho: (t: string
   return <><h3>{C.titulo(c)}</h3><p>{c.txt}</p>
     {c.tipo !== 'abandono' && c.tipo !== 'demanda' && !C.externo(c) && <ul className="quienes"><Persona g={g} id={c.a} /><Persona g={g} id={c.b} />{c.pu && g.rh.ej[c.pu] && <li><b>{g.rh.ej[c.pu]!.nombre}</b><span>{R.datosPuesto(c.pu).nombre}, habilidad {Math.round(g.rh.ej[c.pu]!.hab)}</span></li>}</ul>}{c.tipo === 'romance' && <p className="nota"><b>{c.evid ? 'Hay evidencia.' : 'No hay evidencia.'}</b> {c.evid ? 'Lo que cuenta es el conflicto de intereses en el trabajo, no su vida privada.' : 'Es solo un rumor.'}</p>}
     <div className="opciones">{C.opciones(g, c).map(o => <button key={o.id} className={o.peligro ? 'borrar' : ''} disabled={!!o.no} onClick={() => hecho(C.decidir(g, c, o.id) ?? 'Ya no hizo falta: la situación cambió.')}><b>{o.nombre}</b><small>{o.no ?? o.efecto}{!o.no && o.prob !== undefined && ` ${VECES(o.prob)}`}</small></button>)}</div>
-    <p className="nota">{queda <= 1 ? 'Es el último día para decidir.' : `Tienes ${queda} días para decidir.`} Después cuenta como dejarlo pasar.</p></>
+    <p className="nota">{queda <= 1 ? 'Es el último día para decidir.' : `Tienes ${queda} días para decidir.`} Después cuenta como no hacer nada.</p></>
 }
 /** Aviso con el juego en pausa: solo sale cuando nadie más puede atenderlo. */
 export function Conflicto({ g, cambio, seguir }: { g: Estado; cambio: () => void; seguir: () => void }) {
@@ -27,6 +28,10 @@ export function Conflicto({ g, cambio, seguir }: { g: Estado; cambio: () => void
   return <div className="velo"><div className="consejos" role="dialog" aria-modal="true" aria-labelledby="t-conf"><h2 id="t-conf">{e?.nombre ?? 'Personal'}</h2><p className="nota">{M.fecha(g.dia)}. El juego está en pausa.</p>{dificil && !res && g.rh.casos.length > 1 && <p><b>Día difícil: se juntaron {g.rh.casos.length} problemas.</b></p>}
     <section>{res ? <><p role="status">{res.t}</p>{(!C.externo(c) || ahora !== res.antes) && <p>Clima laboral: <b className={ahora < res.antes ? 'mal' : ahora > res.antes ? 'bien' : ''}>{ahora === res.antes ? `sigue en ${ahora}` : `de ${res.antes} a ${ahora}`}</b></p>}</> : <VerCaso g={g} c={c} hecho={t => { setRes({ t, antes }); cambio() }} />}</section>
     {res ? <>{otro && <button className="todo" onClick={() => { setC(otro); setRes(null) }}>{otro.id === c.id ? 'Decidir otra vez' : g.rh.casos.length === 1 ? 'Ver el que falta' : `Ver el siguiente, faltan ${g.rh.casos.length}`}</button>}<button className="principal" onClick={seguir}>Seguir jugando</button></> : <button className="todo" onClick={seguir}>Decidir después</button>}</div></div>
+}
+/** Buzón de la barra superior: parpadea mientras haya problemas sin resolver. */
+export function Buzon({ n, abrir }: { n: number; abrir: () => void }) {
+  return <button className={'buzon' + (n ? ' lleno' : '')} aria-label={n ? `Buzón: ${n === 1 ? '1 problema' : `${n} problemas`} sin resolver` : 'Buzón sin problemas'} onClick={abrir}><Glifo n="buzon" s={24} />{n > 0 && <i>{n}</i>}</button>
 }
 export function Conflictos({ g, cambio, aviso }: { g: Estado; cambio: () => void; aviso: (t: string) => void }) {
   const r = g.rh, ano = r.resueltos.filter(x => x.dia > g.dia - 360), bien = ano.filter(x => x.ok).length, tensos = r.gente.filter(q => (q.tenso ?? 0) > g.dia).length, faltan = r.gente.filter(q => R.ausente(g, q))

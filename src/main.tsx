@@ -24,7 +24,7 @@ function Confirmar({ g, si, no, boton }: { g: Estado; si: () => void; no: () => 
 }
 
 function Inicio({ jugar }: { jugar: (g: Estado) => void }) {
-  const [previa, setPrevia] = useState(cargar), [vieja, setVieja] = useState(hayVieja), [ask, setAsk] = useState<null | 'borrar' | 'nueva'>(null), [ci, setCi] = useState(() => previa?.sede ?? 'merida'), [n, setN] = useState('Mi Emporio'), [dir, setDir] = useState(''), [foto, setFoto] = useState(0), [propio, setPropio] = useState(1), plaza = M.ciudadId(ci)
+  const [previa, setPrevia] = useState(cargar), [vieja, setVieja] = useState(hayVieja), [ask, setAsk] = useState<null | 'borrar' | 'nueva'>(null), [ci, setCi] = useState(() => previa?.sede ?? 'merida'), [n, setN] = useState('Mi Emporio'), [dir, setDir] = useState(''), [foto, setFoto] = useState(0), [propio, setPropio] = useState(0.5), plaza = M.ciudadId(ci)
   const fondo = useMemo(() => M.nuevaPartida(ci, '', 11), [ci])
   const nueva = () => jugar(M.nuevaPartida(ci, n.trim() || 'Mi Emporio', (Math.random() * 2 ** 31) | 0, dir.trim() || 'Dirección general', foto, propio))
   return <div className="inicio"><Mapa g={fondo} tic={0} sel={null} tocar={() => {}} muestra />

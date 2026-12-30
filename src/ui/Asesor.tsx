@@ -3,6 +3,7 @@ import { indicadores, omitir, type Consejo, type Destino } from '../motor/asesor
 import * as M from '../motor/motor'
 import type { Estado } from '../motor/motor'
 import { corta, pct } from './util'
+import { BarraEstres } from './Estres'
 
 export type Fallo = Record<string, string>
 /** Consejos con el juego en pausa. */
@@ -17,5 +18,6 @@ export function Tablero({ g }: { g: Estado }) {
   const i = indicadores(g)
   return <dl className="tablero" aria-label="Indicadores del mes">
     <div><dt>Ventas {i.mes}</dt><dd>{corta(i.ventas)}</dd></div><div><dt>Proyección {i.mesProyeccion}</dt><dd>{corta(i.proyeccion)}</dd></div><div><dt>Utilidad neta</dt><dd className={i.neta < -0.5 ? 'mal' : ''}>{corta(i.neta)}</dd></div>
-    <div><dt>Empleados</dt><dd>{i.empleados}</dd></div><div><dt>Vacantes</dt><dd className={i.vacantes ? 'mal' : ''}>{i.vacantes} de {i.plantilla}</dd></div><div><dt>Merma</dt><dd>{corta(i.merma)}{i.ventas > 0 && <small> {pct(i.mermaPct)}</small>}</dd></div></dl>
+    <div><dt>Empleados</dt><dd>{i.empleados}</dd></div><div><dt>Vacantes</dt><dd className={i.vacantes ? 'mal' : ''}>{i.vacantes} de {i.plantilla}</dd></div><div><dt>Merma</dt><dd>{corta(i.merma)}{i.ventas > 0 && <small> {pct(i.mermaPct)}</small>}</dd></div>
+    <div className="mio"><dt>Tu estrés</dt><dd><BarraEstres x={g.rh.dir} corta /></dd></div></dl>
 }

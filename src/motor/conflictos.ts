@@ -3,6 +3,7 @@
 // Los atiende quien esté a cargo; si no hay nadie, llegan al dueño.
 import { avisar, ciudadId, type Empresa, type Estado } from './motor'
 import * as I from './incidentes'
+import { ALTO, de as estres, sumar } from './estres'
 import * as R from './rh'
 import type { Empleado, Puesto } from './rh'
 
@@ -45,20 +46,24 @@ const caracter = (q: Empleado) => (((q.id * 7919) % 97) % 5 === 0 ? 2.6 : 0.6)
 const tenso = (g: Estado, q: Empleado) => (q.tenso ?? 0) > g.dia
 
 // ---------- Quién lo atiende ----------
-export interface Jefe { nombre: string; cargo: string; hab: number }
-/** Encargado del local; si el caso es grave, la dirección del departamento, la regional o Recursos Humanos. */
+export interface Jefe { nombre: string; cargo: string; hab: number; /** a quién le pesa */ quien: { estres?: number } }
+/** Primero quien supervisa el local; luego la jefatura, la gerencia o la dirección del departamento, la regional, Recursos Humanos y la dirección general. */
 export function responsable(g: Estado, c: Caso): Jefe | null {
   const e = empresaDe(g, c); if (!e) return null
   const enc = R.enEmpresa(g, e).find(q => q.oficio === 'encargado' && q.id !== c.a && q.id !== c.b && !R.ausente(g, q))
-  const dire = (ps: Puesto[]): Jefe | null => { for (const p of ps) { const j = g.rh.ej[p]; if (j) return { nombre: j.nombre, cargo: R.datosPuesto(p).nombre, hab: j.hab } } return null }
+  // En cada departamento atiende el nivel más bajo que no esté rebasado por el estrés.
+  const dire = (ps: Puesto[]): Jefe | null => {
+    for (const p of ps) { const l = ([`jef:${p}`, `ger:${p}`, p] as Puesto[]).filter(q => g.rh.ej[q]), q = l.find(x => estres(g.rh.ej[x]) < ALTO) ?? l[0]; if (q) { const j = g.rh.ej[q]!; return { nombre: j.nombre, cargo: R.datosPuesto(q).nombre, hab: j.hab, quien: j } } }
+    return null
+  }, supervisor = (menos = 0): Jefe | null => (enc ? { nombre: enc.nombre, cargo: `supervisor de ${e.nombre}`, hab: enc.hab - menos, quien: enc } : null)
   if (externo(c)) {
-    const local = enc && (c.monto ?? 0) * (c.tipo === 'equipo' ? 1 : 0) <= AUTORIZA * g.pl ? { nombre: enc.nombre, cargo: `a cargo de ${e.nombre}`, hab: enc.hab } : null, reg = `reg:${e.ci}` as Puesto
-    if (c.tipo === 'cliente') return local ?? dire(['comercial', reg])
-    return dire(c.tipo === 'equipo' ? ['operaciones'] : c.sub === 'exhibicion' ? ['comercial', 'compras'] : ['compras']) ?? local ?? dire([reg])
+    const local = enc && (c.monto ?? 0) * (c.tipo === 'equipo' ? 1 : 0) <= AUTORIZA * g.pl ? supervisor() : null, reg = `reg:${e.ci}` as Puesto
+    if (c.tipo === 'cliente') return (local && estres(local.quien) >= ALTO ? dire(['comercial', reg]) : null) ?? local ?? dire(['comercial', reg, 'dg'])
+    return dire(c.tipo === 'equipo' ? ['operaciones'] : c.sub === 'exhibicion' ? ['comercial', 'compras'] : ['compras']) ?? local ?? dire([reg, 'dg'])
   }
-  if (enc && c.tipo !== 'insubordinacion') return { nombre: enc.nombre, cargo: `a cargo de ${e.nombre}`, hab: enc.hab }
-  for (const p of [e.tipo === 'tienda' ? 'comercial' : 'operaciones', `reg:${e.ci}`, 'rh'] as Puesto[]) { const j = g.rh.ej[p]; if (j) return { nombre: j.nombre, cargo: R.datosPuesto(p).nombre, hab: j.hab } }
-  return enc ? { nombre: enc.nombre, cargo: `a cargo de ${e.nombre}`, hab: enc.hab - 15 } : null
+  const arriba = dire([e.tipo === 'tienda' ? 'comercial' : 'operaciones', `reg:${e.ci}`, 'rh'])
+  if (enc && c.tipo !== 'insubordinacion') return (estres(enc) >= ALTO ? arriba : null) ?? supervisor()
+  return arriba ?? supervisor(15) ?? dire(['dg'])
 }
 
 // ---------- Opciones ----------
@@ -169,11 +174,14 @@ function gestionar(g: Estado, c: Caso, jefe: Jefe) {
   else if (id === 'despedir') { avisar(g, `${jefe.nombre} despidió a ${nombre} en ${e.nombre} por acumular actas.`, 'mal'); if (R.enEmpresa(g, e).length < R.necesita(g, e) && g.co[0].caja > costoReemplazo(g) * 5) reemplaza(g, e) }
 }
 
+/** Lo que cansa resolver un caso: menos a quien tiene más habilidad. */
+const PESO: Record<TipoCaso, number> = { pleito: 7, insubordinacion: 8, retardo: 4, falta: 4, abandono: 6, proveedor: 5, equipo: 6, cliente: 5 }
 function nuevo(g: Estado, x: Omit<Caso, 'id' | 'dia'>) {
   const c: Caso = { ...x, id: ++g.rh.numCaso, dia: g.dia }, jefe = responsable(g, c)
   if (externo(c)) I.golpe(g, empresaDe(g, c)!, c)
   for (const id of [c.a, c.b]) { const q = persona(g, id); if (q) q.inc = (q.inc ?? 0) + 1 }
-  if (jefe) return gestionar(g, c, jefe)
+  if (jefe) { sumar(jefe.quien, PESO[c.tipo] / (0.6 + jefe.hab / 125)); return gestionar(g, c, jefe) }
+  sumar(g.rh.dir, PESO[c.tipo])
   g.rh.ultimoCaso = g.dia
   if (c.tipo === 'abandono' && g.rh.reponer) { const e = empresaDe(g, c)!, t = R.enEmpresa(g, e).length < R.necesita(g, e) ? decidir(g, c, 'reemplazar') : decidir(g, c, 'dejar'); if (t) { avisar(g, `${c.nombre} dejó ${e.nombre} sin avisar. ${t}`, 'mal'); return } }
   g.rh.casos.push(c)
@@ -182,7 +190,7 @@ export function dia(g: Estado) {
   const r = g.rh
   if (r.casos.length) {
     r.casos = r.casos.filter(c => empresaDe(g, c) && (c.tipo === 'abandono' || externo(c) || (persona(g, c.a)?.emp === c.emp && (c.b === undefined || persona(g, c.b)?.emp === c.emp))))
-    for (const c of [...r.casos]) if (g.dia - c.dia >= PLAZO) { const e = empresaDe(g, c)!, t = decidir(g, c, 'dejar'); if (t) avisar(g, `No atendiste un problema en ${e.nombre}. ${t}`, 'mal') }
+    for (const c of [...r.casos]) if (g.dia - c.dia >= PLAZO) { const e = empresaDe(g, c)!, t = decidir(g, c, 'dejar'); sumar(g.rh.dir, 4); if (t) avisar(g, `No atendiste un problema en ${e.nombre}. ${t}`, 'mal') }
   }
   for (const e of g.emp) if (e.mal) { e.mal = e.mal.filter(x => x.hasta >= g.dia); if (!e.mal.length) delete e.mal }
   if (g.dia % 30 === 0) return // el cierre de mes ya trae consejos y avisos

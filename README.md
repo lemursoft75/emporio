@@ -40,3 +40,7 @@ Una partida incluye las cuatro ciudades. `Estado.ciudad` es la que está en uso 
 ## Problemas del día a día
 
 `src/motor/conflictos.ts` reparte los casos (personal, proveedores, equipo y clientes) entre el dueño y sus gerentes; `src/motor/incidentes.ts` define los que no son del personal, sus efectos temporales y sus opciones. Las cifras son estimaciones adaptadas al juego.
+
+## Estrés y jerarquía
+
+`src/motor/estres.ts` calcula el estrés del dueño, la dirección, las gerencias, las jefaturas y los supervisores: de dónde viene, qué provoca arriba de 85 % y de 95 %, y qué salidas hay. Los puestos de apoyo son `ger:<departamento>` y `jef:<departamento>`; `dg` es la Dirección General, que se abre al llegar a la presidencia (10 tiendas o 3 fábricas).

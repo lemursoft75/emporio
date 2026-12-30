@@ -2,15 +2,17 @@
 import * as A from '../src/motor/asesor'
 import * as M from '../src/motor/motor'
 import * as C from '../src/motor/conflictos'
+import * as E from '../src/motor/estres'
 import * as R from '../src/motor/rh'
 import * as S from '../src/motor/socios'
-export function administrar(g: M.Estado, socio: boolean, deuda = false, construye = true) {
+export function administrar(g: M.Estado, socio: boolean, deuda = false, construye = true, delega = true) {
+  if (delega) E.atender(g)
   const c = g.co[0], es = () => g.emp.filter(e => e.co === 0 && e.tipo === 'tienda')
   if (R.pagoRelativo(g) < 0.99 && es().length >= 2) R.ponerPolitica(g, 1)
   for (const e of es()) {
     for (const u of e.u) if (u?.t === 'venta') u.modo = 'gerente'
     const f = R.necesita(g, e) - R.enEmpresa(g, e).length; if (f > 0 && c.caja > 40_000) R.contratarVarios(g, e, f)
-    if (!R.conMando(g, e) && R.enEmpresa(g, e).length) R.ascender(g, R.enEmpresa(g, e)[0])
+    if (delega && !R.conMando(g, e) && R.enEmpresa(g, e).length) R.ascender(g, R.enEmpresa(g, e)[0])
   }
   for (const e of es()) if (es().length > 1 && e.hist.length >= 12 && e.hist.slice(-9).every(v => v < 0)) { M.venderEmpresa(g, e); return }
   if (c.caja < 15_000 && es().length) {
@@ -18,7 +20,7 @@ export function administrar(g: M.Estado, socio: boolean, deuda = false, construy
   }
   if (c.deuda > 0 && c.caja > 150_000 * g.pl) M.prestamo(g, 0, -(c.caja - 150_000 * g.pl))
   const trim = c.hist.slice(-6).reduce((a, h) => a + h.neta, 0) / 6, sano = !es().length || (trim > 8000 * g.pl && c.hist.length >= 6)
-  if (es().length >= 8) for (const p of R.PUESTOS) if (c.caja > 300_000 * g.pl) R.contratar(g, p.id, 1)
+  if (delega && es().length >= 8) for (const p of R.PUESTOS) if (c.caja > 300_000 * g.pl) R.contratar(g, p.id, 1)
   if (socio && S.listo(g) && S.buscarSocio(g)) S.aceptar(g, 2)
   for (const e of es()) if (!e.seguro && M.ciudadId(e.ci).robo > 1.5 && c.caja > 110_000 * g.pl) M.asegurar(g, e)
   for (const e of es()) if (!e.empaca && c.caja > 90_000 * g.pl && e.u.some(u => u?.t === 'venta' && (u.p === 'granos' || u.p === 'botanas'))) M.empacar(g, e)

@@ -13,6 +13,8 @@ import { Intro, introVista, preparaIntro } from './ui/Intro'
 import { Equipo, ElegirRetrato, Retrato } from './ui/Equipo'
 import { ElegirLogo, VerLogo, type Eleccion } from './ui/Logo'
 import { Conflicto } from './ui/Conflictos'
+import { AvisoEstres } from './ui/Estres'
+import { crearPuesto, type Puesto } from './motor/rh'
 import { Consejos, Tablero, type Fallo } from './ui/Asesor'
 import { MODOS, consejos, tocaConsejo, type Consejo, type Destino, type Modo } from './motor/asesor'
 import { Ciudades, Empresas, Finanzas, Mercado, Objetivos, Plaza, Terreno, VistaEmpresa } from './ui/Paneles'
@@ -60,7 +62,7 @@ function Inicio({ jugar, verIntro }: { jugar: (g: Estado, nueva?: boolean) => vo
 function Juego({ g, salir }: { g: Estado; salir: () => void }) {
   const [quitar, setQuitar] = useState(false), eliminada = useRef(false)
   const [tic, setTic] = useState(0), [vel, setVel] = useState(0), [vista, setVista] = useState<Vista>(null), [msg, setMsg] = useState<string | null>(null), hoja = useRef<HTMLElement>(null)
-  const [cons, setCons] = useState<{ lista: Consejo[]; hechos: Fallo; abierto: boolean } | null>(null), [conf, setConf] = useState(false), previo = useRef(0)
+  const [cons, setCons] = useState<{ lista: Consejo[]; hechos: Fallo; abierto: boolean } | null>(null), [conf, setConf] = useState(false), [tenso, setTenso] = useState(false), [ini, setIni] = useState<Puesto | undefined>(), previo = useRef(0)
   const aconseja = useCallback(() => { setVel(0); setMsg(null); setCons({ lista: consejos(g), hechos: {}, abierto: true }) }, [g])
   useEffect(() => { if (g.dia === 0 && g.modo === 'aprendiz' && !g.emp.some(e => e.co === 0)) aconseja() }, [g, aconseja])
   const cambio = useCallback(() => setTic(t => t + 1), [])
@@ -72,6 +74,7 @@ function Juego({ g, salir }: { g: Estado; salir: () => void }) {
       if (g.avisos[0] !== a0) setMsg(g.avisos[0].txt)
       if (g.fin || (g.gano && !gano)) setVel(0)
       else if (g.rh.casos.some(c => !c.visto)) { for (const c of g.rh.casos) c.visto = true; previo.current = vel; setVel(0); setMsg(null); setConf(true) }
+      else if (g.rh.alertas.length) { previo.current = vel; setVel(0); setMsg(null); setTenso(true) }
       else if (tocaConsejo(g)) { previo.current = vel; aconseja() }
       cambio()
     }, RITMO[vel]); return () => clearInterval(t)
@@ -125,9 +128,10 @@ function Juego({ g, salir }: { g: Estado; salir: () => void }) {
       {!vista && !quedan && !casos && abierta && pend && <button className="mision" onClick={() => setVista('objetivos')}><Glifo n="objetivos" /><span>{pend.txt}</span></button>}
       <div className="toast" role="status">{msg && <p>{msg}</p>}</div><button className="menu" onClick={alMenu}><Glifo n="inicio" s={20} /><span>Menú</span></button><Musica /></main>
     {vista && <aside ref={hoja}><button className="cerrar" aria-label="Cerrar" onClick={() => setVista(null)}><Glifo n="x" /></button>
-      {vista === 'plaza' ? <Plaza {...ctx} /> : vista === 'equipo' ? <Equipo {...ctx} /> : vista === 'empresas' ? <Empresas {...ctx} /> : vista === 'mercado' ? <Mercado {...ctx} /> : vista === 'finanzas' ? <Finanzas {...ctx} /> : vista === 'objetivos' ? <Objetivos {...ctx} pedir={() => { previo.current = vel; aconseja() }} salir={alMenu} eliminar={() => { setVel(0); setQuitar(true) }} /> : e ? <VistaEmpresa key={clave} {...ctx} e={e} /> : 'x' in vista ? <Terreno key={clave} {...ctx} {...vista} /> : <p>Esta empresa ya no existe.</p>}</aside>}
-    <nav>{NAV.map(([k, t]) => <button key={k} aria-pressed={k === 'mapa' ? !vista : vista === k} onClick={() => setVista(k === 'mapa' ? null : k)}><Glifo n={k} /><span>{t}</span></button>)}</nav>
+      {vista === 'plaza' ? <Plaza {...ctx} /> : vista === 'equipo' ? <Equipo key={ini} {...ctx} ini={ini} /> : vista === 'empresas' ? <Empresas {...ctx} /> : vista === 'mercado' ? <Mercado {...ctx} /> : vista === 'finanzas' ? <Finanzas {...ctx} /> : vista === 'objetivos' ? <Objetivos {...ctx} pedir={() => { previo.current = vel; aconseja() }} salir={alMenu} eliminar={() => { setVel(0); setQuitar(true) }} /> : e ? <VistaEmpresa key={clave} {...ctx} e={e} /> : 'x' in vista ? <Terreno key={clave} {...ctx} {...vista} /> : <p>Esta empresa ya no existe.</p>}</aside>}
+    <nav>{NAV.map(([k, t]) => <button key={k} aria-pressed={k === 'mapa' ? !vista : vista === k} onClick={() => { setIni(undefined); setVista(k === 'mapa' ? null : k) }}><Glifo n={k} /><span>{t}</span></button>)}</nav>
     {cons?.abierto && !g.fin && !g.gano && !quitar && <Consejos g={g} lista={cons.lista} hechos={cons.hechos} cambio={cambio} ir={lleva} seguir={() => { setCons(null); setVel(previo.current); previo.current = 0 }} />}
+    {tenso && !conf && !cons?.abierto && !g.fin && !g.gano && !quitar && <AvisoEstres g={g} cambio={cambio} ver={p => { crearPuesto(g, p); g.rh.alertas.shift(); setTenso(false); setIni(p); setVista('equipo'); cambio() }} seguir={() => { g.rh.alertas.shift(); setTenso(false); setVel(previo.current); previo.current = 0; cambio() }} />}
     {conf && !g.fin && !g.gano && !quitar && <Conflicto g={g} cambio={cambio} seguir={() => { setConf(false); setVel(previo.current); previo.current = 0; cambio() }} />}
     {quitar && <Confirmar g={g} boton="Eliminar y empezar de cero" no={() => setQuitar(false)} si={() => { eliminada.current = true; borrar(); salir() }} />}
     {(g.fin || g.gano) && <div className="velo"><div role="dialog" aria-modal="true"><h2>{g.fin ? 'Tu compañía quebró' : '¡Construiste un emporio!'}</h2><p>{g.fin ? 'Pasaste 60 días con la caja en negativo. Prueba con menos deuda, mejor ubicación y solo el personal que haga falta.' : `Llegaste a 100 millones de patrimonio en ${Math.floor(g.dia / 360)} años y ${Math.floor((g.dia % 360) / 30)} meses.`}</p>{g.fin ? <button className="principal" onClick={() => { eliminada.current = true; borrar(); salir() }}>Empezar de cero</button> : <button className="principal" onClick={() => { g.gano = false; cambio() }}>Seguir jugando</button>}</div></div>}

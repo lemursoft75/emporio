@@ -104,7 +104,7 @@ export const DEPOSITO = 2
 // Personal
 export type Oficio = 'ventas' | 'encargado' | 'obrero' | 'campo'
 export const OFICIOS: Record<Oficio, { nombre: string; sueldo: number }> = {
-  ventas: { nombre: 'Ventas', sueldo: 11_000 }, encargado: { nombre: 'Encargatura', sueldo: 15_000 },
+  ventas: { nombre: 'Ventas', sueldo: 11_000 }, encargado: { nombre: 'Supervisión', sueldo: 15_000 },
   obrero: { nombre: 'Producción', sueldo: 12_500 }, campo: { nombre: 'Campo', sueldo: 10_800 },
 }
 /** Seguro social, aguinaldo y demás prestaciones sobre el sueldo. */

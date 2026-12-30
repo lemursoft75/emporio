@@ -95,7 +95,7 @@ function Personal({ g, cambio, aviso, e }: Ctx & { e: Empresa }) {
   return <section className="editor">
     <h3>Personal <small>{q.length} {q.length === 1 ? 'persona' : 'personas'}{soy ? ' y tú' : ''}</small></h3>
     {!q.length && !soy ? <p className="mal">Nadie atiende aquí: no {e.tipo === 'tienda' ? 'vende' : 'produce'}.</p> : faltan > 0 ? <p className="mal">{faltan === 1 ? 'Falta 1 persona' : `Faltan ${faltan} personas`} para {e.tipo === 'tienda' ? 'atender a todos los clientes' : 'producir a toda su capacidad'}.</p> : <p>El personal alcanza para lo que se {e.tipo === 'tienda' ? 'vende' : 'produce'}.</p>}
-    {!RH.conMando(g, e) && q.length > 0 && <p className="nota">Sin ti y sin un encargado se atiende 12 % peor y sube la merma. Asciende a alguien en Equipo, Nómina.</p>}
+    {!RH.conMando(g, e) && q.length > 0 && <p className="nota">Sin ti y sin supervisor se atiende 12 % peor y sube la merma. Asciende a alguien en Equipo, Nómina.</p>}
     <Aspirantes g={g} cambio={cambio} aviso={aviso} e={e} />
     <div className="fila">{e.tipo === 'tienda' && !soy && <button onClick={() => { g.rh.dueno = e.id; cambio(); aviso(`Ahora atiendes ${e.nombre}.`) }}>Atender yo esta tienda</button>}
       {faltan > 1 && <button disabled={caja < uno} onClick={() => { const k = RH.contratarVarios(g, e, faltan); cambio(); aviso(`Contrataste a ${k} personas.`) }}>Contratar {faltan} sin entrevista por {corta(uno * faltan)}</button>}</div>

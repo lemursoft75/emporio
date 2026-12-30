@@ -4,6 +4,7 @@ import * as R from '../src/motor/rh'
 import * as S from '../src/motor/socios'
 import * as A from '../src/motor/asesor'
 import * as I from '../src/motor/incidentes'
+import * as E from '../src/motor/estres'
 import * as C from '../src/motor/conflictos'
 import { administrar, administrarRed, jugar, obedecer } from './bot'
 import { CIUDADES, CONSUMO, P } from '../src/motor/datos'
@@ -317,4 +318,37 @@ describe('proveedores, equipo y clientes', () => {
     const h = con(); R.ascender(h.g, h.g.rh.gente[0]); const n = h.g.rh.resueltos.length; C.dificil(h.g, h.e); expect(h.g.rh.casos.length).toBeLessThanOrEqual(1); expect(h.g.rh.resueltos.length).toBeGreaterThan(n + 1); cuadra(h.g)
   })
   it('ignorar los problemas los da por perdidos al vencer el plazo', () => { const { g, e } = con(); const c = mete(g, e, 'proveedor', 'incompleto'); correr(g, C.PLAZO + 1); expect(g.rh.casos).not.toContain(c); cuadra(g) })
+})
+describe('estrés y jerarquía', () => {
+  const con = (n = 1) => { const g = M.nuevaPartida('merida', 'X', 5); g.co[0].caja += 2e7; g.co[0].capital += 2e7; for (let i = 0; i < n; i++) R.contratarVarios(g, abrir(g, 'tienda', ['pan', 'granos']), 2); return g }
+  const pon = (g: M.Estado, p: R.Puesto, hab = 60) => { g.rh.ej[p] = { nombre: p, foto: -1, hab, sueldo: R.sueldoMercado(g, p, hab), desde: g.dia, quejas: 0, estres: 30 }; return g.rh.ej[p]! }
+  it('dirigir más sin ayuda estresa más, y delegar lo baja', () => {
+    expect(E.metaDueno(con(6))).toBeGreaterThan(E.metaDueno(con(2)) + 25); const g = con(6), a = E.metaDueno(g); for (const e of g.emp) if (e.co === 0) R.ascender(g, R.enEmpresa(g, e)[0]); const b = E.metaDueno(g); expect(b).toBeLessThan(a - 25); pon(g, 'jef:comercial'); expect(E.metaDueno(g)).toBeLessThan(b); pon(g, 'dg'); expect(E.metaDueno(g)).toBeLessThan(30)
+  })
+  it('arriba de 85 % baja el clima y el rendimiento; arriba de 95 % empeora cada día', () => {
+    const g = con(), c = R.climaMeta(g), n = R.efectos(g, 0).atrae; g.rh.dir.estres = 84; expect(R.climaMeta(g)).toBeCloseTo(c); g.rh.dir.estres = 92; expect(R.climaMeta(g)).toBeLessThan(c - 8); expect(R.efectos(g, 0).atrae).toBeLessThan(n); expect(R.efectos(g, 1).atrae).toBe(1)
+    g.rh.dir.estres = 98; const v = E.contagio(g); g.rh.grave = 60; expect(E.contagio(g)).toBeLessThan(v - 0.15); g.rh.grave = 9999; expect(E.contagio(g)).toBeGreaterThan(0.45)
+  })
+  it('resolver problemas suma estrés a quien los atiende', () => {
+    const g = con(), e = g.emp.find(x => x.co === 0)!; g.rh.dir.estres = 30; C.dificil(g, e); expect(E.de(g.rh.dir)).toBeGreaterThan(43); const h = con(), f = h.emp.find(x => x.co === 0)!, q = R.enEmpresa(h, f)[0]; R.ascender(h, q); const yo = E.de(h.rh.dir), s = E.de(q); C.dificil(h, f); expect(E.de(q)).toBeGreaterThan(s + 8); expect(E.de(h.rh.dir) - yo).toBeLessThan(9)
+  })
+  it('atiende primero la jefatura; si está rebasada, sube a gerencia y dirección', () => {
+    const g = con(), c = { id: 0, tipo: 'proveedor', emp: g.emp.find(e => e.co === 0)!.id, a: -1, dia: 0, txt: '', justo: false } as C.Caso, quien = () => C.responsable(g, c)?.nombre
+    expect(quien()).toBeUndefined(); pon(g, 'dg'); expect(quien()).toBe('dg'); pon(g, 'compras'); expect(quien()).toBe('compras'); const j = pon(g, 'jef:compras'), k = pon(g, 'ger:compras'); expect(quien()).toBe('jef:compras'); j.estres = 90; expect(quien()).toBe('ger:compras'); k.estres = 90; expect(quien()).toBe('compras'); g.rh.ej.compras!.estres = 90; expect(quien()).toBe('jef:compras')
+  })
+  it('se crean, contratan y eliminan puestos; una jefatura cubre parte del departamento', () => {
+    const g = con(); expect(R.crearPuesto(g, 'comercial')).toBe(false); expect(R.crearPuesto(g, 'jef:reg:cancun')).toBe(false); expect(R.crearPuesto(g, 'jef:comercial')).toBe(true); expect(g.rh.cand['jef:comercial']!.length).toBe(3); expect(R.contratar(g, 'jef:comercial', 2)).toBe(true); const a = R.alMando(g, 'comercial'); expect(a).toBeGreaterThan(0.15); pon(g, 'comercial'); expect(R.alMando(g, 'comercial')).toBeGreaterThan(a)
+    R.quitarPuesto(g, 'jef:comercial'); expect(g.rh.creados).toContain('jef:comercial'); R.despedir(g, 'jef:comercial'); R.quitarPuesto(g, 'jef:comercial'); expect(g.rh.creados).not.toContain('jef:comercial'); correr(g, 60); cuadra(g)
+    for (const p of ['dg', 'comercial', 'ger:comercial', 'jef:comercial'] as R.Puesto[]) pon(g, p, 55); const s = ['dg', 'comercial', 'ger:comercial', 'jef:comercial'].map(p => R.sueldoMercado(g, p as R.Puesto, 55)); expect([...s].sort((x, y) => y - x)).toEqual(s)
+  })
+  it('un aumento alivia una vez por trimestre y repartir el trabajo alivia más', () => {
+    const g = con(9), e = pon(g, 'comercial', 45); e.estres = 90; const m = E.metaPuesto(g, 'comercial', e); expect(E.aumento(g, e)).toBe(true); const v = E.de(e); expect(v).toBeLessThan(80); expect(E.aumento(g, e)).toBe(false); expect(E.de(e)).toBe(v); expect(E.metaPuesto(g, 'comercial', e)).toBeLessThan(m); pon(g, 'ger:comercial'); expect(E.metaPuesto(g, 'comercial', e)).toBeLessThan(m - 15)
+  })
+  it('quien pasa cuatro meses al límite se va, y a los tres meses se vuelve a preguntar', () => {
+    const g = con(); pon(g, 'jef:rh'); g.rh.creados.push('jef:rh'); for (let i = 0; i < 119; i++) { if (g.rh.ej['jef:rh']) g.rh.ej['jef:rh'].estres = 100; M.dia(g); if (i === 0) expect(g.rh.alertas).toContain('jef:rh'); if (i === 5) g.rh.alertas = []; if (i === 50) expect(g.rh.alertas).not.toContain('jef:rh'); if (i === 95) expect(g.rh.alertas).toContain('jef:rh') } M.dia(g); expect(g.rh.ej['jef:rh']).toBeUndefined(); cuadra(g)
+  })
+  it('todas las salidas funcionan y el balance cuadra', () => {
+    const g = con(5); pon(g, 'comercial', 40); for (const q of ['dir', 'comercial'] as const) for (const s of E.salidas(g, q)) { if (!g.rh.ej.comercial) pon(g, 'comercial'); expect(s.no).toBeUndefined(); if (s.hacer) expect(s.hacer()).toBeTruthy(); else expect(E.contratarEn(g, s.ver!)).toBeTruthy(); correr(g, 2); cuadra(g) }
+  })
+  it('con diez tiendas pasas a la presidencia', () => { const g = con(9); correr(g, 30); expect(R.cargoDueno(g)).toBe('Dirección general'); expect(R.disponible(g, 'dg')).toBe(false); abrir(g, 'tienda', ['pan']); correr(g, 30); expect(R.cargoDueno(g)).toBe('Presidencia (CEO)'); expect(E.contratarEn(g, 'dg')).toBeTruthy(); cuadra(g) })
 })

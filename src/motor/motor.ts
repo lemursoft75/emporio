@@ -4,6 +4,7 @@ import type { Modo } from './asesor'
 import * as RH from './rh'
 import * as CON from './conflictos'
 import * as INC from './incidentes'
+import * as EST from './estres'
 import * as SOC from './socios'
 const { P } = D
 
@@ -581,7 +582,7 @@ export function dia(g: Estado) {
   for (const e of g.emp) for (const u of e.u) if (u) u.hoy = 0
   enTodas(g, () => operar(g)); enTodas(g, () => mercado(g)); publicidad(g)
   for (const c of g.co) { const k = D.central(tiendasDe(g, c.id).length); if (k) gastar(g, c.id, 'central', (k * g.pl * sede(g).salarios * RH.efectos(g, c.id).central) / 0.9 / 30) }
-  RH.pagarDireccion(g); CON.dia(g)
+  RH.pagarDireccion(g); CON.dia(g); EST.dia(g)
   for (const e of g.emp) for (const u of e.u) if (u) u.sal = u.sal * 0.8 + u.hoy * 0.2
   if (g.dia % 10 === 0) enTodas(g, () => gerentes(g))
   enTodas(g, () => { g.ev = g.ev.filter(e => e.fin > g.dia) })

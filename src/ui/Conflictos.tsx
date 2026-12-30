@@ -35,9 +35,9 @@ export function Conflictos({ g, cambio, aviso }: { g: Estado; cambio: () => void
   return <>
     {r.casos.length > 0 ? r.casos.map(c => <section className="editor" key={c.id}><VerCaso g={g} c={c} hecho={t => { cambio(); aviso(t) }} /></section>) : <p>No tienes problemas por atender.</p>}
     <dl><dt>Casos en 12 meses</dt><dd>{ano.length}</dd>{ano.length > 0 && <><dt>Terminaron bien</dt><dd>{pct(bien / ano.length)}</dd></>}<dt>Personas molestas, rinden 10 % menos</dt><dd className={tensos ? 'mal' : ''}>{tensos}</dd><dt>No vinieron hoy</dt><dd className={faltan.length ? 'mal' : ''}>{faltan.length}</dd></dl>
-    <h3>Quién los atiende</h3><p className="nota">Cada área resuelve lo suyo: Compras a los proveedores, Operaciones el equipo, y quien esté a cargo del local a su gente y a los clientes. La insubordinación sube a Comercial o a Operaciones. Si falta esa persona, responde quien esté a cargo del local, la dirección regional o Recursos Humanos; si no hay nadie, tú. Con más habilidad, resuelven mejor.</p>
+    <h3>Quién los atiende</h3><p className="nota">Cada área resuelve lo suyo: Compras a los proveedores, Operaciones el equipo, y quien supervisa cada local a su gente y a los clientes. En cada área atiende primero la jefatura, luego la gerencia y al final la dirección. La insubordinación sube a Comercial o a Operaciones. Si falta esa persona, responde quien supervise el local, la dirección regional, Recursos Humanos o la dirección general; si no hay nadie, tú. Cada caso suma estrés a quien lo resuelve.</p>
     <dl>{areas.map(([n, l]) => <Fragment key={n}><dt>{n}</dt><dd>{!mias.length ? 'Sin empresas' : !l.length ? 'Tu equipo' : l.length === mias.length ? 'Tú' : `Tú, en ${l.length} de ${mias.length}`}</dd></Fragment>)}</dl>
-    {areas.some(a => a[1].length) && <p>Para delegar, asciende a alguien en Nómina o contrata una dirección en Organigrama.</p>}
+    {areas.some(a => a[1].length) && <p>Para delegar, asciende a un supervisor en Nómina o crea una jefatura en Organigrama.</p>}
     {r.resueltos.length > 0 && <><h3>Historial</h3><ul className="not">{r.resueltos.slice(0, 15).map((x, i) => <li key={i}><small>{M.fecha(x.dia)}, {(x.tit ?? C.TITULO[x.tipo]).toLowerCase()}</small>{x.txt}<small>Lo atendió {x.quien}</small></li>)}</ul></>}
   </>
 }

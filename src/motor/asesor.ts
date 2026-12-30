@@ -4,6 +4,7 @@ import * as M from './motor'
 import type { Empresa, Estado } from './motor'
 import * as R from './rh'
 import * as S from './socios'
+import * as E from './estres'
 
 export type Modo = 'aprendiz' | 'intermedio' | 'avanzado' | 'experto'
 /** `cada`: meses entre consejos. */
@@ -77,11 +78,18 @@ export function consejos(g: Estado, max = 3): Consejo[] {
     const nuevo = Math.round(Math.max(sug * 0.4, sueldo + libre * 1.1) / 500) * 500
     if (nuevo < sueldo) r.push({ id: 'sueldo', urgente: c.caja < fijos, titulo: 'Baja tu sueldo por un tiempo', texto: `El negocio pierde cerca de ${pesos(-libre)} al mes contando tu sueldo de ${pesos(sueldo)}. Cobrar menos unos meses cansa, pero le da aire.`, accion: `Tu sueldo queda en ${pesos(nuevo)}`, hacer: () => { d.auto = false; d.sueldo = nuevo; return `Tu sueldo ahora es de ${pesos(nuevo)}.` } })
   } else if (sueldo < sug * 0.8 && d.energia < 75 && libre > (sug - sueldo) * 1.3) r.push({ id: 'cobrar', titulo: 'Ya puedes pagarte mejor', texto: `Tu energía está en ${Math.round(d.energia)} de 100 por cobrar poco, y el negocio ya alcanza para más.`, accion: `Tu sueldo sube a ${pesos(sug)}`, hacer: () => { d.auto = true; return 'Ahora cobras el sueldo sugerido.' } })
+  // Estrés de quien manda
+  if (E.de(d) >= E.ALTO - 5) {
+    const s = E.salidas(g, 'dir').filter(x => !x.no), a = s.find(x => x.hacer) ?? s[0], p = a?.ver
+    if (a && (!p || c.caja > R.sueldoMercado(g, p, 60) * 4)) r.push({ id: 'estres', urgente: true, titulo: 'Tienes que delegar', texto: `Tu estrés va en ${Math.round(E.de(d))} %. Arriba de 85 % contagias tu mal humor, y arriba de 95 % el negocio puede quebrar.`, accion: a.nombre, hacer: () => { if (a.hacer) return a.hacer(); const q = E.contratarEn(g, p!); return q ? `${q.nombre} toma la ${R.datosPuesto(p!).nombre}.` : null } })
+  }
+  const mal85 = (Object.keys(g.rh.ej) as R.Puesto[]).filter(p => E.de(g.rh.ej[p]) >= E.ALTO).sort((a, b) => E.de(g.rh.ej[b]) - E.de(g.rh.ej[a]))[0]
+  if (mal85) r.push({ id: 'estres:' + mal85, urgente: true, titulo: `${g.rh.ej[mal85]!.nombre} ya no puede con su trabajo`, texto: `Su estrés va en ${Math.round(E.de(g.rh.ej[mal85]))} %. ${E.causa(g, mal85).t}`, accion: 'Hago lo que más le ayude: apoyo, sueldo, curso o relevo', hacer: () => E.resolver(g, mal85) ?? 'Por ahora solo hay que esperar a que baje.' })
   // Personal
   const sin = es.filter(e => falta(g, e) > 0), n = sin.reduce((a, e) => a + falta(g, e), 0), cada = R.costoVacante(g) + R.costoAlta(g)
   if (n && c.caja > cada * n + 20_000 * g.pl) r.push({ id: 'contratar', urgente: true, titulo: n === 1 ? 'Te falta una persona' : `Te faltan ${n} personas`, texto: `En ${lista(sin.map(e => e.nombre))} no se alcanza a atender o producir todo. Cada persona suma su sueldo cada mes.`, accion: `Contratas a ${n} por ${pesos(cada * n)}`, hacer: () => { const k = sin.reduce((a, e) => a + (g.emp.includes(e) ? R.contratarVarios(g, e, falta(g, e)) : 0), 0); return k ? `Contrataste a ${k} ${k === 1 ? 'persona' : 'personas'}.` : null } })
   const solas = ts.filter(e => !R.conMando(g, e) && R.enEmpresa(g, e).length)
-  if (solas.length) r.push({ id: 'encargado', titulo: solas.length === 1 ? `${solas[0].nombre} no tiene encargado` : `${solas.length} tiendas no tienen encargado`, texto: 'Sin nadie a cargo se vende 12 % menos y se pierde más mercancía. Asciende a la persona más hábil de cada una; ganará un poco más.', accion: `Asciendes a ${solas.length === 1 ? 'una persona' : solas.length + ' personas'}`, hacer: () => { let k = 0; for (const e of solas) { const q = R.enEmpresa(g, e).sort((a, b) => b.hab - a.hab)[0]; if (q && !R.conMando(g, e)) { R.ascender(g, q); k++ } } return k ? 'Listo: ya hay alguien a cargo.' : null } })
+  if (solas.length) r.push({ id: 'encargado', titulo: solas.length === 1 ? `${solas[0].nombre} no tiene supervisor` : `${solas.length} tiendas no tienen supervisor`, texto: 'Sin nadie a cargo se vende 12 % menos y se pierde más mercancía. Asciende a la persona más hábil de cada una; ganará un poco más.', accion: `Asciendes a ${solas.length === 1 ? 'una persona' : solas.length + ' personas'}`, hacer: () => { let k = 0; for (const e of solas) { const q = R.enEmpresa(g, e).sort((a, b) => b.hab - a.hab)[0]; if (q && !R.conMando(g, e)) { R.ascender(g, q); k++ } } return k ? 'Listo: ya hay alguien a cargo.' : null } })
   const mal = es.find(e => e.u.some((_, i) => M.problema(e, i)))
   if (mal) r.push({ id: 'armado', titulo: `Revisa los departamentos de ${mal.nombre}`, texto: mal.u.map((_, i) => M.problema(mal, i)).find(Boolean)!, accion: 'Te llevo a esa empresa', ir: { t: 'empresa', id: mal.id } })
   // Precios y productos
@@ -93,7 +101,7 @@ export function consejos(g: Estado, max = 3): Consejo[] {
   if (pierde && ts.length > 1) r.push({ id: 'cerrar', titulo: `${pierde.nombre} lleva seis meses perdiendo`, texto: 'Prueba otros productos o precios. Si ya lo intentaste, cerrarla puede costar menos que sostenerla.', accion: 'Te llevo a esa tienda', ir: { t: 'empresa', id: pierde.id } })
   // Equipo
   if (g.rh.gente.length && g.rh.clima < 42 && libre > 0) { const p = R.POLITICAS.find(q => q.v > g.rh.politica); if (p) r.push({ id: 'clima', titulo: 'El ambiente de trabajo está mal', texto: `El clima está en ${Math.round(g.rh.clima)} de 100: la gente rinde menos y renuncia más. Pagar mejor lo arregla poco a poco.`, accion: `Pasas a sueldos «${p.n.toLowerCase()}»`, hacer: () => { R.ponerPolitica(g, p.v); return 'Subiste los sueldos del personal.' } }) }
-  const puesto = g.rh.abiertos.filter(p => !g.rh.ej[p]).sort((a, b) => +b.startsWith('reg:') - +a.startsWith('reg:'))[0]
+  const puesto = g.rh.abiertos.filter(p => !R.cubierto(g, p)).sort((a, b) => +b.startsWith('reg:') - +a.startsWith('reg:'))[0]
   if (puesto && c.caja > fijos) r.push({ id: 'direccion', titulo: `Falta la ${R.datosPuesto(puesto).nombre}`, texto: R.datosPuesto(puesto).texto, accion: 'Te llevo a ver candidatos', ir: { t: 'panel', panel: 'equipo' } })
   // Lo que viene
   const mes = Math.floor(g.dia / 30) % 12, viene = [1, 2].map(k => M.en(g, g.sede, () => M.temporada(g, (mes + k) % 12))), baja = Math.min(...viene) < 0.92
@@ -136,6 +144,6 @@ export function indicadores(g: Estado): Indicadores {
   const est = (i: number) => M.en(g, g.sede, () => M.temporada(g, ((i % 12) + 12) % 12)), base = ult && ult.l.ventas > 0 ? (ult.l.ventas * est(m)) / est(m - 1) : 0
   const ventas = cerrado ? ult.l.ventas : c.l.ventas, ritmo = dias ? c.l.ventas / dias : 0, peso = base ? Math.min(1, dias / 10) : 1
   const merma = cerrado ? ult.merma ?? 0 : g.merma, gente = g.rh.gente.length + R.ejes(g).length
-  const vac = mias(g).reduce((a, e) => a + falta(g, e), 0) + g.rh.abiertos.filter(p => !g.rh.ej[p]).length
+  const vac = mias(g).reduce((a, e) => a + falta(g, e), 0) + g.rh.abiertos.filter(p => !R.cubierto(g, p)).length
   return { mes: M.MESES[(cerrado ? m + 11 : m) % 12], ventas, mesProyeccion: M.MESES[m % 12], proyeccion: c.l.ventas + (30 - dias) * (ritmo * peso + (base / 30) * (1 - peso)), empleados: gente, vacantes: vac, plantilla: gente + vac, merma, mermaPct: ventas > 0 ? merma / ventas : 0, neta: cerrado ? ult.neta : M.netaEstimada(g) }
 }

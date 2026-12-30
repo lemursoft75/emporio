@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import * as M from '../src/motor/motor'
+import * as R from '../src/motor/rh'
 import { CIUDADES, CONSUMO, P } from '../src/motor/datos'
 
 const cuadra = (g: M.Estado) => { for (const c of g.co) { const b = M.balance(g, c.id); expect(Math.abs(b.activos - b.deuda - b.capital - b.retenidas)).toBeLessThan(1) } }
@@ -48,5 +49,24 @@ describe('mercado', () => {
   it('una partida guardada continúa igual', () => {
     const a = M.nuevaPartida('villahermosa', 'X', 9); abrir(a, 'tienda', ['pan']); correr(a, 100)
     const b = JSON.parse(JSON.stringify(a)); correr(a, 200); correr(b, 200); expect(JSON.stringify(b)).toBe(JSON.stringify(a))
+  })
+})
+describe('recursos humanos', () => {
+  const crecer = () => { const g = M.nuevaPartida('merida', 'X', 5, 'Ana', 2); g.co[0].caja = g.co[0].capital = 9e6; g.co[0].cajaIni = 9e6; for (let i = 0; i < 6; i++) abrir(g, 'tienda', ['pan', 'cafe', 'jeans']); return g }
+  it('los puestos y los sueldos crecen con el negocio, y el balance cuadra', () => {
+    const g = M.nuevaPartida('merida', 'X', 5); g.co[0].caja = g.co[0].capital = 9e6
+    abrir(g, 'tienda', ['pan']); expect(g.rh.abiertos).toHaveLength(0); const s1 = R.sueldoDirector(g)
+    for (let i = 0; i < 5; i++) abrir(g, 'tienda', ['cafe']); expect(g.rh.abiertos).toHaveLength(4); expect(R.sueldoDirector(g)).toBeGreaterThan(s1)
+    for (const p of R.PUESTOS) expect(R.contratar(g, p.id, 1)).toBe(true)
+    expect(new Set([g.rh.dir.foto, ...Object.values(g.rh.ej).map(e => e.foto)]).size).toBe(5)
+    R.capacitar(g, 'rh'); R.despedir(g, 'finanzas'); correr(g, 200); cuadra(g)
+  })
+  it('un buen equipo mejora los costos y retratos repetidos se intercambian', () => {
+    const g = crecer(), sin = R.efectos(g, 0); for (const p of R.PUESTOS) R.contratar(g, p.id, 2)
+    const con = R.efectos(g, 0); expect(con.op).toBeLessThan(sin.op); expect(con.atrae).toBeGreaterThan(sin.atrae)
+    const f = g.rh.ej.rh!.foto; R.ponerFoto(g, 'dir', f); expect(g.rh.dir.foto).toBe(f); expect(g.rh.ej.rh!.foto).toBe(2)
+  })
+  it('sin ajustes, un ejecutivo mal pagado renuncia', () => {
+    const g = crecer(); R.contratar(g, 'rh', 1); g.rh.auto = false; g.rh.ej.rh!.sueldo = 1000; correr(g, 150); expect(g.rh.ej.rh).toBeUndefined()
   })
 })

@@ -1,0 +1,60 @@
+import { useState } from 'react'
+import * as M from '../motor/motor'
+import * as R from '../motor/rh'
+import type { Puesto } from '../motor/rh'
+import f1 from '../retratos/1.jpg'
+import f2 from '../retratos/2.jpg'
+import f3 from '../retratos/3.jpg'
+import f4 from '../retratos/4.jpg'
+import f5 from '../retratos/5.jpg'
+import { Glifo } from './iconos'
+import type { Ctx } from './Paneles'
+import { corta, plata } from './util'
+
+const FOTOS = [f1, f2, f3, f4, f5]
+const DESC = ['con lentes y sonrisa', 'con barba y cabello ondulado', 'de cabello largo peinado de lado', 'con lentes y expresión seria', 'calvo con barba de candado']
+export const Retrato = ({ n, s = 64 }: { n: number; s?: number }) => <img className="retrato" src={FOTOS[n]} width={s} height={s} alt="" draggable={false} />
+export const ElegirRetrato = ({ id, valor, elegir }: { id: string; valor: number; elegir: (n: number) => void }) =>
+  <fieldset className="retratos"><legend>Retrato</legend><div>{FOTOS.map((f, i) => <label key={i}><input id={`${id}-foto-${i}`} type="radio" name={`${id}-foto`} checked={valor === i} onChange={() => elegir(i)} /><img src={f} alt={`Retrato ${i + 1}, ${DESC[i]}`} /></label>)}</div></fieldset>
+const Iniciales = ({ n }: { n: string }) => <span className="inic" aria-hidden="true">{n.split(' ').map(p => p[0]).slice(0, 2).join('')}</span>
+const Barra = ({ v }: { v: number }) => <i className="barra ancha"><i style={{ width: v + '%' }} /></i>
+
+export function Equipo(c: Ctx) {
+  const { g, cambio, abrir } = c, r = g.rh, [sel, setSel] = useState<'dir' | Puesto | null>(() => R.vacantes(g)[0] ?? null)
+  const es = g.emp.filter(e => e.co === 0), nomina = es.reduce((a, e) => a + R.nominaEmpresa(g, e), 0) + R.nominaDireccion(g), meta = R.climaMeta(g)
+  const grupos = [['Tiendas, a cargo de Comercial', es.filter(e => e.tipo === 'tienda')], ['Fábricas y granjas, a cargo de Operaciones', es.filter(e => e.tipo !== 'tienda')]] as const
+  return <>
+    <h2>Recursos humanos</h2>
+    <div className="cifras"><div><b>{R.plantillaTotal(g)}</b><span>personas</span></div><div><b>{corta(nomina)}</b><span>nómina al mes</span></div><div><b>{Math.round(r.clima)}</b><span>clima laboral{Math.abs(meta - r.clima) > 1.5 ? (meta > r.clima ? ', subiendo' : ', bajando') : ' de 100'}</span></div></div>
+    <div className="organigrama">
+      <button className="puesto jefe" aria-pressed={sel === 'dir'} onClick={() => setSel(sel === 'dir' ? null : 'dir')}><Retrato n={r.dir.foto} s={84} /><b>{r.dir.nombre}</b>{r.dir.nombre !== 'Dirección general' && <span>Dirección general</span>}</button>
+      <div className="ramas">{R.PUESTOS.map(p => { const e = r.ej[p.id], ab = r.abiertos.includes(p.id); return <div key={p.id}><button className={'puesto' + (e ? '' : ab ? ' vacante' : ' cerrado')} aria-pressed={sel === p.id} onClick={() => setSel(sel === p.id ? null : p.id)}>
+        {e ? <Retrato n={e.foto} s={60} /> : <span className="hueco"><Glifo n={ab ? 'mas' : 'equipo'} s={24} /></span>}<b>{e ? e.nombre : ab ? 'Vacante' : `Con ${p.desde} empresas`}</b><span>{p.corto}</span></button></div> })}</div>
+    </div>
+    {sel === null && <p className="nota">Toca un puesto para ver a la persona, cambiar su retrato o contratar.</p>}
+    {sel === 'dir' && <section className="editor"><h3>Tú diriges {g.co[0].nombre}</h3><label className="et" htmlFor="ed-dir">Nombre</label><input id="ed-dir" className="campo borde" maxLength={26} autoComplete="off" value={r.dir.nombre} onChange={ev => { r.dir.nombre = ev.target.value; cambio() }} /><ElegirRetrato id="dir" valor={r.dir.foto} elegir={n => { R.ponerFoto(g, 'dir', n); cambio() }} /><dl><dt>Tu sueldo mensual</dt><dd>{plata(R.sueldoDirector(g))}</dd></dl><p className="nota">Sube solo conforme crece la compañía.</p></section>}
+    {sel && sel !== 'dir' && <Direccion key={sel + !!r.ej[sel]} {...c} p={sel} />}
+    <h3>Política salarial</h3>
+    <div className="seg chico">{R.POLITICAS.map(p => <button key={p.v} aria-pressed={r.politica === p.v} onClick={() => { r.politica = p.v; cambio() }}>{p.n}</button>)}</div>
+    <p className="nota">Pagas {Math.round(r.politica * 100)} % del salario de mercado. Un buen clima sube la calidad y atrae clientes; uno malo hace lo contrario.</p>
+    <label className="op"><input id="auto-sueldo" type="checkbox" checked={r.auto} onChange={ev => { r.auto = ev.target.checked; cambio() }} /> Ajustar cada trimestre los sueldos de dirección al tamaño del negocio</label>
+    <h3>Gerencias</h3>
+    {!es.length && <p>Cada empresa que abras trae su gerencia y su personal.</p>}
+    {grupos.map(([t, l]) => l.length > 0 && <div key={t}><h4>{t}</h4><div className="lista">{l.map(e => <button key={e.id} onClick={() => abrir(e)}><span className="fila izq"><Iniciales n={R.gerente(e)} /><span>{R.gerente(e)}<small className="bloque">Gerencia de {e.nombre}</small></span></span><span className="der"><b>{R.personal(e)} personas</b><small className="bloque">{corta(R.nominaEmpresa(g, e))} al mes</small></span></button>)}</div></div>)}
+  </>
+}
+function Direccion({ g, cambio, aviso, p }: Ctx & { p: Puesto }) {
+  const d = R.PUESTOS.find(q => q.id === p)!, r = g.rh, e = r.ej[p], [ask, setAsk] = useState(false), caja = g.co[0].caja
+  if (!r.abiertos.includes(p)) return <section className="editor"><h3>{d.nombre}</h3><p>{d.texto}</p><p>Este puesto se abre cuando tengas {d.desde} empresas. Hoy tienes {g.emp.filter(q => q.co === 0).length}.</p></section>
+  if (!e) return <section className="editor"><h3>{d.nombre}: elige a quién contratar</h3><p>{d.texto} Mientras siga vacante, gastas 3 % más y el clima empeora.</p>
+    <div className="cands">{(r.cand[p] ?? []).map((q, i) => <div key={i}><Iniciales n={q.nombre} /><div><b>{q.nombre}</b><small>Habilidad {q.hab} · {plata(q.pide)} al mes</small><Barra v={q.hab} /></div><button onClick={() => { if (R.contratar(g, p, i)) { cambio(); aviso(`${q.nombre} se une a tu equipo.`) } }}>Contratar</button></div>)}</div>
+    <button disabled={caja < R.costoBusqueda(g)} onClick={() => { R.otrosCandidatos(g, p); cambio() }}>Buscar otros candidatos por {corta(R.costoBusqueda(g))}</button></section>
+  const m = R.sueldoMercado(g, p, e.hab)
+  return <section className="editor"><h3>{d.nombre}</h3><p>{d.texto}</p>
+    <label className="et" htmlFor={'ed-' + p}>Nombre</label><input id={'ed-' + p} className="campo borde" maxLength={26} autoComplete="off" value={e.nombre} onChange={ev => { e.nombre = ev.target.value; cambio() }} />
+    <ElegirRetrato id={p} valor={e.foto} elegir={n => { R.ponerFoto(g, p, n); cambio() }} /><p className="nota">Si otra persona ya usa ese retrato, los intercambian.</p>
+    <dl><dt>Habilidad</dt><dd>{e.hab} / 100</dd><dt>Sueldo mensual</dt><dd>{plata(e.sueldo)}</dd><dt>Sueldo de mercado</dt><dd className={e.sueldo < m * 0.88 ? 'mal' : ''}>{plata(m)}</dd><dt>En el puesto desde</dt><dd>{M.fecha(e.desde)}</dd></dl>
+    {ask ? <><p>Pagarás {plata(R.liquidacion(e))} de liquidación, tres meses de sueldo, y el clima bajará un poco.</p><div className="fila"><button className="peligro" onClick={() => { R.despedir(g, p); cambio(); aviso('El puesto quedó vacante.') }}>Sí, despedir</button><button onClick={() => setAsk(false)}>Cancelar</button></div></>
+      : <div className="fila">{e.sueldo < m && <button onClick={() => { R.igualar(g, p); cambio() }}>Subir a {corta(m)}</button>}{e.hab < R.HAB_MAX && <button disabled={caja < R.costoCurso(g, e)} onClick={() => { R.capacitar(g, p); cambio() }}>Capacitar por {corta(R.costoCurso(g, e))}</button>}<button onClick={() => setAsk(true)}>Despedir</button></div>}
+  </section>
+}

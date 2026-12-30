@@ -3,6 +3,7 @@ import * as D from '../motor/datos'
 import type { Depto, Tipo } from '../motor/datos'
 import * as M from '../motor/motor'
 import type { Empresa, Estado, Libro, Unidad } from '../motor/motor'
+import { efectos } from '../motor/rh'
 import { Glifo, Icono } from './iconos'
 import { corta, num, pct, plata, precio } from './util'
 
@@ -122,18 +123,18 @@ const Tabla = ({ f }: { f: [string, number, boolean?][] }) => <table><tbody>{f.m
 export function Finanzas({ g, cambio, aviso }: Ctx) {
   const c = g.co[0], b = M.balance(g, 0), lim = M.limiteCredito(g, 0), [t, setT] = useState(0), [r, setR] = useState(0)
   const mes = r === 0 ? [] : r === 1 ? c.hist.slice(-1) : c.hist.slice(-12)
-  const l: Libro = r === 0 ? c.l : mes.reduce((a, h) => { for (const k in a) a[k as keyof Libro] += h.l[k as keyof Libro]; return a }, { ventas: 0, costo: 0, operacion: 0, publicidad: 0, depreciacion: 0, interes: 0, impuesto: 0, otros: 0 })
+  const l: Libro = r === 0 ? c.l : mes.reduce((a, h) => { for (const k in a) a[k as keyof Libro] += h.l[k as keyof Libro]; return a }, { ventas: 0, costo: 0, operacion: 0, ejecutivos: 0, publicidad: 0, depreciacion: 0, interes: 0, impuesto: 0, otros: 0 })
   const s = (k: 'dInv' | 'capex' | 'dDeuda' | 'dCaja') => r === 0 ? { dInv: b.inv - c.invIni, capex: c.capexMes, dDeuda: c.deudaMes, dCaja: c.caja - c.cajaIni }[k] : mes.reduce((a, h) => a + h[k], 0)
   const n = M.neta(l), bruta = l.ventas - l.costo, op = n + l.depreciacion - s('dInv'), monto = Math.round(100_000 * g.pl / 10_000) * 10_000
   return <><h2>Finanzas</h2>
     <Linea v={c.hist.map(h => h.patrimonio)} />
     <div className="cifras"><div><b>{corta(b.patrimonio)}</b><span>patrimonio</span></div><div><b>{corta(b.caja)}</b><span>caja</span></div><div><b>{corta(b.deuda)}</b><span>deuda</span></div></div>
-    <h3>Crédito</h3><p>Interés del {pct(M.ciudad(g).interes)} al año. El banco te presta hasta {corta(lim)}.</p>
+    <h3>Crédito</h3><p>Interés del {pct(M.ciudad(g).interes * efectos(g, 0).interes)} al año. El banco te presta hasta {corta(lim)}.</p>
     <div className="fila"><button disabled={c.deuda >= lim} onClick={() => { const m = M.prestamo(g, 0, monto); cambio(); aviso(`Recibiste ${plata(m)}.`) }}>Pedir {corta(monto)}</button><button disabled={c.deuda < 1 || c.caja < 1} onClick={() => { const m = M.prestamo(g, 0, -monto); cambio(); aviso(`Pagaste ${plata(-m)}.`) }}>Pagar {corta(Math.min(monto, c.deuda || monto))}</button></div>
     <h3>Estados financieros</h3>
     <div className="seg">{['Resultados', 'Balance', 'Flujo de caja'].map((x, i) => <button key={x} aria-pressed={t === i} onClick={() => setT(i)}>{x}</button>)}</div>
     {t !== 1 && <div className="seg chico">{['Este mes', 'Mes pasado', '12 meses'].map((x, i) => <button key={x} aria-pressed={r === i} onClick={() => setR(i)}>{x}</button>)}</div>}
-    {t === 0 && <Tabla f={[['Ventas', l.ventas], ['Costo de la mercancía', -l.costo], ['Ganancia bruta', bruta, true], ['Salarios y operación', -l.operacion], ['Publicidad', -l.publicidad], ['Depreciación', -l.depreciacion], ['Liquidaciones y ventas de activos', l.otros], ['Intereses', -l.interes], ['Impuestos', -l.impuesto], ['Ganancia neta', n, true]]} />}
+    {t === 0 && <Tabla f={[['Ventas', l.ventas], ['Costo de la mercancía', -l.costo], ['Ganancia bruta', bruta, true], ['Salarios y operación', -l.operacion], ['Sueldos de dirección', -l.ejecutivos], ['Publicidad', -l.publicidad], ['Depreciación', -l.depreciacion], ['Liquidaciones y ventas de activos', l.otros], ['Intereses', -l.interes], ['Impuestos', -l.impuesto], ['Ganancia neta', n, true]]} />}
     {t === 1 && <Tabla f={[['Caja', b.caja], ['Existencias', b.inv], ['Terrenos', b.suelo], ['Edificios y equipo', b.obra], ['Activos', b.activos, true], ['Préstamos', b.deuda], ['Capital aportado', b.capital], ['Ganancias acumuladas', b.retenidas], ['Pasivo y patrimonio', b.deuda + b.capital + b.retenidas, true]]} />}
     {t === 2 && <Tabla f={[['Ganancia neta', n], ['Depreciación', l.depreciacion], ['Cambio en existencias', -s('dInv')], ['Flujo de operación', op, true], ['Inversión neta', -s('capex'), true], ['Préstamos netos', s('dDeuda'), true], ['Cambio en caja', s('dCaja'), true]]} />}
   </>

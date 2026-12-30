@@ -141,3 +141,9 @@ header{position:relative}header .logo{margin-left:-10px}
 .musica>div{background:#fff;color:var(--noche);border-radius:14px;padding:14px;width:250px;box-shadow:0 4px 18px #1c1f3a40;display:grid;gap:8px}.musica label{display:flex;justify-content:space-between;font-weight:650;font-size:15px}.musica input{width:100%;height:32px;margin:0;accent-color:var(--rosa)}
 .toast{right:70px}
 @media(max-width:760px){.inicio>.musica{bottom:auto;top:calc(30% - 56px)}.inicio>.musica>div{position:absolute;top:54px;right:0}}
+
+.intro{position:fixed;inset:0;background:#0b0a09;display:grid;place-items:center;z-index:20}
+.cuadro{position:relative;width:min(100vw,177.78vh);width:min(100vw,177.78dvh);aspect-ratio:16/9;overflow:hidden}.cuadro video{display:block;width:100%;height:100%;opacity:0;transition:opacity .4s}.cuadro.listo video{opacity:1}
+.rotulo{position:absolute;inset:0 0 auto;height:42%;padding-top:2.5%;display:flex;justify-content:center;align-items:flex-start;gap:14px;background:linear-gradient(#0b0a09 45%,#0b0a0900);opacity:0;transition:opacity .5s;color:#fff}.rotulo.ver{opacity:1}
+.rotulo b{font:400 clamp(24px,5vw,60px)/1.1 "Lilita One",sans-serif;align-self:flex-start;padding-top:4px}.rotulo .logo{width:clamp(36px,6vw,72px);height:auto}
+.intro button{position:absolute;right:calc(16px + var(--sr));bottom:calc(16px + var(--sb));background:#1c1f3acc;border-color:#ffffff80;color:#fff}.intro button:hover:not(:disabled){background:var(--noche)}

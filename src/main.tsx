@@ -9,6 +9,7 @@ import type { Empresa, Estado } from './motor/motor'
 import { Glifo } from './ui/iconos'
 import { Mapa } from './ui/Mapa'
 import { Musica } from './ui/Musica'
+import { Intro, introVista, preparaIntro } from './ui/Intro'
 import { Equipo, ElegirRetrato, Retrato } from './ui/Equipo'
 import { ElegirLogo, VerLogo, type Eleccion } from './ui/Logo'
 import { Consejos, Tablero, type Fallo } from './ui/Asesor'
@@ -27,10 +28,11 @@ function Confirmar({ g, si, no, boton }: { g: Estado; si: () => void; no: () => 
     <div className="fila"><button className="peligro" onClick={si}>{boton}</button><button autoFocus onClick={no}>Conservarla</button></div></div></div>
 }
 
-function Inicio({ jugar }: { jugar: (g: Estado) => void }) {
+function Inicio({ jugar, verIntro }: { jugar: (g: Estado, nueva?: boolean) => void; verIntro: () => void }) {
+  useEffect(() => { if (!introVista()) preparaIntro() }, [])
   const [previa, setPrevia] = useState(cargar), [vieja, setVieja] = useState(hayVieja), [ask, setAsk] = useState<null | 'borrar' | 'nueva'>(null), [ci, setCi] = useState(() => previa?.sede ?? 'merida'), [n, setN] = useState('Mi Emporio'), [dir, setDir] = useState(''), [foto, setFoto] = useState(0), [propio, setPropio] = useState(0.5), [modo, setModo] = useState<Modo>('aprendiz'), [logo, setLogo] = useState<Eleccion>({ n: 0 }), plaza = M.ciudadId(ci)
   const fondo = useMemo(() => M.nuevaPartida(ci, '', 11), [ci])
-  const nueva = () => { const p = M.nuevaPartida(ci, n.trim() || 'Mi Emporio', (Math.random() * 2 ** 31) | 0, dir.trim() || 'Dirección general', foto, propio); p.modo = modo; M.ponerLogo(p, logo.n, logo.img); jugar(p) }
+  const nueva = () => { const p = M.nuevaPartida(ci, n.trim() || 'Mi Emporio', (Math.random() * 2 ** 31) | 0, dir.trim() || 'Dirección general', foto, propio); p.modo = modo; M.ponerLogo(p, logo.n, logo.img); jugar(p, true) }
   return <div className="inicio"><Mapa g={fondo} tic={0} sel={null} tocar={() => {}} muestra /><Musica />
     <form onSubmit={e => { e.preventDefault(); if (previa) setAsk('nueva'); else nueva() }}>
       
@@ -49,6 +51,7 @@ function Inicio({ jugar }: { jugar: (g: Estado) => void }) {
       <fieldset><legend>¿Cuánta ayuda quieres?</legend><div className="modos">{MODOS.map(m => <label key={m.id} className="ciudad"><input id={'m-' + m.id} type="radio" name="modo" checked={modo === m.id} onChange={() => setModo(m.id)} /><span><b>{m.nombre}</b><small>{m.texto}</small></span></label>)}</div></fieldset>
       <button className={previa ? '' : 'principal'}>Empezar partida nueva</button>
       <p className="nota">Empiezas sin empleados y con lo que cuesta abrir una tienda en esa plaza. Con tres tiendas que ganen podrás llegar a las otras tres ciudades. Las cifras de cada ciudad son estimaciones aproximadas, adaptadas al juego.</p>
+      <button type="button" className="suave" onClick={verIntro}>Ver el video de inicio</button>
     </form>
     {ask && previa && <Confirmar g={previa} si={() => { if (ask === 'nueva') nueva(); else { borrar(); setPrevia(null); setAsk(null) } }} no={() => setAsk(null)} boton={ask === 'nueva' ? 'Eliminar y empezar de cero' : 'Eliminar partida'} />}</div>
 }
@@ -124,7 +127,8 @@ function Juego({ g, salir }: { g: Estado; salir: () => void }) {
   </div>
 }
 function App() {
-  const [g, setG] = useState<Estado | null>(null)
-  return g ? <Juego g={g} salir={() => setG(null)} /> : <Inicio jugar={p => { guardar(p); setG(p) }} />
+  const [g, setG] = useState<Estado | null>(null), [intro, setIntro] = useState(false)
+  if (intro) return <Intro g={g} fin={() => setIntro(false)} />
+  return g ? <Juego g={g} salir={() => setG(null)} /> : <Inicio verIntro={() => setIntro(true)} jugar={(p, nueva) => { guardar(p); setG(p); if (nueva && !introVista()) setIntro(true) }} />
 }
 createRoot(document.getElementById('root')!).render(<App />)

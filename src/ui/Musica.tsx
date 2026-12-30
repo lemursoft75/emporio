@@ -11,7 +11,7 @@ const audio = new Audio(); audio.loop = true; audio.preload = 'none'
 // En iPhone no se puede cambiar audio.volume: ahí el volumen pasa por Web Audio.
 audio.volume = 0.5
 const fijo = audio.volume !== 0.5
-let ganancia: GainNode | null = null, ctx: AudioContext | null = null, carga: Promise<void> | null = null, lista = false, tocado = false
+let ganancia: GainNode | null = null, ctx: AudioContext | null = null, carga: Promise<void> | null = null, lista = false, tocado = false, espera = false
 const oyentes = new Set<() => void>()
 
 /** Se descarga entera antes de sonar: así se repite sin volver a pedirla y arranca justo al tocar la pantalla. */
@@ -21,11 +21,15 @@ function aplica() {
   if (!fijo) audio.volume = v
   else if (tocado && !ctx) { try { ctx = new AudioContext(); ganancia = ctx.createGain(); ctx.createMediaElementSource(audio).connect(ganancia).connect(ctx.destination) } catch { /* sonará al volumen del teléfono */ } }
   if (ganancia) ganancia.gain.value = v
-  if (!pref.on || pref.vol === 0 || document.hidden) { audio.pause(); return }
+  if (!pref.on || pref.vol === 0 || document.hidden || espera) { audio.pause(); return }
   prepara()
   if (tocado && lista) { ctx?.resume(); audio.play().catch(() => {}) }
 }
 function cambia(p: Partial<Pref>) { pref = { ...pref, ...p }; try { localStorage.setItem(CLAVE, JSON.stringify(pref)) } catch { /* sin almacenamiento */ } aplica(); oyentes.forEach(f => f()) }
+
+export const musicaEncendida = () => pref.on && pref.vol > 0
+/** Calla la música mientras suena un video. */
+export const musicaEnEspera = (si: boolean) => { espera = si; aplica() }
 
 // Los navegadores solo dejan sonar algo después de que la persona toca la pantalla.
 const toque = () => { tocado = true; if (audio.paused) aplica() }

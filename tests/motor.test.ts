@@ -381,4 +381,16 @@ describe('relaciones entre empleados', () => {
   it('surgen entre personas del mismo nivel y de distinto nivel', () => {
     const { g, e, q } = con(); R.ascender(g, q[0]); ej(g, 'comercial'); let igual = 0, distinto = 0, dire = 0; for (let i = 0; i < 200; i++) { const x = L.crear(g, e, q[i % 3])!; if (x.pu) dire++; else if (L.jerarquia(L.pareja(g, x)!)) distinto++; else igual++; expect(x.a).not.toBe(x.b) } expect(Math.min(igual, distinto, dire)).toBeGreaterThan(15)
   })
+  it('quien firma por presión puede demandar: conciliar, juicio o perder por no ir', () => {
+    let hubo = 0, gano = 0, perdio = 0
+    for (let s = 1; s <= 60; s++) { const { g, q } = con(); g.rh.sem = s * 991; const monto = R.indemnizacion(g, q[0]) - R.finiquito(g, q[0]); C.decidir(g, caso(g, { b: q[1].id, evid: true }), 'sale0'); if (!g.rh.demandas.length) continue
+      hubo++; expect(g.rh.demandas[0].monto).toBe(monto); g.dia = g.rh.demandas[0].dia; g.rh.casos = []; C.dia(g); const c = g.rh.casos.find(x => x.tipo === 'demanda')!; expect(c.monto).toBe(monto); expect(C.responsable(g, c)).toBeNull(); expect(g.rh.demandas.length).toBe(0)
+      const caja = g.co[0].caja, id = ['conciliar', 'juicio', 'dejar'][hubo % 3]; C.decidir(g, c, id); const pago = caja - g.co[0].caja; expect(g.rh.casos).not.toContain(c)
+      if (id === 'conciliar') expect(pago).toBeCloseTo(monto, 4); else if (id === 'dejar') expect(pago).toBeCloseTo(monto * 1.5, 4); else if (pago < 10_000) gano++; else { perdio++; expect(pago).toBeGreaterThan(monto * 1.5) } cuadra(g) }
+    expect(hubo).toBeGreaterThan(12); expect(hubo).toBeLessThan(36); expect(gano + perdio).toBeGreaterThan(3)
+  })
+  it('Recursos Humanos baja el riesgo y lleva las demandas; cerrar el local no las borra', () => {
+    const { g, e, f, q } = con(), p = L.riesgoDemanda(g, q[0]); ej(g, 'rh'); expect(L.riesgoDemanda(g, q[0])).toBeLessThan(p); g.rh.demandas = [{ nombre: 'Ana', emp: e.id, monto: 9000, dia: g.dia }]; C.dia(g); expect(g.rh.resueltos.find(r => r.tipo === 'demanda')!.quien).toContain('Recursos Humanos'); delete g.rh.ej.rh
+    g.rh.demandas = [{ nombre: 'Eva', emp: e.id, monto: 9000, dia: g.dia }]; M.venderEmpresa(g, e); C.dia(g); expect(g.rh.casos.find(c => c.tipo === 'demanda')!.emp).toBe(f.id); correr(g, C.PLAZO + 1); expect(g.rh.casos.some(c => c.tipo === 'demanda')).toBe(false); cuadra(g)
+  })
 })

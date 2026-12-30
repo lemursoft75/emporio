@@ -4,6 +4,7 @@ import * as D from './datos'
 import type { Oficio } from './datos'
 import { valor } from './socios'
 import type { Caso, Resuelto } from './conflictos'
+import type { Demanda } from './romances'
 import { factor } from './incidentes'
 import * as E from './estres'
 
@@ -36,6 +37,7 @@ export interface Equipo {
   /** tienda que atiende el dueño */ dueno: number
   /** cubrir renuncias sin preguntar */ reponer: boolean
   /** conflictos que esperan al dueño */ casos: Caso[]; resueltos: Resuelto[]; numCaso: number; ultimoCaso: number; /** último día difícil */ racha: number
+  /** demandas que están por llegar */ demandas: Demanda[]
   /** puestos de apoyo creados */ creados: Puesto[]; /** ya eres presidente de la compañía */ presi: boolean
   /** días con el dueño al límite */ grave: number; /** mandos que piden una decisión */ alertas: ('dir' | Puesto)[]
   /** empresas con horas extra y hasta qué día */ extra: Record<number, number>; /** azar propio de los conflictos */ sem: number
@@ -71,7 +73,7 @@ export const RETRATOS = 5
 export function sinRepetir(g: Estado) { const v = new Set([g.rh.dir.foto]); for (const e of ejes(g)) { if (v.has(e.foto)) e.foto = -1; v.add(e.foto) } }
 export const HAB_MAX = 95
 
-export const sinCasos = () => ({ casos: [], resueltos: [], numCaso: 0, ultimoCaso: -99, racha: -60, extra: {}, sem: 20011, creados: [], presi: false, grave: 0, alertas: [] })
+export const sinCasos = () => ({ casos: [], resueltos: [], numCaso: 0, ultimoCaso: -99, racha: -60, extra: {}, sem: 20011, demandas: [], creados: [], presi: false, grave: 0, alertas: [] })
 export const equipoNuevo = (nombre: string, foto: number): Equipo => ({ dir: duenoNuevo(nombre, foto), ej: {}, cand: {}, politica: 0.87, clima: 55, auto: true, abiertos: [], gente: [], bajas: [], aspira: null, sig: 1, dueno: 0, reponer: false, ...sinCasos() })
 const mias = (g: Estado) => g.emp.filter(e => e.co === 0)
 export const ejes = (g: Estado) => Object.values(g.rh.ej).filter((e): e is Ejecutivo => !!e)

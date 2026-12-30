@@ -51,17 +51,18 @@ export function opciones(g: Estado, c: Caso): Opcion[] {
   const p = pareja(g, c), caja = g.co[0].caja; if (!p) return []
   if (!c.evid) return [{ id: 'hablar', nombre: 'Hablar con ambas personas', efecto: 'Sin evidencia es lo único que procede. Les recuerdas las reglas del trabajo; si no funciona, el asunto volverá.', prob: exito(g, c) }]
   const d = lugar(g, c), m = mueve(p), r = reciente(p), f = flojo(p), k = [0, 1].map(i => R.finiquito(g, p[i].x)), no = (v: number) => (caja < v ? 'No te alcanza para el finiquito.' : undefined)
-  const sale = (i: number, por: string): Opcion => ({ id: `sale${i}`, nombre: `Desvincular a ${p[i].x.nombre}`, efecto: `${por}. Firma su renuncia por conflicto de intereses: pagas ${pesos(k[i])} de finiquito, sin liquidación.`, peligro: true, no: no(k[i]) })
+  const sale = (i: number, por: string): Opcion => ({ id: `sale${i}`, nombre: `Desvincular a ${p[i].x.nombre}`, efecto: `${por}. Firma su renuncia por conflicto de intereses: pagas ${pesos(k[i])} de finiquito, sin liquidación. Puede demandarte (riesgo de ${Math.round(riesgoDemanda(g, p[i].x) * 100)} %).`, peligro: true, no: no(k[i]) })
   return [
     { id: 'separar', nombre: 'Separar a la pareja de sucursal', efecto: d && m ? `${m.nombre} pasa a ${d.nombre}, donde hay un puesto disponible.` : 'Una de las dos personas pasa a otra sucursal.', no: !m ? 'Ninguna de las dos puede cambiar de sucursal.' : !d ? 'No hay un puesto disponible en otra sucursal de esta ciudad.' : undefined },
     ...(r === f ? [sale(r, 'Es quien tiene menos antigüedad y también quien menos produce')] : [sale(r, 'Es quien tiene menos antigüedad'), sale(f, 'Es quien menos produce')]),
-    { id: 'ambos', nombre: 'Desvincular a ambas personas', efecto: `Dos renuncias por conflicto de intereses: pagas ${pesos(k[0] + k[1])} de finiquitos y quedan dos vacantes.`, peligro: true, no: no(k[0] + k[1]) },
+    { id: 'ambos', nombre: 'Desvincular a ambas personas', efecto: `Dos renuncias por conflicto de intereses: pagas ${pesos(k[0] + k[1])} de finiquitos y quedan dos vacantes. Cada persona puede demandarte.`, peligro: true, no: no(k[0] + k[1]) },
     { id: 'dejar', nombre: 'No hacer nada', efecto: 'El clima empeora, y volverá a pasar.' },
   ]
 }
 
 // ---------- Decidir ----------
-function sale(g: Estado, p: Alguien) {
+function sale(g: Estado, p: Alguien, emp: number) {
+  quiza(g, emp, p.x)
   if (p.q) { const k = R.finiquito(g, p.q); R.salir(g, p.q, 'interes'); return k }
   return R.salirDireccion(g, p.pu!)
 }
@@ -72,8 +73,8 @@ export function decidir(g: Estado, c: Caso, id: string, jefe?: Jefe): { t: strin
   if (id === 'hablar') { const ok = R.dado(g) < exito(g, c, jefe); if (!ok) otra(12, 25); return { t: ok ? `${dos} entendieron las reglas y el rumor se apagó.` : `${dos} lo negaron, pero el rumor sigue.`, ok, animo: ok ? 1 : -1 } }
   if (id === 'dejar') { if (c.evid) otra(60, 60); else otra(12, 25); return { t: c.evid ? `Nadie hizo nada con ${dos}. El equipo habla de favoritismos y el ambiente empeora.` : `Nadie habló con ${dos} y el rumor creció.`, ok: false, animo: (c.evid ? -7 : -2) * peso } }
   if (id === 'separar') { const m = mueve(p), d = lugar(g, c); if (!m || !d) return null; m.emp = d.id; return { t: `${m.nombre} pasó a ${d.nombre}. Siguen trabajando para ti, sin mezclar las cosas.`, ok: true, animo: 1 } }
-  if (id === 'ambos') { const k = sale(g, p[0]) + sale(g, p[1]); return { t: `${dos} firmaron su renuncia por conflicto de intereses. Pagaste ${pesos(k)} de finiquitos.`, ok: true, animo: -4 } }
-  const i = id === 'sale1' ? 1 : 0, va = p[i], queda = p[1 - i], k = sale(g, va); let mas = ''
+  if (id === 'ambos') { const k = sale(g, p[0], c.emp) + sale(g, p[1], c.emp); return { t: `${dos} firmaron su renuncia por conflicto de intereses. Pagaste ${pesos(k)} de finiquitos.`, ok: true, animo: -4 } }
+  const i = id === 'sale1' ? 1 : 0, va = p[i], queda = p[1 - i], k = sale(g, va, c.emp); let mas = ''
   // Quien se queda puede tomarlo mal.
   if (queda.q) { queda.q.tenso = g.dia + 60; if (R.dado(g) < 0.25) { queda.q.seVa ??= g.dia + 5 + Math.floor(R.dado(g) * 20); mas = ` ${queda.x.nombre} lo tomó muy mal.` } } else sumar(queda.x, 12)
   return { t: `${va.x.nombre} firmó su renuncia por conflicto de intereses. Pagaste ${pesos(k)} de finiquito.${mas}`, ok: true, animo: -2 }
@@ -83,3 +84,36 @@ export function sensata(g: Estado, c: Caso) {
   const p = pareja(g, c); if (!c.evid || !p) return 'hablar'
   const l = opciones(g, c).filter(o => !o.no).map(o => o.id); return ['separar', p[flojo(p)].pu ? '' : `sale${flojo(p)}`, `sale${reciente(p)}`].find(x => l.includes(x)) ?? 'dejar'
 }
+
+// ---------- Demandas ----------
+/** Alguien que firmó su renuncia por presión y puede reclamar. `monto`: lo que faltó para la liquidación completa. */
+export interface Demanda { nombre: string; emp: number; monto: number; dia: number }
+/** Con un buen equipo de Recursos Humanos las salidas se manejan mejor; más antigüedad, más que reclamar. */
+export const riesgoDemanda = (g: Estado, x: { desde: number }) => Math.max(0.1, 0.35 + Math.min(0.15, ((g.dia - x.desde) / 360) * 0.04) - 0.2 * R.alMando(g, 'rh'))
+function quiza(g: Estado, emp: number, x: Empleado | Ejecutivo) {
+  const p = riesgoDemanda(g, x), z = R.dado(g), dia = g.dia + 20 + Math.floor(R.dado(g) * 40)
+  if (z < p) g.rh.demandas.push({ nombre: x.nombre, emp, monto: R.indemnizacion(g, x) - R.finiquito(g, x), dia })
+}
+/** Demandas que llegan hoy. */
+export function demandas(g: Estado): Omit<Caso, 'id' | 'dia'>[] {
+  const l = g.rh.demandas.filter(d => d.dia <= g.dia); if (!l.length) return []
+  g.rh.demandas = g.rh.demandas.filter(d => d.dia > g.dia)
+  return l.map(d => ({ tipo: 'demanda' as const, emp: d.emp, a: -1, justo: true, nombre: d.nombre, monto: d.monto, txt: `${d.nombre} te demandó por despido injustificado. Dice que firmó su renuncia por presión y reclama la liquidación completa: ${pesos(d.monto)} más de lo que ya le pagaste.` }))
+}
+const abogado = (g: Estado) => Math.round((6000 * g.pl) / 100) * 100
+const ganar = (g: Estado) => 0.25 + 0.2 * R.alMando(g, 'rh')
+export function opcionesDemanda(g: Estado, c: Caso): Opcion[] {
+  const caja = g.co[0].caja, m = c.monto!, k = abogado(g)
+  return [
+    { id: 'conciliar', nombre: 'Conciliar', efecto: `Pagas ${pesos(m)} y se cierra el caso.`, no: caja < m ? 'No te alcanza.' : undefined },
+    { id: 'juicio', nombre: 'Ir a juicio', efecto: `Pagas ${pesos(k)} de abogado. Si pierdes, son ${pesos(m * 1.5)} por la liquidación y los salarios caídos.`, prob: ganar(g), no: caja < k ? 'No te alcanza para el abogado.' : undefined },
+    { id: 'dejar', nombre: 'No presentarte', efecto: `Pierdes el caso y pagas ${pesos(m * 1.5)}.`, peligro: true },
+  ]
+}
+export function decidirDemanda(g: Estado, c: Caso, id: string): { t: string; ok: boolean; animo: number } {
+  const m = c.monto!
+  if (id === 'conciliar') { R.gasto(g, m); return { t: `Conciliaste con ${c.nombre} por ${pesos(m)}.`, ok: true, animo: 0 } }
+  if (id === 'juicio') { R.gasto(g, abogado(g)); if (R.dado(g) < ganar(g)) return { t: `Ganaste el juicio contra ${c.nombre}: solo pagaste al abogado.`, ok: true, animo: -1 } }
+  R.gasto(g, m * 1.5); return { t: `Perdiste el caso de ${c.nombre} y pagaste ${pesos(m * 1.5)}.`, ok: false, animo: -2 }
+}
+export const sensataDemanda = (g: Estado, c: Caso) => opcionesDemanda(g, c).find(o => !o.no)!.id

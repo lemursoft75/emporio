@@ -4,6 +4,7 @@ import * as D from './datos'
 import type { Oficio } from './datos'
 import { valor } from './socios'
 import type { Caso, Resuelto } from './conflictos'
+import { factor } from './incidentes'
 
 /** Siete direcciones centrales y una regional por ciudad: `reg:cancun`. */
 export type Puesto = 'operaciones' | 'comercial' | 'rh' | 'finanzas' | 'compras' | 'logistica' | 'control' | `reg:${string}`
@@ -30,7 +31,7 @@ export interface Equipo {
   gente: Empleado[]; bajas: Baja[]; aspira: Aspirante[] | null; sig: number
   /** tienda que atiende el dueño */ dueno: number
   /** cubrir renuncias sin preguntar */ reponer: boolean
-  /** conflictos que esperan al dueño */ casos: Caso[]; resueltos: Resuelto[]; numCaso: number; ultimoCaso: number
+  /** conflictos que esperan al dueño */ casos: Caso[]; resueltos: Resuelto[]; numCaso: number; ultimoCaso: number; /** último día difícil */ racha: number
   /** empresas con horas extra y hasta qué día */ extra: Record<number, number>; /** azar propio de los conflictos */ sem: number
 }
 /** `desde`: cuántas empresas necesitas para que se abra el puesto. */
@@ -55,7 +56,7 @@ export const RETRATOS = 5
 export function sinRepetir(g: Estado) { const v = new Set([g.rh.dir.foto]); for (const e of ejes(g)) { if (v.has(e.foto)) e.foto = -1; v.add(e.foto) } }
 export const HAB_MAX = 95
 
-export const sinCasos = () => ({ casos: [], resueltos: [], numCaso: 0, ultimoCaso: -99, extra: {}, sem: 20011 })
+export const sinCasos = () => ({ casos: [], resueltos: [], numCaso: 0, ultimoCaso: -99, racha: -60, extra: {}, sem: 20011 })
 export const equipoNuevo = (nombre: string, foto: number): Equipo => ({ dir: duenoNuevo(nombre, foto), ej: {}, cand: {}, politica: 0.87, clima: 55, auto: true, abiertos: [], gente: [], bajas: [], aspira: null, sig: 1, dueno: 0, reponer: false, ...sinCasos() })
 const mias = (g: Estado) => g.emp.filter(e => e.co === 0)
 export const ejes = (g: Estado) => Object.values(g.rh.ej).filter((e): e is Ejecutivo => !!e)
@@ -101,12 +102,12 @@ export function necesita(g: Estado, e: Empresa) {
 export function atiende(g: Estado, e: Empresa) {
   if (e.co !== 0) return Infinity
   const n = manos(g, e) + (g.rh.dueno === e.id ? rindeDueno(g) : 0)
-  return n * D.VENTA_PERSONA * g.pl * efectos(g, 0).prod
+  return n * D.VENTA_PERSONA * g.pl * efectos(g, 0).prod * factor(g, e, 'personal')
 }
 export function rendimiento(g: Estado, e: Empresa) {
   if (e.co !== 0) return 1
   const n = manos(g, e)
-  return Math.min(1, (n / Math.max(1, necesita(g, e))) * efectos(g, 0).prod)
+  return Math.min(1, (n / Math.max(1, necesita(g, e))) * efectos(g, 0).prod) * factor(g, e, 'produccion')
 }
 /** Una tienda sin dueño ni encargado atiende peor. */
 export const conMando = (g: Estado, e: Empresa) => e.co !== 0 || g.rh.dueno === e.id || g.rh.gente.some(q => q.emp === e.id && q.oficio === 'encargado')

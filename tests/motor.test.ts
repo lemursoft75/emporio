@@ -3,6 +3,7 @@ import * as M from '../src/motor/motor'
 import * as R from '../src/motor/rh'
 import * as S from '../src/motor/socios'
 import * as A from '../src/motor/asesor'
+import * as I from '../src/motor/incidentes'
 import * as C from '../src/motor/conflictos'
 import { administrar, administrarRed, jugar, obedecer } from './bot'
 import { CIUDADES, CONSUMO, P } from '../src/motor/datos'
@@ -104,7 +105,7 @@ describe('primera tienda de abarrotes, según la guía', () => {
     for (const s of [3, 8, 21]) {
       const g = M.nuevaPartida(c, 'X', s), l = M.sitio(g, 'tienda')!, e = M.construir(g, 0, 'tienda', l.x, l.y, ['refresco', 'pan', 'embutidos'])!
       R.contratarVarios(g, e, 1); g.rh.reponer = true; g.rh.dir.auto = false; g.rh.dir.sueldo = 15_000
-      let min = Infinity; for (let i = 0; i < 1080; i++) { M.dia(g); min = Math.min(min, g.co[0].caja) }
+      let min = Infinity; for (let i = 0; i < 1080; i++) { M.dia(g); C.atender(g); min = Math.min(min, g.co[0].caja) }
       const h = g.co[0].hist.slice(1, 13), m = (f: (x: M.Mes) => number) => h.reduce((a, x) => a + f(x), 0) / 12
       expect(min).toBeGreaterThan(10_000); expect(g.fin).toBeFalsy(); expect(m(x => x.neta)).toBeGreaterThan(0); expect(m(x => x.l.ejecutivos)).toBeGreaterThan(14_900)
       const ventas = m(x => x.l.ventas), margen = 1 - m(x => x.l.costo) / ventas
@@ -209,7 +210,7 @@ describe('crédito para emprender', () => {
     const g = M.nuevaPartida('merida', 'X', 5, 'X', 0, 0.5), p = M.balance(g, 0).patrimonio; expect(M.adelantar(g, 25_000)).toBe(25_000); expect(g.credito!.saldo).toBe(225_000); M.adelantar(g, 1e9); expect(g.credito).toBeNull(); expect(M.balance(g, 0).patrimonio).toBeCloseTo(p, 4); expect(g.co[0].caja).toBe(250_000); cuadra(g)
   })
   it('en Mérida, un negocio bien llevado no quiebra: con una quinta parte propia paga 15,000 de sueldo; con todo prestado, 10,000', () => {
-    for (const [p, sueldo] of [[0.2, 15_000], [0, 10_000]]) for (const s of [3, 8, 21]) { const g = M.nuevaPartida('merida', 'X', s, 'X', 0, p), l = M.sitio(g, 'tienda')!, e = M.construir(g, 0, 'tienda', l.x, l.y, ['refresco', 'pan', 'embutidos'])!; R.contratarVarios(g, e, 1); g.rh.reponer = true; g.rh.dir.auto = false; g.rh.dir.sueldo = sueldo; correr(g, 1800); expect(g.fin).toBeFalsy(); expect(g.credito).toBeNull(); cuadra(g) }
+    for (const [p, sueldo] of [[0.2, 15_000], [0, 10_000]]) for (const s of [3, 8, 21]) { const g = M.nuevaPartida('merida', 'X', s, 'X', 0, p), l = M.sitio(g, 'tienda')!, e = M.construir(g, 0, 'tienda', l.x, l.y, ['refresco', 'pan', 'embutidos'])!; R.contratarVarios(g, e, 1); g.rh.reponer = true; g.rh.dir.auto = false; g.rh.dir.sueldo = sueldo; for (let i = 0; i < 1800; i++) { M.dia(g); C.atender(g) } expect(g.fin).toBeFalsy(); expect(g.credito).toBeNull(); cuadra(g) }
   })
 })
 it('el banco pide reserva para abrir algo más, y deja de pedirla al liquidar', () => {
@@ -284,4 +285,36 @@ describe('conflictos', () => {
     const bien = n(80, false), mal = n(25, false), jefe = n(50, true); expect(mal.casos).toBeGreaterThan(bien.casos * 1.5); expect(bien.mios).toBeGreaterThan(0); expect(jefe.mios).toBeLessThan(jefe.casos * 0.5)
   })
   it('una partida anterior sin estos datos sigue funcionando', () => { const { g } = con(); const r = g.rh as unknown as Record<string, unknown>; for (const k of Object.keys(R.sinCasos())) delete r[k]; g.rh = { ...R.sinCasos(), ...g.rh }; correr(g, 90); cuadra(g) })
+})
+describe('proveedores, equipo y clientes', () => {
+  const con = (tipo: M.Empresa['tipo'] = 'tienda') => { const g = M.nuevaPartida('merida', 'X', 5), e = abrir(g, tipo, ['embutidos', 'refresco']); g.co[0].caja += 1e6; g.co[0].capital += 1e6; R.contratarVarios(g, e, 3); correr(g, 65); g.rh.casos = []; delete e.mal; return { g, e } }
+  const mete = (g: M.Estado, e: M.Empresa, tipo: 'proveedor' | 'equipo' | 'cliente', sub?: string) => { g.rh.casos = []; for (let i = 0; i < 400; i++) { const x = I.crear(g, e, tipo); if (x && (!sub || x.sub === sub)) { const c = { ...x, id: ++g.rh.numCaso, dia: g.dia } as C.Caso; I.golpe(g, e, c); g.rh.casos.push(c); return c } } throw new Error(`no salió ${sub}`) }
+  const TODOS = [['proveedor', 'impuntual'], ['proveedor', 'incompleto'], ['proveedor', 'defectuoso'], ['proveedor', 'exhibicion'], ['equipo', 'frio'], ['equipo', 'caja'], ['equipo', 'compu'], ['equipo', 'mueble'], ['cliente', undefined]] as const
+  it('todas las decisiones cierran el caso y el balance cuadra', () => {
+    const { g } = con(), foto = JSON.stringify(g); let n = 0
+    for (const [t, s] of TODOS) for (let k = 0; k < 5; k++) for (const sem of [1, 77, 5005]) {
+      const h = JSON.parse(foto) as M.Estado, e = h.emp.find(x => x.co === 0)!; h.rh.sem = sem; const c = mete(h, e, t, s), o = C.opciones(h, c)[k]; if (!o || o.no) continue
+      cuadra(h); expect(C.decidir(h, c, o.id)).toBeTruthy(); expect(h.rh.casos.includes(c)).toBe(!!c.fallo); for (const u of e.u) if (u) expect(u.s.q).toBeGreaterThanOrEqual(0); correr(h, 3); cuadra(h); n++
+    }
+    expect(n).toBeGreaterThan(80)
+  })
+  it('un enfriador descompuesto vende menos refrigerados hasta que se arregla', () => {
+    const { g, e } = con(), a = () => M.atractivo(g, e, 'embutidos', 120, 45), n = a(), c = mete(g, e, 'equipo', 'frio'); expect(a()).toBeCloseTo(n * 0.35); C.decidir(g, c, 'urgente'); expect(a()).toBeCloseTo(n, 1)
+    const d = mete(g, e, 'equipo', 'frio'); C.decidir(g, d, 'normal'); expect(a()).toBeCloseTo(n * 0.35); g.dia += 5; expect(a()).toBeCloseTo(n, 1)
+  })
+  it('sin entrega no entra mercancía de mayorista, y surtirse en otro lado lo resuelve', () => {
+    const { g, e } = con(), c = mete(g, e, 'proveedor', 'impuntual'), q = () => e.u.filter(u => u?.p === c.p).reduce((a, u) => a + u!.s.q, 0), n = q(); correr(g, 1); expect(q()).toBeLessThanOrEqual(n); C.decidir(g, c, 'emergencia'); correr(g, 2); expect(q()).toBeGreaterThan(n)
+  })
+  it('cada área atiende lo suyo; solo, todo te toca a ti', () => {
+    const { g, e } = con(), c = (tipo: C.TipoCaso, sub?: string, monto = 0) => C.responsable(g, { id: 0, tipo, sub, monto, emp: e.id, a: -1, dia: 0, txt: '', justo: false })?.nombre
+    expect([c('proveedor', 'impuntual'), c('equipo', 'caja'), c('cliente')]).toEqual([undefined, undefined, undefined])
+    R.ascender(g, g.rh.gente[0]); const enc = g.rh.gente[0].nombre; expect([c('proveedor', 'impuntual'), c('equipo', 'caja', 1800), c('cliente'), c('equipo', 'maquina', 45000)]).toEqual([enc, enc, enc, undefined])
+    for (const [p, nombre] of [['compras', 'Comp'], ['operaciones', 'Ope'], ['comercial', 'Com']] as const) g.rh.ej[p] = { nombre, foto: -1, hab: 60, sueldo: 1, desde: 0, quejas: 0 }
+    expect([c('proveedor', 'impuntual'), c('proveedor', 'exhibicion'), c('equipo', 'maquina', 45000), c('cliente')]).toEqual(['Comp', 'Com', 'Ope', enc])
+  })
+  it('un día difícil junta varios problemas en el mismo local, y un equipo completo los absorbe', () => {
+    const { g, e } = con(); C.dificil(g, e); expect(g.rh.casos.length).toBeGreaterThanOrEqual(3); expect(new Set(g.rh.casos.map(c => c.emp)).size).toBe(1); C.atender(g); correr(g, 40); cuadra(g)
+    const h = con(); R.ascender(h.g, h.g.rh.gente[0]); const n = h.g.rh.resueltos.length; C.dificil(h.g, h.e); expect(h.g.rh.casos.length).toBeLessThanOrEqual(1); expect(h.g.rh.resueltos.length).toBeGreaterThan(n + 1); cuadra(h.g)
+  })
+  it('ignorar los problemas los da por perdidos al vencer el plazo', () => { const { g, e } = con(); const c = mete(g, e, 'proveedor', 'incompleto'); correr(g, C.PLAZO + 1); expect(g.rh.casos).not.toContain(c); cuadra(g) })
 })

@@ -78,6 +78,7 @@ export function VistaEmpresa({ e, ...c }: Ctx & { e: Empresa }) {
   return <>
     <h2>{e.nombre}</h2>{donde(g, e) && <p className="nota">{donde(g, e)}{mia && RH.descuidada(g, e.ci) ? '. Sin ti y sin dirección regional vende 12 % menos.' : ''}</p>}
     <p>{mia ? `Mes en curso: ` : `De ${g.co[e.co].nombre}. Mes en curso: `}<b className={signo(M.resultado(e.mes))}>{plata(M.resultado(e.mes))}</b>{ult !== undefined && <> · Mes pasado: <b className={signo(ult)}>{plata(ult)}</b></>}</p>
+    {mia && e.mal && <p className="nota">Ahora: {[...new Set(e.mal.filter(x => x.hasta >= g.dia).map(x => x.txt))].join('; ')}.</p>}
     <div className="plano">
       <svg viewBox="0 0 300 300" preserveAspectRatio="none" aria-hidden="true">{ls.map(([a, b]) => <line key={a + '-' + b} x1={(a % 3) * 100 + 50} y1={((a / 3) | 0) * 100 + 50} x2={(b % 3) * 100 + 50} y2={((b / 3) | 0) * 100 + 50} />)}</svg>
       {e.u.map((v, k) => <Celda key={k} e={e} u={v} k={k} on={i === k} mia={mia} tocar={() => setI(i === k ? null : k)} />)}

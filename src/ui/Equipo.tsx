@@ -30,7 +30,7 @@ export function Equipo(c: Ctx) {
   return <>
     <h2>Recursos humanos</h2>
     <div className="cifras"><div><b>{R.plantillaTotal(g)}</b><span>personas</span></div><div><b>{corta(nomina)}</b><span>nómina al mes</span></div><div><b>{Math.round(r.clima)}</b><span>clima laboral{Math.abs(meta - r.clima) > 1.5 ? (meta > r.clima ? ', subiendo' : ', bajando') : ' de 100'}</span></div></div>
-    <div className="seg">{['Organigrama', 'Nómina', `Conflictos${r.casos.length ? ` (${r.casos.length})` : ''}`].map((t, i) => <button key={i} aria-pressed={tab === i} onClick={() => setTab(i)}>{t}</button>)}</div>
+    <div className="seg">{['Organigrama', 'Nómina', `Problemas${r.casos.length ? ` (${r.casos.length})` : ''}`].map((t, i) => <button key={i} aria-pressed={tab === i} onClick={() => setTab(i)}>{t}</button>)}</div>
     {tab === 2 && <Conflictos {...c} />}
     {tab === 1 && <Nomina {...c} />}
     {tab === 0 && <>

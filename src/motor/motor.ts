@@ -3,6 +3,7 @@ import type { Ciudad, Depto, Tipo } from './datos'
 import type { Modo } from './asesor'
 import * as RH from './rh'
 import * as CON from './conflictos'
+import * as INC from './incidentes'
 import * as SOC from './socios'
 const { P } = D
 
@@ -25,6 +26,7 @@ export interface Empresa {
   /** empaca granos y botanas en la trastienda */ empaca?: boolean
   /** venta diaria que se lograría con personal de sobra */ pot: number
   mes: Cuentas; hist: number[]
+  /** lo que hoy la ayuda o la estorba */ mal?: INC.Efecto[]; /** día en que estrenó equipo */ nuevo?: number
 }
 export interface Libro { ventas: number; costo: number; nomina: number; renta: number; operacion: number; central: number; ejecutivos: number; personal: number; publicidad: number; depreciacion: number; interes: number; impuesto: number; otros: number }
 export interface Mes { mes: number; l: Libro; neta: number; caja: number; inv: number; fijo: number; deuda: number; patrimonio: number; dCaja: number; dInv: number; capex: number; dDeuda: number; dSocio: number; merma?: number }
@@ -235,7 +237,7 @@ export function prestamo(g: Estado, co: number, monto: number) {
   if (monto > 0 && m <= 0) return 0
   c.deuda += m; c.caja += m; c.deudaMes += m; return m
 }
-function gastar(g: Estado, co: number, k: 'operacion' | 'publicidad' | 'nomina' | 'renta' | 'central', m: number, e?: Empresa) {
+export function gastar(g: Estado, co: number, k: 'operacion' | 'publicidad' | 'nomina' | 'renta' | 'central', m: number, e?: Empresa) {
   const c = g.co[co]; c.caja -= m; c.l[k] += m
   if (e) { if (k === 'publicidad') e.mes.adv += m; else e.mes.ops += m }
 }
@@ -406,6 +408,7 @@ export function proveedores(g: Estado, e: Empresa, p: string): Oferta[] {
   r.push({ e: null, u: null, precio: precioImportacion(g, p) * fx.compras * (e.co === 0 && g.soc.socio ? 1 - SOC.DESCUENTO : 1), flete: flete(g, p, dist(e, PUERTO)) * fx.flete, ql: 45, propio: false })
   const imp = r[r.length - 1]
   if (P[p].receta) imp.precio *= 1 - D.volumen(tiendasDe(g, e.co).length)
+  imp.precio *= INC.factor(g, e, 'costo', p)
   if (e.empaca && D.EMPACAR.productos.includes(p)) imp.precio *= 1 - D.EMPACAR.ahorro
   const nota = (o: Oferta) => (o.propio ? -1e9 : 0) + (o.precio + o.flete) / (1 + (o.ql - 45) * 0.006) / refHoy(g, p)
   return r.sort((a, b) => nota(a) - nota(b))
@@ -414,9 +417,10 @@ export function proveedores(g: Estado, e: Empresa, p: string): Oferta[] {
 function comprar(g: Estado, e: Empresa, u: Unidad) {
   const p = u.p!; let falta = Math.min(capacidad(e.tipo, u), objetivo(e.tipo, u) - u.s.q)
   if (falta <= 0) return
-  const c = g.co[e.co]
+  const c = g.co[e.co], llega = INC.factor(g, e, 'surtido', p) > 0
   for (const o of proveedores(g, e, p)) {
     if (falta <= 1e-9) break
+    if (!llega && !o.propio) continue
     if (u.prov === 'imp' ? o.e !== null : u.prov !== 'auto' && o.e?.id !== u.prov) continue
     const total = o.precio + o.flete, pago = o.propio ? o.flete : total
     let q = Math.min(falta, o.u ? o.u.s.q : Infinity)
@@ -482,7 +486,7 @@ export const sensible = (p: string) => Math.min(6, 1 / P[p].margen)
 export function atractivo(g: Estado, e: Empresa, p: string, precio: number, ql: number) {
   const d = P[p], marca = marcaDe(g, e.co, p)
   const nivel = e.u.find(u => u?.t === 'venta' && u.p === p)?.nv ?? 1
-  return efectoLogo(g, e.co, 'clientes') * RH.efectos(g, e.co).atrae * RH.mando(g, e) * (1 + 0.12 * (nivel - 1)) * transito(e.x, e.y) * (!d.gancho && e.u.some(u => u?.t === 'venta' && u.p && P[u.p].gancho && u.s.q > 0) ? D.EFECTO_GANCHO : 1) * Math.pow(refPublico(g, p) / Math.max(precio, refPublico(g, p) * 0.05), sensible(p)) * Math.exp(d.calidad * (ql - 45) / 100 + d.marca * marca / 100)
+  return efectoLogo(g, e.co, 'clientes') * INC.factor(g, e, 'venta', p) * RH.efectos(g, e.co).atrae * RH.mando(g, e) * (1 + 0.12 * (nivel - 1)) * transito(e.x, e.y) * (!d.gancho && e.u.some(u => u?.t === 'venta' && u.p && P[u.p].gancho && u.s.q > 0) ? D.EFECTO_GANCHO : 1) * Math.pow(refPublico(g, p) / Math.max(precio, refPublico(g, p) * 0.05), sensible(p)) * Math.exp(d.calidad * (ql - 45) / 100 + d.marca * marca / 100)
 }
 function mercado(g: Estado) {
   const aqui = locales(g)

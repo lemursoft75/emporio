@@ -36,3 +36,7 @@ Cada tienda debe dejar de 12 a 20 mil libres al mes. Los talleres (empacadora, b
 ## Varias ciudades
 
 Una partida incluye las cuatro ciudades. `Estado.ciudad` es la que está en uso y `plazas` guarda las demás; `ir` cambia de ciudad y `en` hace algo en otra y regresa. La caja, el crédito, la marca y el equipo son de toda la compañía. Requisitos y costo de abrir una plaza: `PLAZA`, en `datos.ts`; distancias: `KM`.
+
+## Problemas del día a día
+
+`src/motor/conflictos.ts` reparte los casos (personal, proveedores, equipo y clientes) entre el dueño y sus gerentes; `src/motor/incidentes.ts` define los que no son del personal, sus efectos temporales y sus opciones. Las cifras son estimaciones adaptadas al juego.

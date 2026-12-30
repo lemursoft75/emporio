@@ -120,7 +120,7 @@ function Juego({ g, salir }: { g: Estado; salir: () => void }) {
     <main><Mapa g={g} tic={g.dia % 5 ? 0 : g.dia} sel={sel} tocar={(x, y) => { const f = g.emp.find(q => q.ci === g.ciudad && q.x === x && q.y === y); setVista(!abierta ? 'plaza' : f ? { id: f.id } : { x, y }) }} />
       <Ciudades g={g} ir={viaja} />
       {!vista && quedan > 0 && <button className="mision" onClick={() => { setVel(0); setCons({ ...cons!, abierto: true }) }}><Glifo n="alerta" /><span>{quedan === 1 ? 'Te queda 1 consejo por ver' : `Te quedan ${quedan} consejos por ver`}</span></button>}
-      {!vista && !quedan && casos > 0 && <button className="mision" onClick={() => { previo.current = vel; setVel(0); setConf(true) }}><Glifo n="alerta" /><span>{casos === 1 ? 'Un conflicto espera tu decisión' : `${casos} conflictos esperan tu decisión`}</span></button>}
+      {!vista && !quedan && casos > 0 && <button className="mision" onClick={() => { previo.current = vel; setVel(0); setConf(true) }}><Glifo n="alerta" /><span>{casos === 1 ? 'Un problema espera tu decisión' : `${casos} problemas esperan tu decisión`}</span></button>}
       {!vista && !quedan && !casos && !abierta && <button className="mision" onClick={() => setVista('plaza')}><Glifo n="mapa" /><span>Todavía no operas en {M.ciudad(g).nombre}. Ve qué necesitas</span></button>}
       {!vista && !quedan && !casos && abierta && pend && <button className="mision" onClick={() => setVista('objetivos')}><Glifo n="objetivos" /><span>{pend.txt}</span></button>}
       <div className="toast" role="status">{msg && <p>{msg}</p>}</div><button className="menu" onClick={alMenu}><Glifo n="inicio" s={20} /><span>Menú</span></button><Musica /></main>

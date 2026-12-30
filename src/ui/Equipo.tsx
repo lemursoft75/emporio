@@ -36,7 +36,7 @@ export function Equipo(c: Ctx) {
         {e ? <Retrato n={e.foto} s={60} /> : <span className="hueco"><Glifo n={ab ? 'mas' : 'equipo'} s={24} /></span>}<b>{e ? e.nombre : ab ? 'Vacante' : `Con ${p.desde} empresas`}</b><span>{p.corto}</span></button></div> })}</div>
     </div>
     {sel === null && <p className="nota">Toca un puesto para ver a la persona, cambiar su retrato o contratar.</p>}
-    {sel === 'dir' && <section className="editor"><h3>Tú diriges {g.co[0].nombre}</h3><label className="et" htmlFor="ed-dir">Nombre</label><input id="ed-dir" className="campo borde" maxLength={26} autoComplete="off" value={r.dir.nombre} onChange={ev => { r.dir.nombre = ev.target.value; cambio() }} /><ElegirRetrato id="dir" valor={r.dir.foto} elegir={n => { R.ponerFoto(g, 'dir', n); cambio() }} /><dl><dt>Tu sueldo mensual</dt><dd>{plata(R.sueldoDirector(g))}</dd></dl><p className="nota">Sube solo conforme crece la compañía.</p></section>}
+    {sel === 'dir' && <section className="editor"><h3>Tú diriges {g.co[0].nombre}</h3><label className="et" htmlFor="ed-dir">Nombre</label><input id="ed-dir" className="campo borde" maxLength={26} autoComplete="off" value={r.dir.nombre} onChange={ev => { r.dir.nombre = ev.target.value; cambio() }} /><ElegirRetrato id="dir" valor={r.dir.foto} elegir={n => { R.ponerFoto(g, 'dir', n); cambio() }} /><MiSueldo {...c} /></section>}
     {sel && sel !== 'dir' && <Direccion key={sel + !!r.ej[sel]} {...c} p={sel} />}
     <h3>Política salarial</h3>
     <div className="seg chico">{R.POLITICAS.map(p => <button key={p.v} aria-pressed={r.politica === p.v} onClick={() => { R.ponerPolitica(g, p.v); cambio() }}>{p.n}</button>)}</div>
@@ -46,6 +46,22 @@ export function Equipo(c: Ctx) {
     {!es.length && <p>Estás tú y nadie más. Cuando abras tu primera tienda podrás contratar.</p>}
     {grupos.map(([t, l]) => l.length > 0 && <div key={t}><h4>{t}</h4><div className="lista">{l.map(e => { const q = R.enEmpresa(g, e), j = r.dueno === e.id ? r.dir.nombre : q.find(p => p.oficio === 'encargado')?.nombre; return <button key={e.id} onClick={() => abrir(e)}><span className="fila izq"><Iniciales n={j ?? '?'} /><span>{e.nombre}<small className="bloque">{j ? `A cargo: ${j}` : 'Sin encargado'}</small></span></span><span className="der"><b className={q.length < R.necesita(g, e) ? 'mal' : ''}>{q.length} de {R.necesita(g, e)}</b><small className="bloque">{corta(R.nominaEmpresa(g, e))} al mes</small></span></button> })}</div></div>)}
     </>}
+  </>
+}
+function MiSueldo({ g, cambio, aviso }: Ctx) {
+  const d = g.rh.dir, s = R.sueldoDirector(g), sug = R.sueldoSugerido(g), meta = R.energiaMeta(g, s), soc = g.soc.socio, parte = (1 - (soc?.pct ?? 0)) * M.balance(g, 0).patrimonio, [m, setM] = useState('')
+  const pon = (v: number) => { d.auto = false; d.sueldo = Math.max(0, Math.min(9_999_999, Math.round(v) || 0)); cambio() }, aporte = Math.min(d.ahorro, Math.max(0, +m || 0))
+  return <>
+    <h3>Tu sueldo mensual</h3>
+    <div className="fila precio"><button aria-label="Bajar mil pesos" onClick={() => pon(s - 1000)}>−1,000</button><input id="mi-sueldo" className="campo borde monto" inputMode="numeric" aria-label="Sueldo mensual en pesos" value={s} onChange={e => pon(+e.target.value.replace(/\D/g, ''))} /><button aria-label="Subir mil pesos" onClick={() => pon(s + 1000)}>+1,000</button></div>
+    <label className="op"><input id="sueldo-auto" type="checkbox" checked={d.auto} onChange={e => { d.sueldo = s; d.auto = e.target.checked; cambio() }} /> Usar siempre el sugerido, hoy {plata(sug)}</label>
+    <p className={meta < 60 ? 'mal' : 'nota'}>{meta < 60 ? 'Con este sueldo te vas a desgastar y atenderás peor tu tienda.' : s > sug * 1.5 ? 'Cobras bastante más de lo sugerido: baja la ganancia que revisan socios y banco.' : 'Eres el último en cobrar: si no hay caja, ese día no te pagas.'}</p>
+    <dl><dt>Tu energía{Math.abs(meta - d.energia) > 2 ? (meta > d.energia ? ', subiendo' : ', bajando') : ''}</dt><dd className={d.energia < 60 ? 'mal' : ''}>{Math.round(d.energia)} / 100</dd><dt>Recibes ya sin impuestos</dt><dd>{plata(R.netoDueno(g, s, sug))}</dd></dl>
+    <h3>Tu patrimonio personal</h3>
+    <dl><dt>Ahorros</dt><dd>{plata(d.ahorro)}</dd><dt>Tu parte de la compañía{soc ? `, ${Math.round((1 - soc.pct) * 100)} %` : ''}</dt><dd>{plata(parte)}</dd><dt>Total</dt><dd>{plata(d.ahorro + parte)}</dd></dl>
+    <label className="et" htmlFor="aporte">Meter ahorros a la compañía</label>
+    <div className="fila junta"><input id="aporte" className="campo borde" inputMode="numeric" placeholder="Monto en pesos" value={m} onChange={e => setM(e.target.value.replace(/\D/g, ''))} /><button disabled={d.ahorro < 1} onClick={() => setM(String(Math.floor(d.ahorro)))}>Todo</button><button disabled={aporte < 1} onClick={() => { const k = R.aportar(g, aporte); setM(''); cambio(); aviso(`Aportaste ${plata(k)} a la compañía.`) }}>Aportar</button></div>
+    <p className="nota">{d.ahorro < 1 ? 'Tus ahorros crecen con cada sueldo que cobras.' : soc ? 'Al aportar, tu parte de la compañía crece y la de tu socio baja.' : 'Entra como capital, no como ganancia.'}</p>
   </>
 }
 function Nomina({ g, cambio, aviso, abrir }: Ctx) {

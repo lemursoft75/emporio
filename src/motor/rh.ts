@@ -2,6 +2,7 @@
 import { avisar, azar, ciudad, type Empresa, type Estado } from './motor'
 import * as D from './datos'
 import type { Oficio } from './datos'
+import { valor } from './socios'
 
 export type Puesto = 'operaciones' | 'comercial' | 'rh' | 'finanzas'
 export interface Ejecutivo { nombre: string; foto: number; hab: number; sueldo: number; desde: number; quejas: number }
@@ -9,8 +10,16 @@ export interface Candidato { nombre: string; hab: number; pide: number }
 export interface Empleado { id: number; nombre: string; oficio: Oficio; emp: number; sueldo: number; hab: number; desde: number }
 export interface Aspirante { nombre: string; hab: number; pide: number }
 export interface Baja { nombre: string; motivo: 'renuncia' | 'despido'; pago: number; dia: number }
+export interface Dueno {
+  nombre: string; foto: number
+  /** sueldo mensual fijado a mano; con `auto` se usa el sugerido */ sueldo: number; auto: boolean
+  /** 0 a 100: baja si cobras muy poco */ energia: number
+  /** dinero personal, fuera de la compañía */ ahorro: number
+  /** cobrado en el mes en curso, bruto */ cobrado: number
+}
+export const duenoNuevo = (nombre: string, foto: number): Dueno => ({ nombre, foto, sueldo: 0, auto: true, energia: 100, ahorro: 0, cobrado: 0 })
 export interface Equipo {
-  dir: { nombre: string; foto: number }
+  dir: Dueno
   ej: Partial<Record<Puesto, Ejecutivo>>; cand: Partial<Record<Puesto, Candidato[]>>
   politica: number; clima: number; auto: boolean; abiertos: Puesto[]
   gente: Empleado[]; bajas: Baja[]; aspira: Aspirante[] | null; sig: number
@@ -28,7 +37,7 @@ export const POLITICAS = [{ v: 0.87, n: 'Austera' }, { v: 1, n: 'De mercado' }, 
 export const RETRATOS = 5
 export const HAB_MAX = 95
 
-export const equipoNuevo = (nombre: string, foto: number): Equipo => ({ dir: { nombre, foto }, ej: {}, cand: {}, politica: 0.87, clima: 55, auto: true, abiertos: [], gente: [], bajas: [], aspira: null, sig: 1, dueno: 0, reponer: false })
+export const equipoNuevo = (nombre: string, foto: number): Equipo => ({ dir: duenoNuevo(nombre, foto), ej: {}, cand: {}, politica: 0.87, clima: 55, auto: true, abiertos: [], gente: [], bajas: [], aspira: null, sig: 1, dueno: 0, reponer: false })
 const mias = (g: Estado) => g.emp.filter(e => e.co === 0)
 export const vacantes = (g: Estado) => g.rh.abiertos.filter(p => !g.rh.ej[p])
 
@@ -51,13 +60,13 @@ export const sueldoOficio = (g: Estado, o: Oficio) => D.OFICIOS[o].sueldo * g.pl
 const rinde = (hab: number) => 0.75 + hab / 200
 /** Personas que hacen falta para no perder ventas ni producción (sin contar al dueño). */
 export function necesita(g: Estado, e: Empresa) {
-  if (e.tipo === 'tienda') return Math.max(g.rh.dueno === e.id && e.co === 0 ? 0 : 1, Math.ceil(e.pot / (D.VENTA_PERSONA * g.pl) - (g.rh.dueno === e.id && e.co === 0 ? 1.1 : 0) - 0.08))
+  if (e.tipo === 'tienda') return Math.max(g.rh.dueno === e.id && e.co === 0 ? 0 : 1, Math.ceil(e.pot / (D.VENTA_PERSONA * g.pl) - (g.rh.dueno === e.id && e.co === 0 ? rindeDueno(g) : 0) - 0.08))
   return e.u.reduce((a, u) => a + (u ? (u.t === 'produccion' ? (e.tipo === 'fabrica' ? 6 : 3) * u.nv : 1) : 0), 0)
 }
 /** Venta diaria máxima que atiende el personal de una tienda. */
 export function atiende(g: Estado, e: Empresa) {
   if (e.co !== 0) return Infinity
-  const n = enEmpresa(g, e).reduce((a, q) => a + rinde(q.hab), 0) + (g.rh.dueno === e.id ? 1.1 : 0)
+  const n = enEmpresa(g, e).reduce((a, q) => a + rinde(q.hab), 0) + (g.rh.dueno === e.id ? rindeDueno(g) : 0)
   return n * D.VENTA_PERSONA * g.pl * efectos(g, 0).prod
 }
 export function rendimiento(g: Estado, e: Empresa) {
@@ -67,7 +76,7 @@ export function rendimiento(g: Estado, e: Empresa) {
 }
 /** Una tienda sin dueño ni encargado atiende peor. */
 export const conMando = (g: Estado, e: Empresa) => e.co !== 0 || g.rh.dueno === e.id || g.rh.gente.some(q => q.emp === e.id && q.oficio === 'encargado')
-export const mando = (g: Estado, e: Empresa) => (conMando(g, e) ? 1 : 0.88)
+export const mando = (g: Estado, e: Empresa) => (!conMando(g, e) ? 0.88 : e.co === 0 && g.rh.dueno === e.id ? 0.88 + 0.12 * (g.rh.dir.energia / 100) : 1)
 
 export const plantillaTotal = (g: Estado) => g.rh.gente.length + 1 + Object.keys(g.rh.ej).length
 /** Costo mensual con prestaciones. */
@@ -78,7 +87,30 @@ export function nominaEmpresa(g: Estado, e: Empresa) {
 /** Los sueldos de dirección crecen con el tamaño del negocio. */
 const tamano = (g: Estado) => (0.8 + 0.03 * mias(g).length) * g.pl * ciudad(g).salarios
 export const sueldoMercado = (g: Estado, p: Puesto, hab: number) => Math.round((PUESTOS.find(q => q.id === p)!.base * (0.5 + hab / 100) * tamano(g)) / 100) * 100
-export const sueldoDirector = (g: Estado) => Math.round((6000 * Math.min(10, mias(g).length) * g.pl) / 100) * 100
+/** Lo que el dueño rinde atendiendo su tienda; cansado rinde la mitad. */
+export const rindeDueno = (g: Estado) => 1.1 * (0.5 + 0.5 * (g.rh.dir.energia / 100))
+export const sueldoSugerido = (g: Estado) => Math.round((6000 * Math.min(10, mias(g).length) * g.pl) / 100) * 100
+export const sueldoDirector = (g: Estado) => (g.rh.dir.auto ? sueldoSugerido(g) : g.rh.dir.sueldo)
+/** Retención personal: 10 % hasta el sueldo sugerido y 30 % sobre el resto. */
+export const netoDueno = (g: Estado, bruto: number, sugerido: number) => bruto - Math.min(bruto, sugerido) * 0.1 - Math.max(0, bruto - sugerido) * D.IMPUESTO
+export function pagarDireccion(g: Estado) {
+  const c = g.co[0], d = g.rh.dir, ej = Object.values(g.rh.ej).reduce((a, e) => a + e.sueldo, 0) / 30, yo = sueldoDirector(g) / 30
+  c.caja -= ej; c.l.ejecutivos += ej
+  // El dueño cobra al último: si no hay caja, ese día no cobra.
+  if (yo > 0 && c.caja >= yo) { c.caja -= yo; c.l.ejecutivos += yo; d.cobrado += yo; d.ahorro += netoDueno(g, yo, sueldoSugerido(g) / 30) }
+}
+/** Mete dinero personal a la compañía. Si hay socio, su parte se diluye. */
+export function aportar(g: Estado, monto: number) {
+  const d = g.rh.dir, c = g.co[0], m = Math.min(monto, d.ahorro); if (!(m > 0)) return 0
+  const s = g.soc.socio; if (s) { const v = Math.max(1, valor(g)); s.pct *= v / (v + m) }
+  d.ahorro -= m; c.caja += m; c.capital += m; c.socioMes += m; return m
+}
+export const energiaMeta = (g: Estado, cobro: number) => { const s = sueldoSugerido(g); return s <= 0 ? 100 : 20 + 80 * Math.min(1, cobro / s) ** 0.7 }
+function descanso(g: Estado) {
+  const d = g.rh.dir, meta = energiaMeta(g, d.cobrado * 1.02), antes = d.energia
+  d.energia += (meta - d.energia) * (meta < d.energia ? 0.08 : 0.18); d.cobrado = 0
+  for (const [n, t] of [[70, 'Llevas meses cobrando poco y ya se nota el cansancio: atiendes peor tu tienda.'], [45, 'Estás agotado. Ponte un sueldo digno o tu tienda seguirá perdiendo clientes.']] as const) if (antes >= n && d.energia < n) avisar(g, t, 'mal')
+}
 export const nominaDireccion = (g: Estado) => sueldoDirector(g) + Object.values(g.rh.ej).reduce((a, e) => a + e.sueldo, 0)
 
 const gasto = (g: Estado, m: number) => { g.co[0].caja -= m; g.co[0].l.personal += m }
@@ -192,7 +224,7 @@ export function abrirPuestos(g: Estado) {
   }
 }
 export function cierre(g: Estado, inflacion: number) {
-  const r = g.rh
+  const r = g.rh; descanso(g)
   for (const q of [...r.gente]) {
     q.sueldo *= inflacion; q.hab = Math.min(90, q.hab + 0.35)
     if (azar(g) >= riesgo(g, q)) continue

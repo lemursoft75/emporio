@@ -437,7 +437,7 @@ export function dia(g: Estado) {
     if (e.rentado) gastar(g, e.co, 'renta', rentaMes(g, e.x, e.y) / 30, e)
   }
   mercado(g); publicidad(g)
-  const sueldos = RH.nominaDireccion(g) / 30; g.co[0].caja -= sueldos; g.co[0].l.ejecutivos += sueldos
+  RH.pagarDireccion(g)
   for (const e of g.emp) for (const u of e.u) if (u) u.sal = u.sal * 0.8 + u.hoy * 0.2
   if (g.dia % 10 === 0) gerentes(g)
   g.ev = g.ev.filter(e => e.fin > g.dia)
@@ -446,7 +446,7 @@ export function dia(g: Estado) {
   for (const c of g.co) {
     c.rojo = c.caja < 0 ? c.rojo + 1 : 0
     if (c.id === 0) {
-      if (c.rojo === 1) avisar(g, 'Tu caja está en negativo. Pide un préstamo o vende algo: a los 60 días quiebras.', 'mal')
+      if (c.rojo === 1) avisar(g, 'Tu caja está en negativo. Pide un préstamo, aporta tus ahorros o vende algo: a los 60 días quiebras.', 'mal')
       if (c.rojo >= 60) { g.fin = 'quiebra'; avisar(g, 'Quiebra: 60 días con la caja en negativo.', 'mal') }
     }
   }

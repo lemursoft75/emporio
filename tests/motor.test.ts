@@ -84,6 +84,19 @@ describe('recursos humanos', () => {
     g.co[0].caja = 1e7; expect(M.construir(g, 0, 'fabrica', s.x, s.y, ['pan'])).not.toBeNull()
   })
 })
+describe('sueldo del dueño', () => {
+  const con = (sueldo: number | null) => { const g = M.nuevaPartida('merida', 'X', 5); abrir(g, 'tienda', ['pan', 'cafe', 'jeans']); g.co[0].caja += 1e6; g.co[0].capital += 1e6; if (sueldo !== null) { g.rh.dir.auto = false; g.rh.dir.sueldo = sueldo } correr(g, 360); cuadra(g); return g }
+  it('sin sueldo te desgastas y rindes menos; con el sugerido no', () => {
+    const a = con(0), b = con(null); expect(a.rh.dir.energia).toBeLessThan(55); expect(b.rh.dir.energia).toBeGreaterThan(97)
+    expect(R.rindeDueno(a)).toBeLessThan(R.rindeDueno(b)); expect(a.rh.dir.ahorro).toBe(0); expect(b.rh.dir.ahorro).toBeGreaterThan(50_000)
+  })
+  it('aportar ahorros no crea dinero y diluye al socio', () => {
+    const g = con(20_000); g.soc.socio = { nombre: 'S', pct: 0.4, puso: 1, desde: 0, recibido: 0 }
+    const t = g.co[0].caja + g.rh.dir.ahorro; R.aportar(g, 50_000); expect(g.co[0].caja + g.rh.dir.ahorro).toBeCloseTo(t, 4); expect(g.soc.socio.pct).toBeLessThan(0.4); cuadra(g)
+    const c = g.co[0].caja; expect(R.aportar(g, 1e12)).toBeLessThan(1e6); expect(g.rh.dir.ahorro).toBe(0); expect(g.co[0].caja).toBeGreaterThan(c)
+  })
+  it('sin caja, el dueño no cobra', () => { const g = M.nuevaPartida('merida', 'X', 5); abrir(g, 'tienda', ['pan']); g.co[0].caja = -5e6; correr(g, 10); expect(g.rh.dir.ahorro).toBe(0) })
+})
 describe('ritmo de crecimiento en Mérida', () => {
   const mediana = (socio: boolean) => { const r = Array.from({ length: 12 }, (_, i) => jugar('merida', (i + 1) * 77, socio).hitos[10] ?? 99).sort((a, b) => a - b); return (r[5] + r[6]) / 2 }
   it('un gran administrador llega a 10 tiendas en unos 10 años', () => { const m = mediana(false); expect(m).toBeGreaterThan(8.5); expect(m).toBeLessThan(11.5) }, 40000)

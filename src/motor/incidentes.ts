@@ -1,4 +1,6 @@
 // Problemas del día a día que no son del personal: proveedores, equipo descompuesto y clientes.
+import { reparto } from './corporativo'
+import { CEDIS } from './datos'
 import * as M from './motor'
 import { P } from './datos'
 import type { Empresa, Estado } from './motor'
@@ -59,6 +61,8 @@ export function crear(g: Estado, e: Empresa, tipo: 'proveedor' | 'equipo' | 'cli
     return { ...base, sub, monto: redondo(FALLA[sub].costo * (e.tipo === 'fabrica' ? 7 : 1) * g.pl), txt: `${FALLA[sub].txt} en ${e.nombre}${e.tipo === 'tienda' ? ', justo a la hora de más clientes' : ''}.` }
   }
   const ps = comprados(g, e); if (!ps.length) return null
+  // Lo que pasa por tu centro llega revisado y con existencias de reserva.
+  const rep = reparto(g, e); if (rep && R.dado(g) < CEDIS.fallas * rep) return null
   const p = de(ps), sub = de(e.tipo === 'tienda' ? ['impuntual', 'incompleto', 'defectuoso', 'exhibicion'] : ['impuntual', 'incompleto', 'defectuoso']), n = producto(p), v = valor(e, p)
   const txt = { impuntual: `El camión con ${n} no llegó a ${e.nombre} y queda poca mercancía.`, incompleto: `El pedido de ${n} llegó incompleto a ${e.nombre}, pero lo cobraron entero: faltan ${pesos(v * 0.4)}.`, defectuoso: `Parte del pedido de ${n} llegó en mal estado a ${e.nombre}. Vale ${pesos(v * 0.35)}.`, exhibicion: `El proveedor de ${n} reclama que en ${e.nombre} sus productos están en el peor lugar del anaquel.` }[sub]!
   return { ...base, sub, p, monto: sub === 'incompleto' ? v * 0.4 : sub === 'defectuoso' ? v * 0.35 : 0, txt }

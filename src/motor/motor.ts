@@ -6,6 +6,8 @@ import * as CON from './conflictos'
 import * as INC from './incidentes'
 import * as EST from './estres'
 import * as SOC from './socios'
+import * as COR from './corporativo'
+import * as BOL from './bolsa'
 const { P } = D
 
 export interface Lote { q: number; /** costo real para la compañía */ c: number; /** costo en libros de la empresa (con precio de transferencia) */ b: number; ql: number }
@@ -64,6 +66,7 @@ export interface Estado {
   fin: null | 'quiebra'; gano: boolean
   rh: RH.Equipo
   soc: SOC.Sociedad
+  bolsa?: BOL.Bolsa
 }
 
 export const N = 18
@@ -248,7 +251,7 @@ function invertir(g: Estado, e: Empresa, m: number) { const c = g.co[e.co]; c.ca
 export function permitido(g: Estado, tipo: Tipo, x: number, y: number) {
   const t = g.mapa[idx(x, y)]?.t
   if (!t || g.emp.some(e => e.ci === g.ciudad && e.x === x && e.y === y)) return false
-  return tipo === 'taller' ? seRenta(g, x, y) : tipo === 'tienda' ? t === 'lote' || seRenta(g, x, y) : t === 'campo'
+  return tipo === 'taller' ? seRenta(g, x, y) : tipo === 'tienda' || tipo === 'oficina' ? t === 'lote' || seRenta(g, x, y) : t === 'campo'
 }
 export const vecinas = (i: number) => {
   const r: number[] = [], x = i % 3, y = (i / 3) | 0
@@ -285,7 +288,7 @@ export function plantilla(tipo: Tipo, ps: string[]): [number, Depto, string | nu
   }
   return r
 }
-export const MAX_PLANTILLA: Record<Tipo, number> = { tienda: 3, taller: 1, fabrica: 1, granja: 2 }
+export const MAX_PLANTILLA: Record<Tipo, number> = { tienda: 3, taller: 1, fabrica: 1, granja: 2, cedis: 0, oficina: 0 }
 export function costoTotal(g: Estado, tipo: Tipo, x: number, y: number, ps: string[]) {
   const r = seRenta(g, x, y)
   return (r ? rentaMes(g, x, y) * D.DEPOSITO : precioSuelo(g, x, y)) + costoObra(g, tipo, x, y, ps) + plantilla(tipo, ps).length * costoDepto(g, tipo)
@@ -298,6 +301,10 @@ export function requisitos(g: Estado, co: number, tipo: Tipo, rentado: boolean):
   if (tipo === 'tienda') return rentado ? [] : [{ txt: 'Tener 1.5 millones de pesos en caja', ok: c.caja >= D.CAJA_COMPRAR }]
   if (tipo === 'taller') return [{ txt: 'Tener una tienda con ganancias en los últimos 3 meses', ok: mias.some(e => e.tipo === 'tienda' && rentable(e)) }]
   if (tipo === 'granja') return [{ txt: 'Tener una fábrica que use la cosecha', ok: mias.some(e => e.tipo === 'fabrica') }]
+  if (tipo === 'cedis' || tipo === 'oficina') {
+    const k = mias.filter(e => e.tipo === 'tienda').length, l = [{ txt: `Tener ${D.GRANDE} tiendas (llevas ${k})`, ok: k >= D.GRANDE }]
+    return tipo === 'oficina' && mias.some(e => e.tipo === 'oficina') ? [...l, { txt: 'Solo puedes tener una', ok: false }] : l
+  }
   if (mias.some(e => e.tipo === 'fabrica')) return []
   const n = mias.filter(e => e.tipo === 'tienda' && rentable(e)).length
   return [{ txt: `Tener ${D.TIENDAS_FABRICA} tiendas con ganancias (llevas ${n})`, ok: n >= D.TIENDAS_FABRICA }, { txt: 'Tener 10 millones de pesos en caja', ok: c.caja >= D.CAJA_FABRICA }]
@@ -307,7 +314,7 @@ export function construir(g: Estado, co: number, tipo: Tipo, x: number, y: numbe
   if (!g.abiertas.includes(g.ciudad) || !permitido(g, tipo, x, y)) return null
   const rentado = seRenta(g, x, y)
   if (g.co[co].caja < costoTotal(g, tipo, x, y, ps) + (co === 0 ? reservaBanco(g) : 0) || requisitos(g, co, tipo, rentado).some(r => !r.ok)) return null
-  const base = tipo === 'taller' ? D.TALLER[ps[0]]?.nombre ?? 'Taller' : D.TIPOS[tipo].nombre
+  const base = tipo === 'taller' ? D.TALLER[ps[0]]?.nombre ?? 'Taller' : tipo === 'cedis' ? 'Distribución' : tipo === 'oficina' ? 'Corporativo' : D.TIPOS[tipo].nombre
   const n = Math.max(0, ...g.emp.filter(e => e.co === co && e.tipo === tipo && e.nombre.startsWith(base)).map(e => +(e.nombre.match(/(\d+)$/)?.[1] ?? 0))) + 1, suelo = rentado ? rentaMes(g, x, y) * D.DEPOSITO : precioSuelo(g, x, y)
   const e: Empresa = { id: g.sig++, co, tipo, nombre: `${base}${co ? ' Altamar' : ''} ${n}`, ci: g.ciudad, x, y, u: Array(9).fill(null), suelo, obra: 0, dep: 0, rentado, pot: 0, mes: cuentas0(), hist: [] }
   const c = g.co[co]; c.caja -= suelo; c.capexMes += suelo
@@ -410,6 +417,8 @@ export function proveedores(g: Estado, e: Empresa, p: string): Oferta[] {
   const imp = r[r.length - 1]
   if (P[p].receta) imp.precio *= 1 - D.volumen(tiendasDe(g, e.co).length)
   imp.precio *= INC.factor(g, e, 'costo', p)
+  // Con centro propio, todo proveedor entrega ahí camiones completos y tus camionetas reparten.
+  const rep = COR.reparto(g, e); if (rep) for (const o of r) { if (!o.propio) o.precio *= 1 - D.CEDIS.precio * rep; o.flete *= 1 - D.CEDIS.flete * rep }
   if (e.empaca && D.EMPACAR.productos.includes(p)) imp.precio *= 1 - D.EMPACAR.ahorro
   const nota = (o: Oferta) => (o.propio ? -1e9 : 0) + (o.precio + o.flete) / (1 + (o.ql - 45) * 0.006) / refHoy(g, p)
   return r.sort((a, b) => nota(a) - nota(b))
@@ -581,7 +590,8 @@ export function dia(g: Estado) {
   g.dia++
   for (const e of g.emp) for (const u of e.u) if (u) u.hoy = 0
   enTodas(g, () => operar(g)); enTodas(g, () => mercado(g)); publicidad(g)
-  for (const c of g.co) { const k = D.central(tiendasDe(g, c.id).length); if (k) gastar(g, c.id, 'central', (k * g.pl * sede(g).salarios * RH.efectos(g, c.id).central) / 0.9 / 30) }
+  for (const c of g.co) { const k = D.central(tiendasDe(g, c.id).length); if (k) gastar(g, c.id, 'central', (k * g.pl * sede(g).salarios * RH.efectos(g, c.id).central * (c.id ? 1 : 1 - D.OFICINA.central * COR.apoyo(g))) / 0.9 / 30) }
+  BOL.dia(g)
   RH.pagarDireccion(g); CON.dia(g); EST.dia(g)
   for (const e of g.emp) for (const u of e.u) if (u) u.sal = u.sal * 0.8 + u.hoy * 0.2
   if (g.dia % 10 === 0) enTodas(g, () => gerentes(g))
@@ -672,6 +682,7 @@ function cierreMes(g: Estado) {
   }
   RH.abrirPuestos(g); RH.cierre(g, f)
   if (g.dia % 360 === 0) SOC.repartir(g)
+  BOL.cierre(g)
   if (azar(g) < 0.22) suceso(g)
   enTodas(g, () => { clima(g); if (g.dia % 60 === 0) rival(g, 1) })
 }
@@ -746,8 +757,11 @@ export const MISIONES: { id: string; txt: string; ok: (g: Estado) => boolean }[]
   { id: 'equipo', txt: 'Contrata a tu primera dirección ejecutiva', ok: g => Object.keys(g.rh.ej).length > 0 },
   { id: 'diez', txt: 'Llega a 10 tiendas con ganancias', ok: g => tiendas(g).filter(rentable).length >= 10 },
   { id: 'cuatro', txt: 'Ten tiendas en las cuatro ciudades', ok: g => new Set(tiendas(g).map(e => e.ci)).size === D.CIUDADES.length },
+  { id: 'cedis', txt: 'Abre un centro de distribución para tus tiendas', ok: g => g.emp.some(e => e.co === 0 && e.tipo === 'cedis') },
+  { id: 'oficina', txt: 'Abre tu oficina corporativa', ok: g => !!COR.oficina(g) },
   { id: 'fabrica', txt: 'Junta 10 millones y construye tu fábrica', ok: g => g.emp.some(e => e.co === 0 && e.tipo === 'fabrica') },
   { id: 'granja', txt: 'Abre una granja que surta a tu fábrica', ok: g => g.emp.some(e => e.co === 0 && e.tipo === 'granja' && e.u.some(u => u?.t === 'venta' && u.sal > 0)) },
+  { id: 'bolsa', txt: 'Cotiza en la Bolsa', ok: g => !!g.bolsa?.cotiza },
   { id: 'cien', txt: 'Llega a 100 millones de patrimonio (descontando inflación)', ok: g => balance(g, 0).patrimonio / g.pl >= D.META },
 ]
 function misiones(g: Estado) {

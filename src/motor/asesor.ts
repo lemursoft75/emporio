@@ -1,4 +1,6 @@
 // Consejos según la situación del negocio e indicadores del mes.
+import * as COR from './corporativo'
+import * as B from './bolsa'
 import * as D from './datos'
 import * as M from './motor'
 import type { Empresa, Estado } from './motor'
@@ -119,6 +121,14 @@ export function consejos(g: Estado, max = 3): Consejo[] {
   const tras = ts.find(e => !e.empaca && ventasDe(e).some(u => D.EMPACAR.productos.includes(u.p!))), emp = D.EMPACAR.costo * g.pl
   if (tras && c.caja > emp + fijos * 1.5) r.push({ id: 'trastienda', titulo: `Empaca en la trastienda de ${tras.nombre}`, texto: 'Con selladora, báscula y bolsas, los granos y las botanas te cuestan 5 % menos.', accion: `Compras el equipo por ${pesos(emp)}`, hacer: () => (M.empacar(g, tras) ? 'Ya empacas tus propios productos.' : null) })
   if (S.listo(g) && c.caja > S.costoAsesoria(g) + fijos) r.push({ id: 'socio', titulo: 'Tus números ya atraen a un socio', texto: 'Trae capital y mejores precios con mayoristas, a cambio de una parte de la compañía y de sus ganancias.', accion: 'Te llevo a Finanzas', ir: { t: 'panel', panel: 'finanzas' } })
+  if (ts.length >= D.GRANDE && listo) {
+    const pone = (tipo: 'cedis' | 'oficina', ci: string, resto: { titulo: string; texto: string }) => { const s = M.en(g, ci, () => sinAzar(g, () => M.sitio(g, tipo, tipo === 'oficina'))); if (s && c.caja > M.en(g, ci, () => M.costoTotal(g, tipo, s.x, s.y, [])) + M.reservaBanco(g) + colchon * 2) r.push({ id: tipo, ...resto, accion: 'Te llevo a un buen lugar', ir: { t: 'terreno', ci, x: s.x, y: s.y, tipo, ps: [] } }) }
+    const donde = [...g.abiertas].sort((a, b) => ts.filter(e => e.ci === b).length - ts.filter(e => e.ci === a).length)[0], q = COR.cuentasCedis(g, donde)
+    if (!es.some(e => e.tipo === 'cedis') && q.ahorro > q.gasto * 1.3) pone('cedis', donde, { titulo: 'Ya te conviene un centro de distribución', texto: `Comprando camiones completos ahorrarías cerca de ${pesos(q.ahorro)} al mes, y operarlo cuesta unos ${pesos(q.gasto)}.` })
+    if (!COR.oficina(g) && ts.length >= 14) pone('oficina', g.sede, { titulo: 'Abre tu oficina corporativa', texto: 'Alivia a tus mandos, baja el gasto central y es el primer paso para cotizar en Bolsa.' })
+    const b = g.bolsa
+    if (COR.oficina(g) && !b?.cotiza && (!b?.ruta ? B.paraTransformar(g).every(q => q.ok) && c.caja > B.costoTransformar(g, 'simple') + fijos * 2 : B.paraOfrecer(g).every(q => q.ok))) r.push({ id: 'bolsa', titulo: b?.ruta ? 'Ya puedes salir a Bolsa' : 'Puedes prepararte para la Bolsa', texto: b?.ruta ? 'Cumples todos los requisitos. Decide qué parte de la compañía quieres vender.' : 'Vender acciones trae capital sin deuda, a cambio de cuentas auditadas y de compartir las ganancias.', accion: 'Te llevo a Finanzas', ir: { t: 'panel', panel: 'finanzas' } })
+  }
   const taller = Object.keys(D.TALLER).find(p => ts.filter(e => ventasDe(e).some(u => u.p === p)).length >= 3 && !es.some(e => e.tipo !== 'tienda' && e.u.some(u => u?.t === 'produccion' && u.p === p)))
   if (taller && listo && c.caja > D.TALLER[taller].inversion * g.pl * M.sede(g).inversion + M.reservaBanco(g) + colchon) { const s = M.en(g, g.sede, () => sinAzar(g, () => M.sitio(g, 'taller'))); if (s) r.push({ id: 'taller', titulo: `Produce tu propio ${nombre(taller)}`, texto: `Al menos tres de tus tiendas lo venden: ya hay volumen para un taller que las surta y venda a vecinos.`, accion: 'Te llevo a un local para el taller', ir: { t: 'terreno', ci: g.sede, ...s, tipo: 'taller', ps: [taller] } }) }
   const k = g.credito

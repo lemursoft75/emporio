@@ -1,5 +1,7 @@
 // Estrés de quien manda: el dueño, la dirección, las gerencias, las jefaturas y los supervisores de cada local.
 import { avisar, type Empresa, type Estado } from './motor'
+import { apoyo } from './corporativo'
+import { OFICINA } from './datos'
 import * as R from './rh'
 import type { Ejecutivo, Empleado, Puesto } from './rh'
 
@@ -38,7 +40,7 @@ function trabajo(g: Estado, p: Puesto) {
 const niveles = (g: Estado, p: Puesto) => [R.base(p), ...R.apoyos(p)].filter(q => g.rh.ej[q]).length
 export function metaPuesto(g: Estado, p: Puesto, e: Ejecutivo) {
   const pago = e.sueldo / Math.max(1, R.sueldoMercado(g, p, e.hab)), parte = [1, 1, 0.6, 0.42][niveles(g, p)]
-  return tope(18 + (trabajo(g, p) * parte) / aguante(e.hab) + Math.max(-12, Math.min(20, (1 - pago) * 60)))
+  return tope(18 + (trabajo(g, p) * (1 - OFICINA.carga * apoyo(g)) * parte) / aguante(e.hab) + Math.max(-12, Math.min(20, (1 - pago) * 60)))
 }
 export function metaSupervisor(g: Estado, e: Empresa, q: Empleado) {
   const n = R.necesita(g, e), falta = Math.max(0, n - R.enEmpresa(g, e).length), pago = q.sueldo / R.sueldoOficio(g, 'encargado', e.ci)
@@ -138,6 +140,7 @@ export function contratarEn(g: Estado, p: Puesto) {
 const r3 = (g: Estado, p: Puesto) => { if ((g.rh.cand[p]?.length ?? 0) < 2) R.buscar(g, p); return g.rh.cand[p]![1] }
 /** Lo que haría un buen administrador con quien rebasó el límite. Devuelve qué hizo, o null. */
 export function resolver(g: Estado, q: Quien): string | null {
+  if (!persona(g, q)) return null
   const l = salidas(g, q).filter(s => !s.no), haz = (id: string) => l.find(s => s.id === id)?.hacer?.(), crea = l.find(s => s.ver)?.ver
   if (q === 'dir') { const s = haz('supervisor') ?? haz('sueldo'); if (s) return s }
   else { const c = causa(g, q).id; if (c === 'racha') return null; if (c === 'sueldo') return haz('aumento') ?? null; if (c === 'habilidad' && !crea) return haz('despedir') ?? null }

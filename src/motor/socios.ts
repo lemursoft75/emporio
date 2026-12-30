@@ -21,7 +21,7 @@ export function requisitos(g: Estado): { txt: string; ok: boolean }[] {
     { txt: 'Deuda menor a la mitad del patrimonio', ok: b.deuda < b.patrimonio * 0.5 },
   ]
 }
-export const listo = (g: Estado) => !g.soc.socio && requisitos(g).every(r => r.ok)
+export const listo = (g: Estado) => !g.soc.socio && !g.bolsa?.cotiza && requisitos(g).every(r => r.ok)
 /** Valor de la compañía para un inversionista. */
 export const valor = (g: Estado) => Math.max(balance(g, 0).patrimonio * 1.7, suma(ult(g, 12)) * 7)
 export const costoAsesoria = (g: Estado) => Math.round(15_000 * g.pl)

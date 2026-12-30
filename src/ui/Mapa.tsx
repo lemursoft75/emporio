@@ -54,7 +54,26 @@ const casa = (g: Estado, t: M.Casilla, x: number, y: number) => { const f = (CAS
 const TALLERES: Record<string, string> = { granos: 'empacadora', botanas: 'botanas', pan: 'panaderia' }
 const local = (e: Empresa) => e.tipo === 'tienda' ? (e.co ? 'rival' : 'tienda') : e.tipo === 'taller' ? TALLERES[e.u.find(u => u?.t === 'produccion' && u.p)?.p ?? ''] ?? 'empacadora' : e.tipo
 const KE = 0.9, KC = 0.97
+/** Bodega con andenes y camionetas. */
+function cedis(c: C, x: number, y: number) {
+  caja(c, x, y - 4, 0.8, 26, '#e9edf5', '#c9d1e2')
+  const a = A * 0.8, b = B * 0.8
+  poli(c, '#e5246f', x - a, y - 25, x, y + b - 25, x, y + b - 30, x - a, y - 30); poli(c, '#b01252', x + a, y - 25, x, y + b - 25, x, y + b - 30, x + a, y - 30)
+  for (const t of [0.2, 0.5, 0.8]) { const X = x + a * t, Y = y - 4 + b * (1 - t); poli(c, '#3a4468', X - 4, Y + 1.8, X + 4, Y - 1.8, X + 4, Y - 13.8, X - 4, Y - 10.2) }
+  for (const [dx, dy, col] of [[12, 13, '#2436a8'], [27, 6, '#f7c948']] as [number, number, string][]) { caja(c, x + dx, y + dy, 0.15, 9, '#ffffff'); caja(c, x + dx + 5, y + dy + 2.5, 0.09, 6, col) }
+}
+/** Torre de cristal con el color de la compañía. */
+function oficina(c: C, x: number, y: number) {
+  caja(c, x, y, 0.8, 7, '#d8dce8'); caja(c, x, y - 7, 0.6, 58, '#5c8fd6', '#dfe6f2')
+  const a = A * 0.6, b = B * 0.6; c.strokeStyle = 'rgba(255,255,255,.6)'; c.lineWidth = 1.2; c.beginPath()
+  for (let h = 9; h < 58; h += 9) { c.moveTo(x - a, y - 7 - h); c.lineTo(x, y + b - 7 - h); c.lineTo(x + a, y - 7 - h) }
+  for (const t of [1 / 3, 2 / 3]) for (const s of [-1, 1]) { c.moveTo(x + s * a * t, y - 7 + b * (1 - t)); c.lineTo(x + s * a * t, y - 65 + b * (1 - t)) }
+  c.stroke(); caja(c, x, y - 65, 0.28, 7, '#e5246f')
+}
+const alto = (e: Empresa) => e.tipo === 'cedis' ? 48 : e.tipo === 'oficina' ? 92 : altoDe(local(e), 2 * A * KE)
 function empresa(c: C, x: number, y: number, e: Empresa) {
+  if (e.tipo === 'cedis') return cedis(c, x, y)
+  if (e.tipo === 'oficina') return oficina(c, x, y)
   sprite(c, local(e), x, y, KE)
   if (e.tipo === 'fabrica') { c.fillStyle = 'rgba(245,245,248,.7)'; for (const [dx, dy, r] of [[-10, -57, 3], [0, -62, 4], [6, -70, 6]]) { c.beginPath(); c.arc(x + dx, y + dy, r, 0, 7); c.fill() } }
 }
@@ -124,7 +143,7 @@ export function tocado(g: Estado, X: number, Y: number) {
   for (let s = M.N * 2 - 2; s >= 0; s--) for (let x = Math.max(0, s - M.N + 1); x <= Math.min(s, M.N - 1); x++) {
     const y = s - x, dx = Math.abs(X - mx(x, y)); if (dx > A * 0.7) continue
     const t = g.mapa[M.idx(x, y)], e = g.emp.find(f => f.ci === g.ciudad && f.x === x && f.y === y); if (!e && t.t !== 'edificio') continue
-    const k = e ? KE : KC, pie = my(x, y) + B * k * (1 - dx / A), techo = my(x, y) + B * k - altoDe(e ? local(e) : casa(g, t, x, y), 2 * A * k) * 0.78
+    const k = e ? KE : KC, pie = my(x, y) + B * k * (1 - dx / A), techo = my(x, y) + B * k - (e ? alto(e) : altoDe(casa(g, t, x, y), 2 * A * k)) * 0.78
     if (Y <= pie && Y >= techo) return { x, y }
   }
   return { x: Math.round((X / A + Y / B) / 2), y: Math.round((Y / B - X / A) / 2) }

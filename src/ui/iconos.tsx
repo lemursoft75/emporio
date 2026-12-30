@@ -38,6 +38,7 @@ const G: Record<string, string> = {
   venta: 'M3 12V4h8l10 10-7 7ZM7.5 8h.01', publicidad: 'M4 10v4h4l9 5V5l-9 5Zm17-1v6',
   taller: 'M4 21V11l5-3v3l5-3v3l6-3v13ZM8 21v-5h4v5M16 14v.01M7 5c0-2 3-1 3-3',
   tienda: 'M4 10v10h16V10M3 10l2-6h14l2 6ZM9 20v-6h6v6', fabrica: 'M3 21V10l6 4v-4l6 4V3h5v18Z', granja: 'M4 21V10l8-6 8 6v11ZM9 21v-6h6v6M9 15l6 6m0-6-6 6',
+  cedis: 'M2 21V9l10-5 10 5v12M6 21v-9h12v9M6 15h12M6 18h12', oficina: 'M5 21V3h9v18M14 9h5v12M3 21h18M8 7h3m-3 4h3m-3 4h3',
   equipo: 'M9 3h6v5H9zM3 16h6v5H3zM15 16h6v5h-6zM12 8v4M6 16v-4h12v4',
   inicio: 'M3 11.5 12 4l9 7.5M5.500 9.500V20h13V9.500M10 20v-5.500h4V20',
   sonido: 'M4 9.5v5h4l5 4v-13l-5 4ZM16.5 9a4 4 0 0 1 0 6M19 6.500a8 8 0 0 1 0 11', silencio: 'M4 9.5v5h4l5 4v-13l-5 4ZM16.5 9.500l5 5m0-5-5 5',

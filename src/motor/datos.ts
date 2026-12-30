@@ -1,5 +1,5 @@
 // Datos del juego. Todo el equilibrio económico se ajusta aquí.
-export type Tipo = 'granja' | 'fabrica' | 'taller' | 'tienda'
+export type Tipo = 'granja' | 'fabrica' | 'taller' | 'tienda' | 'cedis' | 'oficina'
 export type Depto = 'compra' | 'produccion' | 'venta' | 'publicidad'
 
 export interface Producto {
@@ -51,6 +51,25 @@ export const TIPOS: Record<Tipo, { nombre: string; costo: number; depto: number;
   fabrica: { nombre: 'Fábrica', costo: 3_200_000, depto: 300_000, nivel: 350_000, diario: 2500, diarioDepto: 200, vida: 240, deptos: ['compra', 'produccion', 'venta', 'publicidad'], texto: 'Convierte materias primas en productos para tus tiendas y para mayoristas de la región.' },
   taller: { nombre: 'Taller', costo: 220_000, depto: 10_000, nivel: 60_000, diario: 110, diarioDepto: 12, vida: 120, deptos: ['compra', 'produccion', 'venta', 'publicidad'], texto: 'Produce en pequeño para surtir tus tiendas y para venderles a abarrotes vecinos.' },
   granja: { nombre: 'Granja', costo: 1_800_000, depto: 200_000, nivel: 120_000, diario: 900, diarioDepto: 80, vida: 240, deptos: ['produccion', 'venta'], texto: 'Produce materias primas más baratas y mejores que las compradas.' },
+  cedis: { nombre: 'Centro de distribución', costo: 1_600_000, depto: 0, nivel: 0, diario: 900, diarioDepto: 0, vida: 240, deptos: [], texto: 'Los grandes proveedores entregan aquí camiones completos y tus propias camionetas surten a tus tiendas.' },
+  oficina: { nombre: 'Oficina corporativa', costo: 450_000, depto: 0, nivel: 0, diario: 350, diarioDepto: 0, vida: 120, deptos: [], texto: 'Reúne a la dirección y la administración. No vende: ordena la compañía y es indispensable para cotizar en Bolsa.' },
+}
+/** Desde cuántas tiendas se puede tener corporativo, centro de distribución y salir a Bolsa. */
+export const GRANDE = 10
+/** Centro de distribución: tiendas que surte, descuento por comprar camiones completos, flete que ahorra, y cuánto ayuda a tiendas de otra ciudad. */
+export const CEDIS = { tiendas: 25, precio: 0.08, /** parte del descuento que queda como ganancia; el resto se va en precios más bajos */ queda: 0.65, flete: 0.5, lejos: 0.5, fallas: 0.5 }
+/** Corporativo: personal y cuánto bajan el gasto central, la carga de los mandos y la merma. */
+export const OFICINA = { gente: 3, central: 0.2, carga: 0.12, merma: 0.1 }
+/** Pesos por UDI al empezar la partida (enero de 2025: cerca de 8.4); después sube con la inflación. */
+export const UDI = 8.4
+/** Máximo legal que una emisora simplificada puede colocar en acciones, en UDIS. */
+export const TOPE_SIMPLE = 1_250_000_000
+export const ACCIONES = 10_000_000
+export const MULTA = 60_000
+/** Las dos maneras de cotizar. `udis`, `minimo` y las figuras siguen la ley y el reglamento de la Bolsa; lo demás es del juego. */
+export const BOLSA = {
+  simple: { nombre: 'Emisora simplificada', figura: 'S.A.P.I.B. de C.V.', legal: 350_000, meses: 12, gobierno: 45_000, merma: 0.8, limpios: 2, udis: 0, minimo: 0, tope: 0.25, multiplo: 0.9, fijo: 300_000, comision: 0.04, aguanta: 2, consejo: 'un consejero independiente, un comité de prácticas societarias y auditor externo' },
+  clasica: { nombre: 'Oferta pública clásica', figura: 'S.A.B. de C.V.', legal: 900_000, meses: 24, gobierno: 110_000, merma: 0.7, limpios: 4, udis: 20_000_000, minimo: 0.15, tope: 0.49, multiplo: 1.15, fijo: 1_500_000, comision: 0.05, aguanta: 3, consejo: 'al menos una cuarta parte de consejeros independientes, comités de auditoría y de prácticas societarias, y auditor externo' },
 }
 /** Talleres que caben en un local rentado: inversión total en equipo y personas por nivel. */
 export const TALLER: Record<string, { nombre: string; inversion: number; gente: number }> = {
@@ -102,10 +121,11 @@ export const RENTA = 0.004
 export const DEPOSITO = 2
 
 // Personal
-export type Oficio = 'ventas' | 'encargado' | 'obrero' | 'campo'
+export type Oficio = 'ventas' | 'encargado' | 'obrero' | 'campo' | 'almacen' | 'admin'
 export const OFICIOS: Record<Oficio, { nombre: string; sueldo: number }> = {
   ventas: { nombre: 'Ventas', sueldo: 11_000 }, encargado: { nombre: 'Supervisión', sueldo: 15_000 },
   obrero: { nombre: 'Producción', sueldo: 12_500 }, campo: { nombre: 'Campo', sueldo: 10_800 },
+  almacen: { nombre: 'Almacén y reparto', sueldo: 12_000 }, admin: { nombre: 'Administración', sueldo: 14_000 },
 }
 /** Seguro social, aguinaldo y demás prestaciones sobre el sueldo. */
 export const CARGA = 0.25

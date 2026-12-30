@@ -1,0 +1,85 @@
+// Relaciones sentimentales en el trabajo. Las reglas son las mismas para cualquier pareja:
+// lo que importa es si hay evidencia y si una persona manda sobre la otra.
+import type { Empresa, Estado } from './motor'
+import type { Caso, Jefe, Opcion } from './conflictos'
+import * as R from './rh'
+import type { Ejecutivo, Empleado, Puesto } from './rh'
+import { sumar } from './estres'
+
+const RUMOR = ['Siempre llegan y se van al mismo tiempo', 'En el grupo de WhatsApp ya circulan bromas', 'Siempre piden el mismo turno y el mismo descanso', 'Alguien del equipo lo comentó, pero nadie ha visto nada']
+const PRUEBA = ['Un cliente vio que se besaban en la bodega en horas de trabajo', 'Lo confirmaron: son pareja y se cubren los turnos', 'Dejaron la caja sola para verse atrás, y quedó grabado en la cámara', 'Subieron una foto de pareja con el uniforme puesto']
+const pesos = (v: number) => '$' + Math.round(v).toLocaleString('es-MX')
+const gente = (g: Estado, id?: number) => g.rh.gente.find(q => q.id === id)
+type Alguien = { x: Empleado | Ejecutivo; q?: Empleado; pu?: Puesto }
+export const pareja = (g: Estado, c: Pick<Caso, 'a' | 'b' | 'pu' | 'nombre'>): [Alguien, Alguien] | null => {
+  const a = gente(g, c.a), b = gente(g, c.b), j = c.pu && g.rh.ej[c.pu]; if (!a) return null
+  if (b) return b.emp === a.emp ? [{ x: a, q: a }, { x: b, q: b }] : null
+  return j && j.nombre === c.nombre ? [{ x: a, q: a }, { x: j, pu: c.pu }] : null
+}
+/** Una persona está por encima de la otra. */
+export const jerarquia = (p: [Alguien, Alguien]) => !!p[1].pu || (p[0].q!.oficio === 'encargado') !== (p[1].q!.oficio === 'encargado')
+
+// ---------- Aparición ----------
+/** Arma el caso con quien se relaciona `a`, o null si no hay con quién. */
+export function crear(g: Estado, e: Empresa, a: Empleado, evid = R.dado(g) < 0.45): Omit<Caso, 'id' | 'dia'> | null {
+  const libre = (q: Empleado) => q !== a && !q.amor && !g.rh.casos.some(c => c.a === q.id || c.b === q.id), cerca = R.enEmpresa(g, e).filter(libre)
+  const area = e.tipo === 'tienda' ? 'comercial' : 'operaciones', mandos = ([`jef:${area}`, `ger:${area}`, area, `reg:${e.ci}`] as Puesto[]).filter(p => g.rh.ej[p])
+  if (mandos.length && (!cerca.length || R.dado(g) < 0.2)) { const pu = mandos[Math.floor(R.dado(g) * mandos.length)]; return armar(g, e, { a: a.id, pu, nombre: g.rh.ej[pu]!.nombre }, evid) }
+  return cerca.length ? armar(g, e, { a: a.id, b: cerca[Math.floor(R.dado(g) * cerca.length)].id }, evid) : null
+}
+function armar(g: Estado, e: Empresa, con: Pick<Caso, 'a' | 'b' | 'pu' | 'nombre'>, evid: boolean): Omit<Caso, 'id' | 'dia'> | null {
+  const p = pareja(g, con); if (!p) return null
+  const l = evid ? PRUEBA : RUMOR, [m, n] = [p[0].x.nombre, p[1].x.nombre], jefa = p[1].pu ? `${n} ocupa la ${R.datosPuesto(p[1].pu).nombre}` : jerarquia(p) ? `${p[0].q!.oficio === 'encargado' ? m : n} supervisa el local` : ''
+  return { tipo: 'romance', emp: e.id, justo: false, evid, ...con, txt: `${evid ? 'Hay evidencia de una relación' : 'Se rumora una relación'} entre ${m} y ${n}, de ${e.nombre}. ${l[Math.floor(R.dado(g) * l.length)]}.${jefa && ` ${jefa}: el equipo teme favoritismos.`}` }
+}
+/** Lo que no se resolvió vuelve a salir, ya con evidencia. */
+export function pendiente(g: Estado, q: Empleado): Omit<Caso, 'id' | 'dia'> | null {
+  const m = q.amor!, e = g.emp.find(x => x.id === q.emp)!, x = armar(g, e, { a: q.id, b: m.b, pu: m.pu, nombre: m.nombre }, true); delete q.amor; return x
+}
+
+// ---------- Opciones ----------
+/** Otra sucursal de la misma ciudad que tenga un puesto disponible. */
+function lugar(g: Estado, c: Caso) {
+  const e = g.emp.find(x => x.id === c.emp)!, falta = (f: Empresa) => R.necesita(g, f) - R.enEmpresa(g, f).length
+  return g.emp.filter(f => f.co === 0 && f !== e && f.ci === e.ci && R.oficioDe(f) === R.oficioDe(e) && falta(f) > 0).sort((x, y) => falta(y) - falta(x))[0]
+}
+const mueve = (p: [Alguien, Alguien]) => [p[1].q, p[0].q].find(q => q && q.oficio !== 'encargado')
+const reciente = (p: [Alguien, Alguien]) => (p[0].x.desde >= p[1].x.desde ? 0 : 1)
+const flojo = (p: [Alguien, Alguien]) => (p[0].x.hab <= p[1].x.hab ? 0 : 1)
+const exito = (g: Estado, c: Caso, jefe?: Jefe) => Math.min(0.9, (jefe ? 0.35 + 0.5 * (jefe.hab / 100) : 0.42 + 0.2 * (g.rh.clima / 100) + 0.13 * (g.rh.dir.energia / 100)) - (c.pu ? 0.08 : 0))
+export function opciones(g: Estado, c: Caso): Opcion[] {
+  const p = pareja(g, c), caja = g.co[0].caja; if (!p) return []
+  if (!c.evid) return [{ id: 'hablar', nombre: 'Hablar con ambas personas', efecto: 'Sin evidencia es lo único que procede. Les recuerdas las reglas del trabajo; si no funciona, el asunto volverá.', prob: exito(g, c) }]
+  const d = lugar(g, c), m = mueve(p), r = reciente(p), f = flojo(p), k = [0, 1].map(i => R.finiquito(g, p[i].x)), no = (v: number) => (caja < v ? 'No te alcanza para el finiquito.' : undefined)
+  const sale = (i: number, por: string): Opcion => ({ id: `sale${i}`, nombre: `Desvincular a ${p[i].x.nombre}`, efecto: `${por}. Firma su renuncia por conflicto de intereses: pagas ${pesos(k[i])} de finiquito, sin liquidación.`, peligro: true, no: no(k[i]) })
+  return [
+    { id: 'separar', nombre: 'Separar a la pareja de sucursal', efecto: d && m ? `${m.nombre} pasa a ${d.nombre}, donde hay un puesto disponible.` : 'Una de las dos personas pasa a otra sucursal.', no: !m ? 'Ninguna de las dos puede cambiar de sucursal.' : !d ? 'No hay un puesto disponible en otra sucursal de esta ciudad.' : undefined },
+    ...(r === f ? [sale(r, 'Es quien tiene menos antigüedad y también quien menos produce')] : [sale(r, 'Es quien tiene menos antigüedad'), sale(f, 'Es quien menos produce')]),
+    { id: 'ambos', nombre: 'Desvincular a ambas personas', efecto: `Dos renuncias por conflicto de intereses: pagas ${pesos(k[0] + k[1])} de finiquitos y quedan dos vacantes.`, peligro: true, no: no(k[0] + k[1]) },
+    { id: 'dejar', nombre: 'No hacer nada', efecto: 'El clima empeora, y volverá a pasar.' },
+  ]
+}
+
+// ---------- Decidir ----------
+function sale(g: Estado, p: Alguien) {
+  if (p.q) { const k = R.finiquito(g, p.q); R.salir(g, p.q, 'interes'); return k }
+  return R.salirDireccion(g, p.pu!)
+}
+/** Devuelve qué pasó y cuánto cambia el ánimo del equipo. */
+export function decidir(g: Estado, c: Caso, id: string, jefe?: Jefe): { t: string; ok: boolean; animo: number } | null {
+  const p = pareja(g, c); if (!p) return null
+  const a = p[0].q!, dos = `${p[0].x.nombre} y ${p[1].x.nombre}`, otra = (desde: number, mas: number) => { a.amor = { b: c.b, pu: c.pu, nombre: c.nombre, dia: g.dia + desde + Math.floor(R.dado(g) * mas) } }, peso = jerarquia(p) ? 1.4 : 1
+  if (id === 'hablar') { const ok = R.dado(g) < exito(g, c, jefe); if (!ok) otra(12, 25); return { t: ok ? `${dos} entendieron las reglas y el rumor se apagó.` : `${dos} lo negaron, pero el rumor sigue.`, ok, animo: ok ? 1 : -1 } }
+  if (id === 'dejar') { if (c.evid) otra(60, 60); else otra(12, 25); return { t: c.evid ? `Nadie hizo nada con ${dos}. El equipo habla de favoritismos y el ambiente empeora.` : `Nadie habló con ${dos} y el rumor creció.`, ok: false, animo: (c.evid ? -7 : -2) * peso } }
+  if (id === 'separar') { const m = mueve(p), d = lugar(g, c); if (!m || !d) return null; m.emp = d.id; return { t: `${m.nombre} pasó a ${d.nombre}. Siguen trabajando para ti, sin mezclar las cosas.`, ok: true, animo: 1 } }
+  if (id === 'ambos') { const k = sale(g, p[0]) + sale(g, p[1]); return { t: `${dos} firmaron su renuncia por conflicto de intereses. Pagaste ${pesos(k)} de finiquitos.`, ok: true, animo: -4 } }
+  const i = id === 'sale1' ? 1 : 0, va = p[i], queda = p[1 - i], k = sale(g, va); let mas = ''
+  // Quien se queda puede tomarlo mal.
+  if (queda.q) { queda.q.tenso = g.dia + 60; if (R.dado(g) < 0.25) { queda.q.seVa ??= g.dia + 5 + Math.floor(R.dado(g) * 20); mas = ` ${queda.x.nombre} lo tomó muy mal.` } } else sumar(queda.x, 12)
+  return { t: `${va.x.nombre} firmó su renuncia por conflicto de intereses. Pagaste ${pesos(k)} de finiquito.${mas}`, ok: true, animo: -2 }
+}
+/** Lo que haría alguien con criterio: hablar, separar y, si no hay lugar, que salga quien menos aporta. */
+export function sensata(g: Estado, c: Caso) {
+  const p = pareja(g, c); if (!c.evid || !p) return 'hablar'
+  const l = opciones(g, c).filter(o => !o.no).map(o => o.id); return ['separar', p[flojo(p)].pu ? '' : `sale${flojo(p)}`, `sale${reciente(p)}`].find(x => l.includes(x)) ?? 'dejar'
+}

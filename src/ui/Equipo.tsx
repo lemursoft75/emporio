@@ -94,7 +94,7 @@ function Nomina({ g, cambio, aviso, abrir }: Ctx) {
             : <div className="fila"><button onClick={() => { E.aumento(g, p, 0.05); cambio() }}>Subir sueldo 5 %</button>{p.oficio !== 'encargado' && <button onClick={() => { R.ascender(g, p); cambio(); aviso(`${p.nombre} ya supervisa ${e.nombre}.`) }}>Ascender a supervisor</button>}<button onClick={() => setAsk(true)}>Despedir</button></div>}</div>}</div> })}</div>
     {!r.gente.length && <p>Todavía no tienes empleados: solo estás tú.</p>}
     {es.length > 0 && (falta ?? es[0]) && <><h3>Contratar para {(falta ?? es[0]).nombre}</h3><Aspirantes g={g} cambio={cambio} aviso={aviso} e={falta ?? es[0]} />{es.length > 1 && <button onClick={() => abrir(falta ?? es[0])}>Ver {(falta ?? es[0]).nombre}</button>}</>}
-    {r.bajas.length > 0 && <><h3>Quiénes se fueron</h3><ul className="not">{r.bajas.slice(0, 12).map((b, i) => <li key={i}><small>{M.fecha(b.dia)}</small>{b.nombre}: {{ renuncia: 'renuncia', despido: 'despido', abandono: 'se fue sin avisar', causa: 'despido justificado' }[b.motivo]}, {plata(b.pago)}</li>)}</ul></>}
+    {r.bajas.length > 0 && <><h3>Quiénes se fueron</h3><ul className="not">{r.bajas.slice(0, 12).map((b, i) => <li key={i}><small>{M.fecha(b.dia)}</small>{b.nombre}: {{ renuncia: 'renuncia', despido: 'despido', abandono: 'se fue sin avisar', causa: 'despido justificado', interes: 'renuncia por conflicto de intereses' }[b.motivo]}, {plata(b.pago)}</li>)}</ul></>}
   </>
 }
 /** Gerencia y jefatura que se pueden crear debajo de este puesto. */

@@ -5,6 +5,7 @@ import * as S from '../src/motor/socios'
 import * as A from '../src/motor/asesor'
 import * as I from '../src/motor/incidentes'
 import * as E from '../src/motor/estres'
+import * as L from '../src/motor/romances'
 import * as C from '../src/motor/conflictos'
 import { administrar, administrarRed, jugar, obedecer } from './bot'
 import { CIUDADES, CONSUMO, P } from '../src/motor/datos'
@@ -351,4 +352,33 @@ describe('estrés y jerarquía', () => {
     const g = con(5); pon(g, 'comercial', 40); for (const q of ['dir', 'comercial'] as const) for (const s of E.salidas(g, q)) { if (!g.rh.ej.comercial) pon(g, 'comercial'); expect(s.no).toBeUndefined(); if (s.hacer) expect(s.hacer()).toBeTruthy(); else expect(E.contratarEn(g, s.ver!)).toBeTruthy(); correr(g, 2); cuadra(g) }
   })
   it('con diez tiendas pasas a la presidencia', () => { const g = con(9); correr(g, 30); expect(R.cargoDueno(g)).toBe('Dirección general'); expect(R.disponible(g, 'dg')).toBe(false); abrir(g, 'tienda', ['pan']); correr(g, 30); expect(R.cargoDueno(g)).toBe('Presidencia (CEO)'); expect(E.contratarEn(g, 'dg')).toBeTruthy(); cuadra(g) })
+})
+describe('relaciones entre empleados', () => {
+  const con = () => { const g = M.nuevaPartida('merida', 'X', 5); g.co[0].caja += 3e6; g.co[0].capital += 3e6; const e = abrir(g, 'tienda', ['pan', 'granos']), f = abrir(g, 'tienda', ['pan', 'granos']); R.contratarVarios(g, e, 3); g.dia = 400; const q = R.enEmpresa(g, e); q[0].desde = 10; q[1].desde = 200; q[0].hab = 30; q[1].hab = 70; return { g, e, f, q } }
+  const caso = (g: M.Estado, x: Partial<C.Caso>) => { const c = { id: ++g.rh.numCaso, tipo: 'romance', emp: g.emp.find(e => e.co === 0)!.id, a: g.rh.gente[0].id, dia: g.dia, txt: '', justo: false, ...x } as C.Caso; g.rh.casos.push(c); return c }
+  const ej = (g: M.Estado, p: R.Puesto) => { g.rh.ej[p] = { nombre: 'Jefe ' + p, foto: -1, hab: 60, sueldo: 20000, desde: 100, quejas: 0 } }
+  it('sin evidencia solo se habla; si no funciona, vuelve con evidencia', () => {
+    const { g, q } = con(); let volvio = false, sirvio = false
+    for (let s = 1; s < 30 && !(volvio && sirvio); s++) { g.rh.sem = s * 77; delete q[0].amor; const c = caso(g, { b: q[1].id, evid: false }); expect(C.opciones(g, c).map(o => o.id)).toEqual(['hablar']); expect(C.decidir(g, c, 'ambos')).toBeNull(); expect(C.decidir(g, c, 'hablar')).toBeTruthy(); expect(g.rh.casos).not.toContain(c); if (q[0].amor) { const x = L.pendiente(g, q[0])!; expect(x.evid).toBe(true); expect(x.b).toBe(q[1].id); volvio = true } else sirvio = true }
+    expect(volvio && sirvio).toBe(true); const c = caso(g, { b: q[1].id, evid: false }); correr(g, C.PLAZO); expect(g.rh.casos).not.toContain(c)
+  })
+  it('separar exige un puesto disponible en otra sucursal', () => {
+    const { g, e, f, q } = con(), c = caso(g, { b: q[1].id, evid: true }); R.contratarVarios(g, f, 6); expect(C.opciones(g, c)[0].no).toMatch(/puesto disponible/); expect(C.decidir(g, c, 'separar')).toBeNull(); expect(g.rh.casos).toContain(c)
+    for (const x of R.enEmpresa(g, f)) g.rh.gente.splice(g.rh.gente.indexOf(x), 1); g.rh.dueno = e.id; f.pot = 20000; R.ascender(g, q[1]); expect(C.decidir(g, c, 'separar')).toBeTruthy(); expect(q[0].emp).toBe(f.id); expect(q[1].emp).toBe(e.id)
+  })
+  it('desvincular paga solo el finiquito y se registra como renuncia por conflicto de intereses', () => {
+    const { g, q } = con(), c = caso(g, { b: q[1].id, evid: true }), o = C.opciones(g, c); expect(o.map(x => x.id)).toEqual(['separar', 'sale1', 'sale0', 'ambos', 'dejar']); expect(o[1].nombre).toContain(q[1].nombre); expect(o[2].nombre).toContain(q[0].nombre)
+    const k = R.finiquito(g, q[0]), caja = g.co[0].caja; expect(k).toBeLessThan(R.indemnizacion(g, q[0])); C.decidir(g, c, 'sale0'); expect(g.co[0].caja).toBeCloseTo(caja - k, 4); expect(g.rh.bajas[0]).toMatchObject({ nombre: q[0].nombre, motivo: 'interes', pago: k }); expect(g.rh.gente).toContain(q[1]); cuadra(g)
+    const h = con(), d = caso(h.g, { b: h.q[1].id, evid: true }); h.q[1].hab = 10; expect(C.opciones(h.g, d).length).toBe(4); const n = h.g.rh.gente.length; C.decidir(h.g, d, 'ambos'); expect(h.g.rh.gente.length).toBe(n - 2); cuadra(h.g)
+  })
+  it('no hacer nada empeora el clima, más si hay jerarquía, y vuelve a pasar', () => {
+    const { g, q } = con(), c0 = g.rh.clima; C.decidir(g, caso(g, { b: q[1].id, evid: true }), 'dejar'); const baja = c0 - g.rh.clima; expect(baja).toBeGreaterThan(3); expect(q[0].amor!.dia).toBeGreaterThanOrEqual(g.dia + 60); g.rh.clima = c0; R.ascender(g, q[0]); C.decidir(g, caso(g, { b: q[1].id, evid: true }), 'dejar'); expect(c0 - g.rh.clima).toBeGreaterThan(baja)
+  })
+  it('nadie resuelve su propio caso, y con un directivo también funciona', () => {
+    const { g, q } = con(); R.ascender(g, q[0]); const c = caso(g, { b: q[1].id, evid: true }); expect(C.responsable(g, c)).toBeNull(); ej(g, 'comercial'); expect(C.responsable(g, c)!.nombre).toBe('Jefe comercial'); const d = caso(g, { a: q[1].id, pu: 'comercial', nombre: 'Jefe comercial', evid: true }); expect(C.responsable(g, d)!.nombre).toBe(q[0].nombre); ej(g, 'rh'); expect(C.responsable(g, d)!.nombre).toBe('Jefe rh')
+    g.rh.casos = [d]; C.decidir(g, d, 'sale1'); expect(g.rh.ej.comercial).toBeUndefined(); expect(g.rh.bajas[0].nombre).toBe('Jefe comercial'); correr(g, 30); cuadra(g)
+  })
+  it('surgen entre personas del mismo nivel y de distinto nivel', () => {
+    const { g, e, q } = con(); R.ascender(g, q[0]); ej(g, 'comercial'); let igual = 0, distinto = 0, dire = 0; for (let i = 0; i < 200; i++) { const x = L.crear(g, e, q[i % 3])!; if (x.pu) dire++; else if (L.jerarquia(L.pareja(g, x)!)) distinto++; else igual++; expect(x.a).not.toBe(x.b) } expect(Math.min(igual, distinto, dire)).toBeGreaterThan(15)
+  })
 })

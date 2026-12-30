@@ -39,7 +39,7 @@ Una partida incluye las cuatro ciudades. `Estado.ciudad` es la que está en uso 
 
 ## Problemas del día a día
 
-`src/motor/conflictos.ts` reparte los casos (personal, proveedores, equipo y clientes) entre el dueño y sus gerentes; `src/motor/incidentes.ts` define los que no son del personal, sus efectos temporales y sus opciones. Las cifras son estimaciones adaptadas al juego.
+`src/motor/conflictos.ts` reparte los casos (personal, proveedores, equipo y clientes) entre el dueño y sus gerentes; `src/motor/romances.ts` define las relaciones entre empleados y `src/motor/incidentes.ts` los que no son del personal, sus efectos temporales y sus opciones. Las cifras son estimaciones adaptadas al juego.
 
 ## Estrés y jerarquía
 

@@ -16,9 +16,10 @@ export interface Ejecutivo extends Presion { nombre: string; foto: number; hab: 
 export interface Candidato { nombre: string; hab: number; pide: number }
 export interface Empleado extends Presion { id: number; nombre: string; oficio: Oficio; emp: number; sueldo: number; hab: number; desde: number
   /** días en que se le levantó un acta */ actas?: number[]; /** conflictos en los que ha participado */ inc?: number
-  /** último día que no viene */ ausente?: number; /** hasta cuándo sigue de malas */ tenso?: number; /** día en que se irá sin avisar */ seVa?: number }
+  /** último día que no viene */ ausente?: number; /** hasta cuándo sigue de malas */ tenso?: number; /** día en que se irá sin avisar */ seVa?: number
+  /** relación sin resolver y cuándo vuelve a dar problemas */ amor?: { b?: number; pu?: Puesto; nombre?: string; dia: number } }
 export interface Aspirante { nombre: string; hab: number; pide: number }
-export interface Baja { nombre: string; motivo: 'renuncia' | 'despido' | 'abandono' | 'causa'; pago: number; dia: number }
+export interface Baja { nombre: string; motivo: 'renuncia' | 'despido' | 'abandono' | 'causa' | 'interes'; pago: number; dia: number }
 export interface Dueno extends Presion {
   nombre: string; foto: number
   /** sueldo mensual fijado a mano; con `auto` se usa el sugerido */ sueldo: number; auto: boolean
@@ -282,6 +283,12 @@ export function capacitar(g: Estado, p: Puesto) {
 }
 export const igualar = (g: Estado, p: Puesto) => { const e = g.rh.ej[p]; if (e) { e.sueldo = Math.max(e.sueldo, sueldoMercado(g, p, e.hab)); e.quejas = 0 } }
 export const liquidacion = (e: Ejecutivo) => e.sueldo * 3
+/** Renuncia de un directivo: solo se paga el finiquito. */
+export function salirDireccion(g: Estado, p: Puesto) {
+  const e = g.rh.ej[p]; if (!e) return 0
+  const pago = finiquito(g, e); gasto(g, pago); delete g.rh.ej[p]; buscar(g, p)
+  g.rh.bajas.unshift({ nombre: e.nombre, motivo: 'interes', pago, dia: g.dia }); g.rh.bajas.length = Math.min(200, g.rh.bajas.length); return pago
+}
 export function despedir(g: Estado, p: Puesto) {
   const e = g.rh.ej[p]; if (!e) return
   pagar(g, liquidacion(e)); delete g.rh.ej[p]; g.rh.clima = Math.max(0, g.rh.clima - 4); buscar(g, p)

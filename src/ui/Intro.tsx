@@ -3,11 +3,8 @@ import type { Estado } from '../motor/motor'
 import { VerLogo } from './Logo'
 import { musicaEnEspera, musicaEncendida } from './Musica'
 
-/** Video de apertura: solo en la primera partida de cada dispositivo. */
-const CLAVE = 'emporio.intro', ARCHIVO = './inicio.mp4', LETRERO = 6.7
-let visto = false
-try { visto = localStorage.getItem(CLAVE) === '1' } catch { /* sin almacenamiento */ }
-export const introVista = () => visto
+/** Video de apertura: sale al empezar cada partida nueva y se puede saltar. */
+const ARCHIVO = './inicio.mp4', LETRERO = 6.7
 let carga: Promise<string> | null = null
 export const preparaIntro = () => carga ??= fetch(ARCHIVO).then(r => { if (!r.ok) throw 0; return r.blob() }).then(b => URL.createObjectURL(new Blob([b], { type: 'video/mp4' }))).catch(() => ARCHIVO)
 
@@ -15,7 +12,6 @@ export function Intro({ g, fin }: { g: Estado | null; fin: () => void }) {
   const v = useRef<HTMLVideoElement>(null), acaba = useRef(fin), [cierre, setCierre] = useState(false), [listo, setListo] = useState(false); acaba.current = fin
   useEffect(() => {
     let vivo = true; const e = v.current!, sale = () => { if (vivo) { vivo = false; acaba.current() } }
-    visto = true; try { localStorage.setItem(CLAVE, '1') } catch { /* sin almacenamiento */ }
     musicaEnEspera(true); e.muted = !musicaEncendida()
     // Si el video no arranca (sin conexión, formato no admitido), se entra al juego sin esperar más.
     const limite = setTimeout(() => { if (e.currentTime === 0) sale() }, 8000)

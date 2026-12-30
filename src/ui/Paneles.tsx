@@ -186,9 +186,9 @@ function Linea({ v }: { v: number[] }) {
 const Tabla = ({ f }: { f: [string, number, boolean?][] }) => <table><tbody>{f.map(([k, v, t]) => <tr key={k} className={t ? 'total' : ''}><th scope="row">{k}</th><td className={v < -0.5 ? 'mal' : ''}>{plata(v)}</td></tr>)}</tbody></table>
 function Salud({ g }: Pick<Ctx, 'g'>) {
   const h = g.co[0].hist.slice(-3), n = h.length; if (!n || !g.emp.some(e => e.co === 0)) return null
-  const m = (f: (l: Libro) => number) => h.reduce((a, x) => a + f(x.l), 0) / n, ventas = m(l => l.ventas), costo = m(l => l.costo), inv = h.reduce((a, x) => a + x.inv, 0) / n, neto = m(M.neta) + m(l => l.depreciacion)
+  const m = (f: (l: Libro) => number) => h.reduce((a, x) => a + f(x.l), 0) / n, ventas = m(l => l.ventas), costo = m(l => l.costo), inv = h.reduce((a, x) => a + x.inv, 0) / n, pago = M.pagoCredito(g), neto = m(M.neta) + m(l => l.depreciacion) - pago.capital
   if (ventas < 1) return null
-  const antes = neto + m(l => l.ejecutivos), margen = 1 - costo / ventas, fijos = m(l => l.nomina + l.renta + l.operacion + l.central + l.ejecutivos), meses = Math.floor(g.co[0].caja / Math.max(1, fijos))
+  const antes = neto + m(l => l.ejecutivos), margen = 1 - costo / ventas, fijos = m(l => l.nomina + l.renta + l.operacion + l.central + l.ejecutivos) + pago.interes + pago.capital, meses = Math.floor(g.co[0].caja / Math.max(1, fijos))
   const f: [string, string, boolean][] = [
     ['Margen bruto', pct(margen), margen >= 0.16], ['El inventario rota al mes', `${(costo / Math.max(1, inv)).toFixed(1)} veces`, costo / Math.max(1, inv) >= 1.3],
     ['Queda antes de sueldos de dirección', plata(antes), antes > 0], ['Queda para reinvertir y reserva', plata(neto), neto > 0], ['La caja cubre gastos fijos de', `${meses} ${meses === 1 ? 'mes' : 'meses'}`, meses >= 2]]
@@ -209,8 +209,9 @@ export function Finanzas({ g, cambio, aviso }: Ctx) {
     <Linea v={c.hist.map(h => h.patrimonio)} />
     <div className="cifras"><div><b>{corta(b.patrimonio)}</b><span>patrimonio</span></div><div><b>{corta(b.caja)}</b><span>caja</span></div><div><b>{corta(b.deuda)}</b><span>deuda</span></div></div>
     <Salud g={g} />
-    <h3>Crédito</h3><p>Interés del {pct(M.sede(g).interes * RH.efectos(g, 0).interes)} al año. {lim > 0 ? `El banco te presta hasta ${corta(lim)}.` : 'El banco presta a negocios con al menos un año de ventas y patrimonio.'}{lim > 0 && M.tiendasDe(g, 0).filter(M.rentable).length < 2 ? ' Con dos tiendas estables te prestaría más del doble.' : ''}</p>
-    <div className="fila"><button disabled={c.deuda >= lim} onClick={() => { const m = M.prestamo(g, 0, monto); cambio(); aviso(`Recibiste ${plata(m)}.`) }}>Pedir {corta(monto)}</button><button disabled={c.deuda < 1 || c.caja < 1} onClick={() => { const m = M.prestamo(g, 0, -monto); cambio(); aviso(`Pagaste ${plata(-m)}.`) }}>Pagar {corta(Math.min(monto, c.deuda || monto))}</button></div>
+    <h3>Crédito</h3><p>Interés del {pct(M.sede(g).interes * RH.efectos(g, 0).interes)} al año. {lim > 0 ? `El banco te presta hasta ${corta(lim)}${g.credito ? `, contando lo que ya debes: hoy puedes pedir ${corta(M.disponible(g, 0))}` : ''}.` : 'El banco presta a negocios con al menos un año de ventas y patrimonio.'}{lim > 0 && M.tiendasDe(g, 0).filter(M.rentable).length < 2 ? ' Con dos tiendas estables te prestaría más del doble.' : ''}</p>
+    <div className="fila"><button disabled={M.disponible(g, 0) < 1} onClick={() => { const m = M.prestamo(g, 0, monto); cambio(); aviso(`Recibiste ${plata(m)}.`) }}>Pedir {corta(monto)}</button><button disabled={c.deuda < 1 || c.caja < 1} onClick={() => { const m = M.prestamo(g, 0, -monto); cambio(); aviso(`Pagaste ${plata(-m)}.`) }}>Pagar {corta(Math.min(monto, c.deuda || monto))}</button></div>
+    {g.credito && <Arranque g={g} cambio={cambio} aviso={aviso} />}
     <Socio g={g} cambio={cambio} aviso={aviso} />
     <h3>Estados financieros</h3>
     <div className="seg">{['Resultados', 'Balance', 'Flujo de caja'].map((x, i) => <button key={x} aria-pressed={t === i} onClick={() => setT(i)}>{x}</button>)}</div>
@@ -219,6 +220,12 @@ export function Finanzas({ g, cambio, aviso }: Ctx) {
     {t === 1 && <Tabla f={[['Caja', b.caja], ['Existencias', b.inv], ['Terrenos, locales y depósitos', b.suelo], ['Edificios y equipo', b.obra], ['Activos', b.activos, true], ['Préstamos', b.deuda], ['Capital aportado', b.capital], ['Ganancias acumuladas', b.retenidas], ['Pasivo y patrimonio', b.deuda + b.capital + b.retenidas, true]]} />}
     {t === 2 && <Tabla f={[['Ganancia neta', n], ['Depreciación', l.depreciacion], ['Cambio en existencias', -s('dInv')], ['Flujo de operación', op, true], ['Inversión neta', -s('capex'), true], ['Préstamos netos', s('dDeuda'), true], ['Dueños: aportes menos pagos', s('dSocio'), true], ['Cambio en caja', s('dCaja'), true]]} />}
   </>
+}
+function Arranque({ g, cambio, aviso }: Pick<Ctx, 'g' | 'cambio' | 'aviso'>) {
+  const k = g.credito!, p = M.pagoCredito(g, Math.floor(g.dia / 30) + 1), caja = g.co[0].caja, abono = Math.min(k.saldo, 25_000), falta = k.gracia - Math.floor(g.dia / 30)
+  return <><h3>Crédito con el que empezaste</h3><dl><dt>Debes todavía</dt><dd>{plata(k.saldo)}</dd><dt>Interés al año</dt><dd>{pct(k.tasa)}</dd><dt>Próximo pago</dt><dd>{plata(p.interes + p.capital)}</dd>{falta > 0 && <><dt>Pago desde que acabe la gracia</dt><dd>{plata(k.cuota)}</dd></>}</dl>
+    <p className="nota">{falta > 0 ? `Te ${falta === 1 ? 'queda 1 mes' : `quedan ${falta} meses`} de gracia: solo pagas intereses. ` : ''}El pago sale de la caja cada fin de mes. Si adelantas, terminas antes y pagas menos intereses.</p>
+    <div className="fila"><button disabled={caja < abono} onClick={() => { const m = M.adelantar(g, abono); cambio(); aviso(`Adelantaste ${plata(m)}.`) }}>Adelantar {corta(abono)}</button>{k.saldo > abono && <button disabled={caja < k.saldo} onClick={() => { M.adelantar(g, k.saldo); cambio(); aviso('Crédito liquidado.') }}>Liquidar por {corta(k.saldo)}</button>}</div></>
 }
 function Socio({ g, cambio, aviso }: Pick<Ctx, 'g' | 'cambio' | 'aviso'>) {
   const s = g.soc.socio, caja = g.co[0].caja, k = SOC.costoAsesoria(g)

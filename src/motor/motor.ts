@@ -38,6 +38,8 @@ export interface Aviso { dia: number; txt: string; tono: 'bien' | 'mal' | 'info'
 type Mercados = Record<string, { d: number; v: number[]; pm: number }>
 /** Lo que es propio de cada ciudad. */
 export interface Plaza { mapa: Casilla[]; ev: Evento[]; mkt: Mercados }
+/** Crédito con el que empezó la compañía. `cuota` es el pago fijo mensual al terminar la gracia. */
+export interface Credito { monto: number; saldo: number; tasa: number; cuota: number; gracia: number }
 /** `ciudad` es la plaza en uso: su mapa, eventos y mercado están en `mapa`, `ev` y `mkt`; los de las demás esperan en `plazas`. */
 export interface Estado {
   v: 2; semilla: number; ciudad: string; dia: number; pl: number
@@ -47,6 +49,7 @@ export interface Estado {
   mapa: Casilla[]; emp: Empresa[]; co: Compania[]; sig: number
   ev: Evento[]; avisos: Aviso[]; hechas: string[]
   mkt: Mercados
+  credito: Credito | null
   fin: null | 'quiebra'; gano: boolean
   rh: RH.Equipo
   soc: SOC.Sociedad
@@ -121,16 +124,23 @@ const mercados = (pl: number): Mercados => Object.fromEntries(D.CONSUMO.map(p =>
 export function crearPlazas(g: Estado) {
   D.CIUDADES.forEach((c, i) => { if (c.id !== g.ciudad) g.plazas[c.id] ??= { mapa: crearMapa({ semilla: (g.semilla ^ ((i + 1) * 0x9e3779b1)) | 0 }, c.borde), ev: [], mkt: mercados(g.pl) } })
 }
-export function nuevaPartida(ciudadId: string, nombre: string, semilla = 1, director = 'Dirección general', foto = 0): Estado {
+/** Condiciones del crédito para emprender según la parte que pone el dueño. */
+export function creditoInicial(ci: Ciudad, propio: number): Credito | null {
+  const o = D.ORIGEN.find(q => q.propio === propio) ?? D.ORIGEN[0], monto = Math.round(ci.capital * (1 - o.propio)); if (monto <= 0) return null
+  const tasa = ci.interes + o.extra, i = tasa / 12, { meses, gracia } = D.CREDITO
+  return { monto, saldo: monto, tasa, gracia, cuota: Math.ceil((monto * i) / (1 - (1 + i) ** (gracia - meses))) }
+}
+export function nuevaPartida(ciudadId: string, nombre: string, semilla = 1, director = 'Dirección general', foto = 0, propio = 1): Estado {
   const s = { semilla }
   const ci = D.CIUDADES.find(c => c.id === ciudadId)!, mapa = crearMapa(s, ci.borde)
   const g: Estado = {
     v: 2, semilla: s.semilla, ciudad: ciudadId, dia: 0, pl: 1, sede: ciudadId, abiertas: [ciudadId], plazas: {}, mapa, emp: [], sig: 1,
     co: [nuevaCo(0, nombre, '#e5246f', ci.capital), nuevaCo(1, 'Grupo Altamar', '#f08a00', ci.rival.capital)],
-    ev: [], avisos: [], hechas: [], mkt: mercados(1), fin: null, gano: false, rh: RH.equipoNuevo(director, foto), soc: SOC.sociedadNueva(),
+    ev: [], avisos: [], hechas: [], mkt: mercados(1), fin: null, gano: false, rh: RH.equipoNuevo(director, foto), soc: SOC.sociedadNueva(), credito: creditoInicial(ci, propio),
   }
+  if (g.credito) g.co[0].capital -= g.credito.monto
   crearPlazas(g)
-  avisar(g, `Bienvenido a ${ciudad(g).nombre}. Tienes ${ci.capital / 1000} mil pesos: renta un local (edificios con letrero) para abrir tu primera tienda.`, 'info')
+  avisar(g, `Bienvenido a ${ciudad(g).nombre}. Tienes ${ci.capital / 1000} mil pesos${g.credito ? `, ${g.credito.monto === ci.capital ? 'todos' : g.credito.monto / 1000 + ' mil'} prestados` : ''}: renta un local (edificios con letrero) para abrir tu primera tienda.`, 'info')
   return g
 }
 export function avisar(g: Estado, txt: string, tono: Aviso['tono']) {
@@ -188,13 +198,29 @@ export function balance(g: Estado, co: number) {
   const c = g.co[co], inv = inventario(g, co); let suelo = 0, obra = 0
   for (const e of g.emp) if (e.co === co) { suelo += e.suelo; obra += e.obra - e.dep }
   const activos = c.caja + inv + suelo + obra
-  return { caja: c.caja, inv, suelo, obra, activos, deuda: c.deuda, capital: c.capital, retenidas: c.retenidas + neta(c.l), patrimonio: activos - c.deuda }
+  const deuda = c.deuda + (co === 0 ? g.credito?.saldo ?? 0 : 0)
+  return { caja: c.caja, inv, suelo, obra, activos, deuda, capital: c.capital, retenidas: c.retenidas + neta(c.l), patrimonio: activos - deuda }
 }
 /** El banco pide un año de ventas; con dos tiendas que ganan presta completo, antes solo una parte. */
 export const limiteCredito = (g: Estado, co: number) => g.co[co].hist.filter(h => h.l.ventas > 0).length < 12 ? 0 : Math.max(0, Math.floor(balance(g, co).patrimonio * RH.efectos(g, co).credito * (tiendasDe(g, co).filter(rentable).length >= 2 ? 1 : 0.4) / 10_000) * 10_000)
+/** Lo que el banco todavía te prestaría, descontando todo lo que ya debes. */
+export const disponible = (g: Estado, co: number) => Math.max(0, limiteCredito(g, co) - balance(g, co).deuda)
+/** Interés y capital que toca pagar este mes del crédito para emprender. */
+export function pagoCredito(g: Estado, mes = Math.floor(g.dia / 30)) {
+  const k = g.credito; if (!k || k.saldo <= 0) return { interes: 0, capital: 0 }
+  const interes = (k.saldo * k.tasa) / 12; return { interes, capital: mes <= k.gracia ? 0 : Math.min(k.saldo, k.cuota - interes) }
+}
+function abonar(g: Estado, m: number) {
+  const k = g.credito!, c = g.co[0]; k.saldo -= m; c.caja -= m; c.deudaMes -= m
+  if (k.saldo < 0.5) { c.caja -= k.saldo; c.deudaMes -= k.saldo; g.credito = null; avisar(g, 'Terminaste de pagar el crédito con el que empezaste. La compañía ya no le debe a nadie ese dinero.', 'bien') }
+}
+/** Pago adelantado: baja la deuda y el crédito termina antes. */
+export function adelantar(g: Estado, monto: number) {
+  const m = Math.min(monto, g.credito?.saldo ?? 0, Math.max(0, g.co[0].caja)); if (m > 0) abonar(g, m); return Math.max(0, m)
+}
 export function prestamo(g: Estado, co: number, monto: number) {
   const c = g.co[co]
-  const m = monto > 0 ? Math.min(monto, limiteCredito(g, co) - c.deuda) : -Math.min(-monto, c.deuda, Math.max(0, c.caja))
+  const m = monto > 0 ? Math.min(monto, disponible(g, co)) : -Math.min(-monto, c.deuda, Math.max(0, c.caja))
   if (monto > 0 && m <= 0) return 0
   c.deuda += m; c.caja += m; c.deudaMes += m; return m
 }
@@ -579,6 +605,11 @@ function cierreMes(g: Estado) {
   }
   for (const c of g.co) {
     const i = (c.deuda * ci.interes * RH.efectos(g, c.id).interes) / 12; c.caja -= i; c.l.interes += i
+    if (c.id === 0 && g.credito) {
+      const mes = g.dia / 30, k = pagoCredito(g, mes); c.caja -= k.interes; c.l.interes += k.interes
+      if (mes === g.credito.gracia) avisar(g, `Termina la gracia de tu crédito: desde el próximo mes pagas ${g.credito.cuota.toLocaleString('es-MX')} pesos.`, 'info')
+      if (k.capital > 0) abonar(g, k.capital)
+    }
     let base = neta(c.l)
     if (base > 0) { const usa = Math.min(base, c.perdidas); c.perdidas -= usa; base -= usa; const chico = Math.min(base, D.IMPUESTO_CHICO.hasta * g.pl), t = chico * D.IMPUESTO_CHICO.tasa + (base - chico) * D.IMPUESTO; c.caja -= t; c.l.impuesto += t }
     else c.perdidas -= base

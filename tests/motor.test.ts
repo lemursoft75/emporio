@@ -194,3 +194,19 @@ describe('diez direcciones', () => {
     expect(costo().precio).toBeLessThan(a.precio * 0.99); expect(costo().flete).toBeLessThan(a.flete * 0.8); expect(R.merma(g, e)).toBeLessThan(m); correr(g, 60); cuadra(g)
   })
 })
+describe('crédito para emprender', () => {
+  it('todas las opciones empiezan con el mismo dinero y el balance cuadra', () => {
+    for (const c of CIUDADES) for (const p of [1, 0.5, 0.2, 0]) { const g = M.nuevaPartida(c.id, 'X', 5, 'X', 0, p); expect(g.co[0].caja).toBe(c.capital); expect(g.co[0].capital).toBeCloseTo(c.capital * p, 0); expect(M.balance(g, 0).patrimonio).toBeCloseTo(c.capital * p, 0); cuadra(g) }
+  })
+  it('seis meses de gracia, cuota fija y se liquida a los cinco años', () => {
+    const g = M.nuevaPartida('merida', 'X', 5, 'X', 0, 0), { monto, cuota } = g.credito!; g.co[0].caja += 5e6; g.co[0].capital += 5e6; correr(g, 180); expect(g.credito!.saldo).toBe(monto)
+    correr(g, 30); expect(monto - g.credito!.saldo).toBeCloseTo(cuota - (monto * 0.17) / 12, 0); const h = g.co[0].hist.at(-1)!; expect(h.neta + h.l.depreciacion - h.dInv - h.capex + h.dDeuda + h.dSocio).toBeCloseTo(h.dCaja, 0)
+    correr(g, 52 * 30); expect(g.credito).not.toBeNull(); correr(g, 30); expect(g.credito).toBeNull(); cuadra(g)
+  })
+  it('adelantar no crea ni pierde dinero, y no deja pagar de más', () => {
+    const g = M.nuevaPartida('merida', 'X', 5, 'X', 0, 0.5), p = M.balance(g, 0).patrimonio; expect(M.adelantar(g, 25_000)).toBe(25_000); expect(g.credito!.saldo).toBe(225_000); M.adelantar(g, 1e9); expect(g.credito).toBeNull(); expect(M.balance(g, 0).patrimonio).toBeCloseTo(p, 4); expect(g.co[0].caja).toBe(250_000); cuadra(g)
+  })
+  it('en Mérida, con todo prestado y 15,000 de sueldo, un negocio bien llevado no quiebra', () => {
+    for (const s of [3, 8, 21]) { const g = M.nuevaPartida('merida', 'X', s, 'X', 0, 0), l = M.sitio(g, 'tienda')!, e = M.construir(g, 0, 'tienda', l.x, l.y, ['refresco', 'pan', 'embutidos'])!; R.contratarVarios(g, e, 1); g.rh.reponer = true; g.rh.dir.auto = false; g.rh.dir.sueldo = 15_000; correr(g, 1800); expect(g.fin).toBeFalsy(); expect(g.credito).toBeNull(); cuadra(g) }
+  })
+})

@@ -23,14 +23,14 @@ export function administrar(g: M.Estado, socio: boolean, deuda = false, construy
   if (!construye) return
   const s = M.sitio(g, 'tienda'); if (!s) return
   const ps = M.surtido(g); let k = M.costoTotal(g, 'tienda', s.x, s.y, ps) + (es().length ? 110_000 : 60_000) * g.pl * (es().length ? M.ciudad(g).inversion : 0.5)
-  if (deuda && es().filter(M.rentable).length >= 2 && sano && es().length && trim * 14 > k && c.caja < k && c.caja + M.limiteCredito(g, 0) - c.deuda > k) M.prestamo(g, 0, k - c.caja + 1)
+  if (deuda && es().filter(M.rentable).length >= 2 && sano && es().length && trim * 14 > k && c.caja < k && c.caja + M.disponible(g, 0) > k) M.prestamo(g, 0, k - c.caja + 1)
   const nueva = es().some(e => e.hist.length < 2) && es().length > 3
   if (sano && !nueva && c.caja > k) { M.construir(g, 0, 'tienda', s.x, s.y, ps); return }
   for (const e of es()) e.u.forEach((u, i) => { if (u?.t === 'venta' && u.nv < 3 && c.caja > M.costoNivel(g, 'tienda', u) + 130_000 * g.pl) M.mejorar(g, e, i) })
 }
 /** Año en que llega a 10 tiendas con ganancias. */
-export function jugar(ciudad: string, semilla: number, socio: boolean, deuda = false, anos = 20) {
-  const g = M.nuevaPartida(ciudad, 'x', semilla), hitos: Record<number, number> = {}
+export function jugar(ciudad: string, semilla: number, socio: boolean, deuda = false, anos = 20, propio = 1) {
+  const g = M.nuevaPartida(ciudad, 'x', semilla, 'X', 0, propio), hitos: Record<number, number> = {}
   for (let d = 0; d < anos * 360 && !g.fin; d++) {
     if (d % 15 === 0) administrar(g, socio, deuda); M.dia(g)
     const n = g.emp.filter(e => e.co === 0 && e.tipo === 'tienda' && M.rentable(e)).length; for (let k = 1; k <= n; k++) hitos[k] ??= +(d / 360).toFixed(1)

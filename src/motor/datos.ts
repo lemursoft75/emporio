@@ -84,6 +84,13 @@ export const CAJA_FABRICA = 10_000_000
 export const TIENDAS_FABRICA = 10
 export const MESES_SOCIO = 36
 export const META = 100_000_000
+/** Crédito para emprender: cuánto pones tú y cuántos puntos sube el interés de la plaza. */
+export const ORIGEN = [
+  { propio: 1, extra: 0, nombre: 'Todo es tuyo' }, { propio: 0.5, extra: 0.03, nombre: 'La mitad es tuya' },
+  { propio: 0.2, extra: 0.05, nombre: 'Pones una quinta parte' }, { propio: 0, extra: 0.07, nombre: 'Todo es prestado' },
+]
+/** Meses del crédito para emprender; en los primeros, de gracia, solo se pagan intereses. */
+export const CREDITO = { meses: 60, gracia: 6 }
 /** Renta mensual como parte del valor del local, y meses de depósito. */
 export const RENTA = 0.004
 export const DEPOSITO = 2

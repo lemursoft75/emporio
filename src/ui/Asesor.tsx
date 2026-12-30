@@ -1,0 +1,21 @@
+import { useState } from 'react'
+import { indicadores, omitir, type Consejo, type Destino } from '../motor/asesor'
+import * as M from '../motor/motor'
+import type { Estado } from '../motor/motor'
+import { corta, pct } from './util'
+
+export type Fallo = Record<string, string>
+/** Consejos con el juego en pausa. */
+export function Consejos({ g, lista, hechos, cambio, ir, seguir }: { g: Estado; lista: Consejo[]; hechos: Fallo; cambio: () => void; ir: (d: Destino, id: string) => void; seguir: () => void }) {
+  const [, otra] = useState(0), pon = (id: string, t: string) => { hechos[id] = t; otra(n => n + 1); cambio() }, faltan = lista.filter(c => !hechos[c.id]).length
+  return <div className="velo"><div className="consejos" role="dialog" aria-modal="true" aria-labelledby="t-consejos"><h2 id="t-consejos">{lista.length === 1 ? 'Un consejo' : `${lista.length} consejos`}</h2><p className="nota">{M.fecha(g.dia)}. El juego está en pausa.</p>
+    {lista.map(c => <section key={c.id} className={hechos[c.id] ? 'visto' : ''}><h3>{c.titulo}</h3>
+      {hechos[c.id] ? <p role="status">{hechos[c.id]}</p> : <><p>{c.texto}</p>{c.accion && <p className="hara">Si aceptas: {c.accion.replace(/^./, l => l.toLowerCase())}.</p>}<div className="fila"><button className="acepta" onClick={() => { if (c.ir) return ir(c.ir, c.id); const t = c.hacer!(); if (t) omitir(g, c.id); pon(c.id, t ?? 'Ya no se pudo: cambió la situación.') }}>Aceptar</button><button onClick={() => { omitir(g, c.id); pon(c.id, 'Omitido.') }}>Omitir</button></div></>}</section>)}
+    <button className={faltan ? 'todo' : 'principal'} onClick={() => { for (const c of lista) if (!hechos[c.id]) omitir(g, c.id); seguir() }}>{faltan === 0 ? 'Seguir jugando' : lista.length === 1 ? 'Omitir y seguir jugando' : 'Omitir lo demás y seguir jugando'}</button></div></div>
+}
+export function Tablero({ g }: { g: Estado }) {
+  const i = indicadores(g)
+  return <dl className="tablero" aria-label="Indicadores del mes">
+    <div><dt>Ventas {i.mes}</dt><dd>{corta(i.ventas)}</dd></div><div><dt>Proyección {i.mesProyeccion}</dt><dd>{corta(i.proyeccion)}</dd></div><div><dt>Utilidad neta</dt><dd className={i.neta < -0.5 ? 'mal' : ''}>{corta(i.neta)}</dd></div>
+    <div><dt>Empleados</dt><dd>{i.empleados}</dd></div><div><dt>Vacantes</dt><dd className={i.vacantes ? 'mal' : ''}>{i.vacantes} de {i.plantilla}</dd></div><div><dt>Merma</dt><dd>{corta(i.merma)}{i.ventas > 0 && <small> {pct(i.mermaPct)}</small>}</dd></div></dl>
+}

@@ -1,4 +1,5 @@
 // "Gran administrador": juega bien, sin trampas, para calibrar el ritmo.
+import * as A from '../src/motor/asesor'
 import * as M from '../src/motor/motor'
 import * as R from '../src/motor/rh'
 import * as S from '../src/motor/socios'
@@ -45,4 +46,18 @@ export function administrarRed(g: M.Estado, deuda = false, regional = true) {
   if (falta && g.abiertas.every(id => mias(id) >= 3) && c.caja > M.costoPlaza(g, falta) + 520_000 * M.ciudadId(falta).inversion * g.pl) M.abrirPlaza(g, falta)
   M.ir(g, [...g.abiertas].sort((a, b) => mias(a) - mias(b))[0]); administrar(g, false, deuda, !(falta && g.abiertas.every(id => mias(id) >= 5)))
   if (regional) for (const p of g.rh.abiertos) if (p.startsWith('reg:') && c.caja > 60_000) R.contratar(g, p, 1)
+}
+/** Persona que solo hace lo que el asesor le dice, y acepta todo. */
+export function obedecer(ciudad: string, semilla: number, modo: A.Modo, anos: number, propio = 0.5, cuenta: Record<string, number> = {}) {
+  const g = M.nuevaPartida(ciudad, 'x', semilla, 'X', 0, propio); g.modo = modo
+  const atiende = () => { for (const c of A.consejos(g)) {
+    cuenta[c.id] = (cuenta[c.id] ?? 0) + 1; if (c.hacer) { if (c.hacer()) A.omitir(g, c.id); continue }
+    const d = c.ir!; if (d.t === 'terreno') M.en(g, d.ci, () => M.construir(g, 0, d.tipo, d.x, d.y, d.ps))
+    else if (d.t === 'panel' && d.panel === 'plaza') M.abrirPlaza(g, d.ci!)
+    else if (d.t === 'panel' && d.panel === 'equipo') for (const p of g.rh.abiertos) R.contratar(g, p, 1)
+    else if (d.t === 'panel' && c.id === 'socio' && S.buscarSocio(g)) S.aceptar(g, 0)
+  } }
+  atiende(); for (const e of g.emp.filter(q => q.co === 0)) R.contratarVarios(g, e, 1)
+  for (let i = 0; i < anos * 360 && !g.fin; i++) { M.dia(g); if (A.tocaConsejo(g)) atiende() }
+  return g
 }

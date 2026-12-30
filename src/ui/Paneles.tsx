@@ -4,6 +4,7 @@ import type { Depto, Tipo } from '../motor/datos'
 import * as M from '../motor/motor'
 import type { Empresa, Estado, Libro, Unidad } from '../motor/motor'
 import * as RH from '../motor/rh'
+import { MODOS, modoDe } from '../motor/asesor'
 import * as SOC from '../motor/socios'
 import { Glifo, Icono } from './iconos'
 import { corta, num, pct, plata, precio } from './util'
@@ -31,10 +32,10 @@ export function Plaza({ g, cambio, aviso, cerrar }: Ctx) {
 }
 
 // ---------- Terreno o local ----------
-export function Terreno({ x, y, ...c }: Ctx & { x: number; y: number }) {
+export function Terreno({ x, y, ini, ...c }: Ctx & { x: number; y: number; ini?: { tipo: Tipo; ps: string[] } }) {
   const { g } = c, t = g.mapa[M.idx(x, y)], ci = M.ciudad(g), renta = M.seRenta(g, x, y)
   const tipos = (['tienda', 'taller', 'fabrica', 'granja'] as Tipo[]).filter(k => M.permitido(g, k, x, y))
-  const [tipo, setTipo] = useState<Tipo | undefined>(tipos[0]), [ps, setPs] = useState<string[]>([])
+  const [tipo, setTipo] = useState<Tipo | undefined>(ini && tipos.includes(ini.tipo) ? ini.tipo : tipos[0]), [ps, setPs] = useState<string[]>(ini?.ps ?? [])
   if (!tipos.length || !tipo || !tipos.includes(tipo)) {
     const n = { agua: ci.borde === 'rio' ? 'Río' : 'Mar', selva: 'Selva', via: 'Calle', edificio: 'Edificio sin locales libres', parque: 'Parque', puerto: ci.llegada.replace(/^./, l => l.toUpperCase()), lote: 'Terreno', campo: 'Campo' }[t.t]
     return <><h2>{n}</h2><p>{t.t === 'puerto' ? 'Aquí llega la mercancía de los mayoristas. Cuanto más cerca estés, menos pagas de flete.' : 'Aquí no puedes abrir nada. Busca un edificio con letrero rosa para rentar un local.'}</p></>
@@ -234,8 +235,9 @@ function Socio({ g, cambio, aviso }: Pick<Ctx, 'g' | 'cambio' | 'aviso'>) {
     {g.soc.ofertas ? <div className="cands">{g.soc.ofertas.map((o, i) => <div key={o.nombre}><div><b>{o.nombre}</b><small>Pone {corta(o.pone)} por {Math.round(o.pct * 100)} % · {o.texto}</small></div><button onClick={() => { SOC.aceptar(g, i); cambio(); aviso(`${o.nombre} ya es tu socio.`) }}>Aceptar</button></div>)}<button onClick={() => { g.soc.ofertas = null; cambio() }}>Rechazar todas</button></div>
       : <button disabled={!SOC.listo(g) || caja < k} onClick={() => { SOC.buscarSocio(g); cambio() }}>Presentar la compañía por {corta(k)}</button>}</>
 }
-export function Objetivos({ g, salir, eliminar }: Ctx & { salir: () => void; eliminar: () => void }) {
+export function Objetivos({ g, cambio, salir, eliminar, pedir }: Ctx & { salir: () => void; eliminar: () => void; pedir: () => void }) {
   return <><h2>Objetivos</h2><ol className="obj">{M.MISIONES.map(m => <li key={m.id} className={g.hechas.includes(m.id) ? 'hecho' : ''}>{m.txt}</li>)}</ol>
+    <h3>Consejos</h3><div className="seg chico">{MODOS.map(m => <button key={m.id} aria-pressed={g.modo === m.id} onClick={() => { g.modo = m.id; cambio() }}>{m.nombre}</button>)}</div><p className="nota">{modoDe(g).texto}. El juego se pausa para que los leas.</p><button onClick={pedir}>Pedir consejo ahora</button>
     <h3>Noticias</h3><ul className="not">{g.avisos.slice(0, 14).map((a, i) => <li key={i} className={a.tono}><small>{M.fecha(a.dia)}</small>{a.txt}</li>)}</ul>
     <div className="pie"><div className="fila"><button onClick={salir}>Guardar y salir al inicio</button><button className="borrar" onClick={eliminar}>Eliminar partida</button></div></div></>
 }

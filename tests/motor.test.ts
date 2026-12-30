@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest'
 import * as M from '../src/motor/motor'
 import * as R from '../src/motor/rh'
 import * as S from '../src/motor/socios'
-import { administrar, administrarRed, jugar } from './bot'
+import * as A from '../src/motor/asesor'
+import { administrar, administrarRed, jugar, obedecer } from './bot'
 import { CIUDADES, CONSUMO, P } from '../src/motor/datos'
 
 const cuadra = (g: M.Estado) => { for (const c of g.co) { const b = M.balance(g, c.id); expect(Math.abs(b.activos - b.deuda - b.capital - b.retenidas)).toBeLessThan(1) } }
@@ -214,4 +215,22 @@ it('el banco pide reserva para abrir algo más, y deja de pedirla al liquidar', 
   const g = M.nuevaPartida('merida', 'X', 5, 'X', 0, 0), s = M.sitio(g, 'tienda')!, k = M.costoTotal(g, 'tienda', s.x, s.y, ['pan']), r = M.reservaBanco(g); expect(r).toBe(g.credito!.cuota * 3); expect(g.credito!.tasa).toBeCloseTo(0.24)
   g.co[0].caja = k + r - 1; expect(M.construir(g, 0, 'tienda', s.x, s.y, ['pan'])).toBeNull(); g.co[0].caja = k + r; expect(M.construir(g, 0, 'tienda', s.x, s.y, ['pan'])).not.toBeNull()
   delete g.credito!.reserva; expect(M.reservaBanco(g)).toBe(0); g.credito = null; expect(M.reservaBanco(g)).toBe(0)
+})
+describe('asesor e indicadores', () => {
+  it('cada modo aconseja con su frecuencia', () => {
+    for (const [modo, n] of [['aprendiz', 12], ['intermedio', 4], ['avanzado', 2], ['experto', 1]] as const) { const g = M.nuevaPartida('merida', 'X', 5); g.modo = modo; let k = 0; for (let i = 0; i < 360; i++) { M.dia(g); if (A.tocaConsejo(g)) k++ } expect(k).toBe(n) }
+  })
+  it('pedir consejos no cambia la partida', () => {
+    const { g } = jugar('cancun', 77, false, false, 3, 0.5), a = JSON.stringify(g); for (const m of A.MODOS) { g.modo = m.id; const l = A.consejos(g); expect(l.length).toBeGreaterThan(0); for (const c of l) expect(!!c.hacer !== !!c.ir).toBe(true) } g.modo = 'aprendiz'; expect(JSON.stringify(g)).toBe(a); A.indicadores(g); expect(JSON.stringify(g)).toBe(a)
+  })
+  it('lo omitido no vuelve en tres meses, salvo lo urgente', () => {
+    const g = M.nuevaPartida('merida', 'X', 5), e = abrir(g, 'tienda', ['pan', 'granos']); correr(g, 30); R.enEmpresa(g, e).forEach(q => { q.oficio = 'ventas' }); g.rh.dueno = 0; const tiene = () => A.consejos(g, 99).some(c => c.id === 'encargado'); expect(tiene()).toBe(true); A.omitir(g, 'encargado'); expect(tiene()).toBe(false); g.dia += 90; expect(tiene()).toBe(true)
+  })
+  it('quien acepta todo no quiebra, crece y su balance cuadra', () => {
+    for (const c of ['merida', 'villahermosa', 'cancun', 'campeche']) for (const s of [77, 231]) { const g = obedecer(c, s, 'aprendiz', 6); expect(g.fin).toBeFalsy(); expect(g.emp.filter(e => e.co === 0).length).toBeGreaterThanOrEqual(2); cuadra(g) }
+  }, 30000)
+  it('los indicadores coinciden con el cierre del mes', () => {
+    const g = M.nuevaPartida('merida', 'X', 5, 'X', 0, 0.5); abrir(g, 'tienda', ['pan', 'embutidos']); correr(g, 119); const i = A.indicadores(g); M.dia(g); const h = g.co[0].hist.at(-1)!, j = A.indicadores(g)
+    expect(i.proyeccion / h.l.ventas).toBeCloseTo(1, 1); expect(j.ventas).toBe(h.l.ventas); expect(j.neta).toBe(h.neta); expect(j.mes).toBe('abr'); expect(Math.abs(i.neta - h.neta)).toBeLessThan(h.l.ventas * 0.02); expect(h.merma!).toBeGreaterThan(0); expect(h.merma!).toBeLessThan(h.l.operacion); expect(j.mermaPct).toBeLessThan(0.05); expect(g.merma).toBe(0)
+  })
 })

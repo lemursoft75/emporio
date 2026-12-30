@@ -1,5 +1,6 @@
 import * as D from './datos'
 import type { Ciudad, Depto, Tipo } from './datos'
+import type { Modo } from './asesor'
 import * as RH from './rh'
 import * as SOC from './socios'
 const { P } = D
@@ -25,7 +26,7 @@ export interface Empresa {
   mes: Cuentas; hist: number[]
 }
 export interface Libro { ventas: number; costo: number; nomina: number; renta: number; operacion: number; central: number; ejecutivos: number; personal: number; publicidad: number; depreciacion: number; interes: number; impuesto: number; otros: number }
-export interface Mes { mes: number; l: Libro; neta: number; caja: number; inv: number; fijo: number; deuda: number; patrimonio: number; dCaja: number; dInv: number; capex: number; dDeuda: number; dSocio: number }
+export interface Mes { mes: number; l: Libro; neta: number; caja: number; inv: number; fijo: number; deuda: number; patrimonio: number; dCaja: number; dInv: number; capex: number; dDeuda: number; dSocio: number; merma?: number }
 export interface Compania {
   id: number; nombre: string; color: string; caja: number; deuda: number; capital: number; retenidas: number
   l: Libro; hist: Mes[]; marca: Record<string, number>; perdidas: number; rojo: number
@@ -50,6 +51,9 @@ export interface Estado {
   ev: Evento[]; avisos: Aviso[]; hechas: string[]
   mkt: Mercados
   credito: Credito | null
+  /** cada cuánto recibe consejos */ modo: Modo
+  /** consejos omitidos y el día en que se omitieron */ omitidos: Record<string, number>
+  /** merma del mes en curso, en pesos */ merma: number
   fin: null | 'quiebra'; gano: boolean
   rh: RH.Equipo
   soc: SOC.Sociedad
@@ -136,7 +140,7 @@ export function nuevaPartida(ciudadId: string, nombre: string, semilla = 1, dire
   const g: Estado = {
     v: 2, semilla: s.semilla, ciudad: ciudadId, dia: 0, pl: 1, sede: ciudadId, abiertas: [ciudadId], plazas: {}, mapa, emp: [], sig: 1,
     co: [nuevaCo(0, nombre, '#e5246f', ci.capital), nuevaCo(1, 'Grupo Altamar', '#f08a00', ci.rival.capital)],
-    ev: [], avisos: [], hechas: [], mkt: mercados(1), fin: null, gano: false, rh: RH.equipoNuevo(director, foto), soc: SOC.sociedadNueva(), credito: creditoInicial(ci, propio),
+    ev: [], avisos: [], hechas: [], mkt: mercados(1), fin: null, gano: false, rh: RH.equipoNuevo(director, foto), soc: SOC.sociedadNueva(), credito: creditoInicial(ci, propio), modo: 'aprendiz', omitidos: {}, merma: 0,
   }
   if (g.credito) g.co[0].capital -= g.credito.monto
   crearPlazas(g)
@@ -495,7 +499,8 @@ function mercado(g: Estado) {
     const q = q0 * Math.min(1, RH.atiende(g, e) / (pot.get(e) || 1)), c = g.co[e.co], d = demanda(g, p), s = (sumas[p] ??= { v: [0, 0], imp: 0, tot: 0 })
     c.caja += q * u.precio; c.l.ventas += q * u.precio; c.l.costo += q * u.s.c
     e.mes.rev += q * u.precio; e.mes.cogs += q * u.s.b
-    gastar(g, e.co, 'operacion', q * u.precio * RH.merma(g, e), e); salida(u, q); sacar(u.s, q); u.cuota = u.cuota * 0.8 + (q / d) * 0.2; s.v[e.co] += q; s.imp += q * u.precio; s.tot += q
+    const pierde = q * u.precio * RH.merma(g, e); if (e.co === 0) g.merma += pierde
+    gastar(g, e.co, 'operacion', pierde, e); salida(u, q); sacar(u.s, q); u.cuota = u.cuota * 0.8 + (q / d) * 0.2; s.v[e.co] += q; s.imp += q * u.precio; s.tot += q
   }
   for (const p of D.CONSUMO) {
     const d = demanda(g, p.id), m = g.mkt[p.id], s = sumas[p.id] ?? { v: [0, 0], imp: 0, tot: 0 }
@@ -599,6 +604,14 @@ function gerentes(g: Estado) {
   for (const e of locales(g)) for (const u of e.u) if (u?.t === 'venta' && u.p && u.modo === 'gerente') u.precio = redondear((u.precio + precioSugerido(g, e, u)) / 2)
 }
 
+const impuesto = (g: Estado, base: number) => { const chico = Math.min(base, D.IMPUESTO_CHICO.hasta * g.pl); return chico * D.IMPUESTO_CHICO.tasa + (base - chico) * D.IMPUESTO }
+/** Utilidad neta del mes en curso, con la parte de depreciación, intereses e impuestos que se carga al cierre. */
+export function netaEstimada(g: Estado) {
+  const c = g.co[0], parte = (g.dia % 30) / 30; let dep = 0
+  for (const e of g.emp) if (e.co === 0) dep += Math.min(e.obra / D.TIPOS[e.tipo].vida, e.obra - e.dep)
+  const n = neta(c.l) - parte * (dep + (c.deuda * sede(g).interes * RH.efectos(g, 0).interes) / 12 + pagoCredito(g).interes)
+  return n - impuesto(g, Math.max(0, n - c.perdidas))
+}
 function cierreMes(g: Estado) {
   const ci = sede(g)
   for (const e of g.emp) {
@@ -613,13 +626,14 @@ function cierreMes(g: Estado) {
       if (k.capital > 0) abonar(g, k.capital)
     }
     let base = neta(c.l)
-    if (base > 0) { const usa = Math.min(base, c.perdidas); c.perdidas -= usa; base -= usa; const chico = Math.min(base, D.IMPUESTO_CHICO.hasta * g.pl), t = chico * D.IMPUESTO_CHICO.tasa + (base - chico) * D.IMPUESTO; c.caja -= t; c.l.impuesto += t }
+    if (base > 0) { const usa = Math.min(base, c.perdidas); c.perdidas -= usa; base -= usa; const t = impuesto(g, base); c.caja -= t; c.l.impuesto += t }
     else c.perdidas -= base
     const b = balance(g, c.id), n = neta(c.l)
-    c.hist.push({ mes: g.dia / 30, l: c.l, neta: n, caja: b.caja, inv: b.inv, fijo: b.suelo + b.obra, deuda: b.deuda, patrimonio: b.patrimonio, dCaja: b.caja - c.cajaIni, dInv: b.inv - c.invIni, capex: c.capexMes, dDeuda: c.deudaMes, dSocio: c.socioMes })
+    c.hist.push({ mes: g.dia / 30, l: c.l, neta: n, caja: b.caja, inv: b.inv, fijo: b.suelo + b.obra, deuda: b.deuda, patrimonio: b.patrimonio, dCaja: b.caja - c.cajaIni, dInv: b.inv - c.invIni, capex: c.capexMes, dDeuda: c.deudaMes, dSocio: c.socioMes, ...(c.id === 0 ? { merma: g.merma } : {}) })
     if (c.hist.length > 240) c.hist.shift()
     c.retenidas += n; c.l = libro0(); c.capexMes = c.deudaMes = c.socioMes = 0; c.cajaIni = b.caja; c.invIni = b.inv
   }
+  g.merma = 0
   const f = Math.max(0.998, 1 + (ci.inflacion / 12) * (0.5 + azar(g))); g.pl *= f
   for (const e of g.emp) for (const u of e.u) if (u) {
     if (u.t === 'venta' && u.modo === 'inflacion') u.precio *= f

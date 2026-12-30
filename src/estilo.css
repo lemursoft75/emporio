@@ -16,7 +16,7 @@ h2{font-size:32px;padding-right:52px;margin-bottom:8px}h3{font-size:17px;margin:
 p{margin:0 0 10px}.nota{color:var(--gris);font-size:14px}.bien{color:var(--bien)}.mal{color:var(--mal)}
 .mapa{display:block;width:100%;height:100%;touch-action:none;cursor:grab}
 
-.juego{height:100%;display:grid;grid-template:auto minmax(0,1fr) auto/minmax(0,1fr) auto}
+.juego{height:100%;display:grid;grid-template:auto auto minmax(0,1fr) auto/minmax(0,1fr) auto}
 header{grid-column:1/-1;background:var(--azul);color:#fff;display:flex;align-items:center;gap:20px;padding:calc(8px + var(--st)) calc(16px + var(--sr)) 8px calc(16px + var(--sl))}
 .yo-foto{padding:0;border:2px solid #fff;border-radius:50%;flex:none;min-height:0;width:52px;height:52px;overflow:hidden}
 header>div{display:flex;flex-direction:column;line-height:1.2}header span{font-size:13px;color:#d3d9ff}
@@ -75,7 +75,7 @@ fieldset{border:0;padding:0;margin:18px 0}legend{margin-top:0!important}.ciudad{
 
 @media(max-width:760px){
 .juego{grid-template-columns:minmax(0,1fr)}header{gap:10px;padding-left:12px;padding-right:12px}.marca{display:none}.caja{margin:0 auto 0 0;text-align:left}
-aside{grid-column:1;width:auto;border:0;grid-row:2;z-index:2;align-self:end;max-height:70%;border-radius:18px 18px 0 0;box-shadow:0 -4px 24px #1c1f3a40;padding:16px 16px 24px}main{grid-row:2}
+aside{grid-column:1;width:auto;border:0;grid-row:3;z-index:2;align-self:end;max-height:70%;border-radius:18px 18px 0 0;box-shadow:0 -4px 24px #1c1f3a40;padding:16px 16px 24px}main{grid-row:3}
 .plano,figure{margin-inline:-16px}
 .inicio{display:flex;flex-direction:column}.inicio .mapa{position:static;width:100%;height:30%;flex:none}.inicio form{position:relative;width:100%;flex:1;padding:18px 18px calc(20px + var(--sb))}.inicio h1{font-size:50px}
 }
@@ -122,3 +122,10 @@ aside{grid-column:1;width:auto;border:0;grid-row:2;z-index:2;align-self:end;max-
 @media(max-width:760px){.ciudades{left:8px;right:8px;gap:4px}.ciudades button{flex:1 0 auto;padding:8px 7px;font-size:13px;justify-content:center;gap:4px}}
 .letras{background:var(--azul);color:#fff!important;display:grid;place-items:center;font-weight:700}
 .pagos{border-top:1px solid var(--raya);margin-top:6px;padding-top:6px}.pagos i{font-style:normal;display:flex;justify-content:space-between;gap:8px}
+
+.tablero{grid-column:1/-1;margin:0;display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:2px 12px;padding:6px calc(16px + var(--sr)) 6px calc(16px + var(--sl));background:var(--papel);border-bottom:1px solid var(--raya);line-height:1.2}
+.tablero dt,.tablero dd{border:0;padding:0;text-align:left;white-space:nowrap;max-width:none}.tablero dt{font-size:12px}.tablero dd{font-size:15px;font-weight:700}.tablero small{font-weight:500;font-size:12px;color:var(--gris)}
+@media(max-width:760px){.tablero{grid-template-columns:repeat(3,minmax(0,1fr));padding:5px 12px}}
+.velo>.consejos{max-width:480px;width:100%;max-height:100%;overflow-y:auto;padding:22px}.consejos section{border-top:1px solid var(--raya);padding:12px 0}.consejos h3{margin:0 0 4px}.consejos p{margin:0 0 6px}.consejos .hara{font-weight:650}.consejos .fila button{flex:1}.consejos .visto{color:var(--gris)}
+.acepta,.acepta:hover:not(:disabled){background:var(--azul);color:#fff}.todo{width:100%;border-color:var(--raya)}
+.modos{display:grid;grid-template-columns:1fr 1fr;gap:6px}.modos .ciudad{margin:0}.modos span{height:100%;align-content:start}

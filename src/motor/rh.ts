@@ -54,13 +54,14 @@ export function efectos(g: Estado, co: number) {
 }
 
 // ---------- Personal ----------
-export const oficioDe = (e: Empresa): Oficio => (e.tipo === 'tienda' ? 'ventas' : e.tipo === 'fabrica' ? 'obrero' : 'campo')
+export const oficioDe = (e: Empresa): Oficio => (e.tipo === 'tienda' ? 'ventas' : e.tipo === 'fabrica' || e.tipo === 'taller' ? 'obrero' : 'campo')
 export const enEmpresa = (g: Estado, e: Empresa) => g.rh.gente.filter(q => q.emp === e.id)
 export const sueldoOficio = (g: Estado, o: Oficio) => D.OFICIOS[o].sueldo * g.pl * ciudad(g).salarios
 const rinde = (hab: number) => 0.75 + hab / 200
 /** Personas que hacen falta para no perder ventas ni producción (sin contar al dueño). */
 export function necesita(g: Estado, e: Empresa) {
   if (e.tipo === 'tienda') return Math.max(g.rh.dueno === e.id && e.co === 0 ? 0 : 1, Math.ceil(e.pot / (D.VENTA_PERSONA * g.pl) - (g.rh.dueno === e.id && e.co === 0 ? rindeDueno(g) : 0) - 0.08))
+  if (e.tipo === 'taller') return e.u.reduce((a, u) => a + (u?.t === 'produccion' && u.p ? (D.TALLER[u.p]?.gente ?? 2) * u.nv : 0), 0)
   return e.u.reduce((a, u) => a + (u ? (u.t === 'produccion' ? (e.tipo === 'fabrica' ? 6 : 3) * u.nv : 1) : 0), 0)
 }
 /** Venta diaria máxima que atiende el personal de una tienda. */
@@ -77,6 +78,9 @@ export function rendimiento(g: Estado, e: Empresa) {
 /** Una tienda sin dueño ni encargado atiende peor. */
 export const conMando = (g: Estado, e: Empresa) => e.co !== 0 || g.rh.dueno === e.id || g.rh.gente.some(q => q.emp === e.id && q.oficio === 'encargado')
 export const mando = (g: Estado, e: Empresa) => (!conMando(g, e) ? 0.88 : e.co === 0 && g.rh.dueno === e.id ? 0.88 + 0.12 * (g.rh.dir.energia / 100) : 1)
+
+/** Merma y robo hormiga: suben sin nadie a cargo y con mal clima laboral. */
+export const merma = (g: Estado, e: Empresa) => D.MERMA + (conMando(g, e) ? 0 : 0.013) + (e.co === 0 && enEmpresa(g, e).length ? Math.max(0, 55 - g.rh.clima) / 55 * 0.015 : 0)
 
 export const plantillaTotal = (g: Estado) => g.rh.gente.length + 1 + Object.keys(g.rh.ej).length
 /** Costo mensual con prestaciones. */

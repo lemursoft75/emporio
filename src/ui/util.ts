@@ -9,7 +9,7 @@ export const num = (v: number) => nf(v > 0 && v < 10 ? 1 : 0).format(v)
 export const pct = (v: number) => new Intl.NumberFormat('es-MX', { maximumFractionDigits: v < 0.1 ? 1 : 0 }).format(v * 100) + '\u00a0%'
 const K = 'emporio.partida.v2'
 export const guardar = (g: Estado) => { try { localStorage.setItem(K, JSON.stringify(g)); return true } catch { return false } }
-export const cargar = (): Estado | null => { try { const g = JSON.parse(localStorage.getItem(K) || 'null'); if (g?.v !== 2) return null; g.rh.dir = { ...duenoNuevo('', 0), ...g.rh.dir }; for (const p of CONSUMO) g.mkt[p.id] ??= { d: 0, v: [0, 0], pm: p.ref * g.pl }; return g } catch { return null } }
+export const cargar = (): Estado | null => { try { const g = JSON.parse(localStorage.getItem(K) || 'null'); if (g?.v !== 2) return null; g.rh.dir = { ...duenoNuevo('', 0), ...g.rh.dir }; for (const c of g.co) for (const l of [c.l, ...c.hist.map((h: { l: object }) => h.l)]) l.central ??= 0; for (const p of CONSUMO) g.mkt[p.id] ??= { d: 0, v: [0, 0], pm: p.ref * g.pl }; return g } catch { return null } }
 export const borrar = () => { try { localStorage.removeItem(K) } catch { /* sin almacenamiento */ } }
 /** Partida de las reglas anteriores: no es compatible, pero no se borra sin permiso. */
 const VIEJA = 'emporio.partida.v1'

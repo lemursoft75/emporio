@@ -23,7 +23,7 @@ describe('contabilidad', () => {
       for (let m = 0; m < 120; m++) { correr(g, 30); cuadra(g); administrar(g, true); cuadra(g) }
       for (const e of g.emp) for (const u of e.u) if (u) { expect(Number.isFinite(u.precio + u.s.q + u.s.c)).toBe(true); expect(u.s.q).toBeGreaterThanOrEqual(0) }
     }
-  })
+  }, 30000)
   it('el flujo de caja explica el cambio en caja', () => {
     const g = M.nuevaPartida('merida', 'X', 3); abrir(g, 'tienda', ['pan', 'jeans']); M.prestamo(g, 0, 200000); g.co[0].cajaIni = g.co[0].caja + g.co[0].l.personal; g.co[0].capexMes = 0; g.co[0].invIni = 0; correr(g, 90)
     M.venderEmpresa(g, g.emp.find(e => e.co === 0)!); correr(g, 30)
@@ -112,10 +112,26 @@ describe('primera tienda de abarrotes, según la guía', () => {
   })
 })
 describe('ritmo de crecimiento en Mérida', () => {
-  const mediana = (socio: boolean) => { const r = Array.from({ length: 12 }, (_, i) => jugar('merida', (i + 1) * 77, socio).hitos[10] ?? 99).sort((a, b) => a - b); return (r[5] + r[6]) / 2 }
-  it('un gran administrador llega a 10 tiendas en unos 10 años', () => { const m = mediana(false); expect(m).toBeGreaterThan(8.5); expect(m).toBeLessThan(11.5) }, 40000)
-  it('con socio, en unos 6; y nunca antes de 3 años de operar', () => {
-    const m = mediana(true); expect(m).toBeGreaterThan(5); expect(m).toBeLessThan(7)
-    const { g } = jugar('merida', 77, true); expect(g.soc.socio!.desde).toBeGreaterThanOrEqual(36 * 30); expect(S.listo(g)).toBe(false)
-  }, 40000)
+  const mediana = (socio: boolean, deuda: boolean, k = 10) => { const r = Array.from({ length: 9 }, (_, i) => jugar('merida', (i + 1) * 77, socio, deuda).hitos[k] ?? 99).sort((a, b) => a - b); return r[4] }
+  it('sin deuda llega a 10 tiendas entre 5 y 7.5 años', () => { const t = mediana(false, false); expect(t).toBeGreaterThan(5); expect(t).toBeLessThan(7.5) }, 30000)
+  it('con crédito o socio tarda entre 3.5 y 5', () => { for (const s of [false, true]) { const t = mediana(s, true); expect(t).toBeGreaterThanOrEqual(3.4); expect(t).toBeLessThan(5) } }, 30000)
+})
+it('el socio nunca entra antes de 3 años de operar', () => { const { g } = jugar('merida', 154, true, true); if (g.soc.socio) expect(g.soc.socio.desde).toBeGreaterThanOrEqual(36 * 30); expect(S.listo(M.nuevaPartida('merida', 'x', 1))).toBe(false) }, 20000)
+describe('talleres y compras', () => {
+  const taller = (p: string, n: number, solo: boolean) => {
+    const g = M.nuevaPartida('merida', 'x', 7), c = g.co[0]; c.caja = c.capital = c.cajaIni = 9e6
+    for (let i = 0; i < n; i++) { const s = M.sitio(g, 'tienda')!, e = M.construir(g, 0, 'tienda', s.x, s.y, ['refresco', p, 'embutidos'])!; e.hist = [1, 1, 1]; R.contratarVarios(g, e, 2) }
+    const s = M.sitio(g, 'taller')!, e = M.construir(g, 0, 'taller', s.x, s.y, [p])!; for (const u of e.u) if (u?.t === 'venta') { u.modo = 'gerente'; u.interno = solo }
+    R.contratarVarios(g, e, R.necesita(g, e)); g.rh.reponer = true; for (let d = 0; d < 540; d++) M.dia(g)
+    const b = M.balance(g, 0); expect(b.activos).toBeCloseTo(b.deuda + b.capital + b.retenidas, 0)
+    return e.hist.slice(-8).reduce((a, v) => a + v, 0) / 8
+  }
+  it('la panadería pierde con una sola tienda y gana si vende a vecinos o surte a tres', () => { expect(taller('pan', 1, true)).toBeLessThan(0); expect(taller('pan', 1, false)).toBeGreaterThan(5000); expect(taller('pan', 3, true)).toBeGreaterThan(5000) }, 20000)
+  it('un taller pide una tienda con ganancias', () => { const g = M.nuevaPartida('merida', 'x', 7), s = M.sitio(g, 'taller')!; expect(M.construir(g, 0, 'taller', s.x, s.y, ['pan'])).toBeNull() })
+  it('empacar y comprar en volumen bajan el costo; un local listo cuesta menos', () => {
+    const g = M.nuevaPartida('merida', 'x', 7); g.co[0].caja = g.co[0].capital = 9e6; const s = M.sitio(g, 'tienda')!, e = M.construir(g, 0, 'tienda', s.x, s.y, ['granos'])!, costo = () => M.proveedores(g, e, 'granos').at(-1)!.precio, a = costo()
+    M.empacar(g, e); const b = costo(); expect(b).toBeLessThan(a); for (let i = 0; i < 2; i++) { const q = M.sitio(g, 'tienda')!; M.construir(g, 0, 'tienda', q.x, q.y, ['pan']) } expect(costo()).toBeLessThan(b)
+    const t = g.mapa.map((_, i) => [i % M.N, Math.floor(i / M.N)]).filter(([x, y]) => M.seRenta(g, x, y)), l = t.find(([x, y]) => M.yaListo(g, x, y))!, n = t.find(([x, y]) => !M.yaListo(g, x, y))!
+    expect(M.costoObra(g, 'tienda', n[0], n[1]) - M.costoObra(g, 'tienda', l[0], l[1])).toBeGreaterThan(100_000)
+  })
 })

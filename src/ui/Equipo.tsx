@@ -24,7 +24,7 @@ const Barra = ({ v }: { v: number }) => <i className="barra ancha"><i style={{ w
 export function Equipo(c: Ctx) {
   const { g, cambio, abrir } = c, r = g.rh, [tab, setTab] = useState(0), [sel, setSel] = useState<'dir' | Puesto | null>(() => R.vacantes(g)[0] ?? null)
   const es = g.emp.filter(e => e.co === 0), nomina = es.reduce((a, e) => a + R.nominaEmpresa(g, e), 0) + R.nominaDireccion(g), meta = R.climaMeta(g)
-  const grupos = [['Tiendas, a cargo de Comercial', es.filter(e => e.tipo === 'tienda')], ['Fábricas y granjas, a cargo de Operaciones', es.filter(e => e.tipo !== 'tienda')]] as const
+  const grupos = [['Tiendas, a cargo de Comercial', es.filter(e => e.tipo === 'tienda')], ['Talleres, fábricas y granjas, a cargo de Operaciones', es.filter(e => e.tipo !== 'tienda')]] as const
   return <>
     <h2>Recursos humanos</h2>
     <div className="cifras"><div><b>{R.plantillaTotal(g)}</b><span>personas</span></div><div><b>{corta(nomina)}</b><span>nómina al mes</span></div><div><b>{Math.round(r.clima)}</b><span>clima laboral{Math.abs(meta - r.clima) > 1.5 ? (meta > r.clima ? ', subiendo' : ', bajando') : ' de 100'}</span></div></div>

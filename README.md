@@ -5,7 +5,7 @@ Simulador empresarial en español para PC y móvil. TypeScript + React + Canvas;
 - `src/motor/motor.ts`: simulación pura, sin interfaz (una llamada a `dia()` = un día).
 - `src/motor/rh.ts`: organigrama, sueldos y clima laboral.
 - `src/motor/socios.ts`: requisitos, ofertas y reparto con el socio.
-- `tests/bot.ts`: administrador simulado que vigila el ritmo (10 tiendas en unos 10 años, unos 6 con socio).
+- `tests/bot.ts`: administrador simulado que vigila el ritmo (10 tiendas en 5 a 7.5 años sin deuda, 3.5 a 5 con crédito o socio).
 - `src/retratos/`: los cinco retratos.
 - `src/ui/`: mapa isométrico y paneles.
 - `tests/`: contabilidad, cadena de suministro y mercado.
@@ -28,3 +28,5 @@ El `appId` está en `capacitor.config.ts` y en `android/`; no se puede cambiar d
 
 ## Calibración
 La primera tienda en Mérida sigue una guía de abarrotes: ventas de 240 a 380 mil al mes, margen de 16 a 22 %, renta de unos 6,500 e inventario de unos 135 mil, con 15,000 para el dueño. Lo vigilan las pruebas.
+
+Cada tienda debe dejar de 12 a 20 mil libres al mes. Los talleres (empacadora, botanas, panadería) pierden si surten a una sola tienda y ganan con abarrotes vecinos o con tres tiendas propias.

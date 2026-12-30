@@ -27,7 +27,7 @@ function Inicio({ jugar }: { jugar: (g: Estado) => void }) {
   const [previa, setPrevia] = useState(cargar), [vieja, setVieja] = useState(hayVieja), [ask, setAsk] = useState<null | 'borrar' | 'nueva'>(null), [ci, setCi] = useState('merida'), [n, setN] = useState('Mi Emporio'), [dir, setDir] = useState(''), [foto, setFoto] = useState(0), [fondo] = useState(() => {
     const g = M.nuevaPartida('merida', '', 11); g.co[0].caja = g.co[1].caja = 1e8
     for (let i = 0; i < 14; i++) M.rival(g, i % 2)
-    for (const e of g.emp) e.nombre = { tienda: 'Tienda', fabrica: 'Fábrica', granja: 'Granja' }[e.tipo]
+    for (const e of g.emp) e.nombre = { tienda: 'Tienda', fabrica: 'Fábrica', granja: 'Granja', taller: 'Taller' }[e.tipo]
     return g
   })
   const nueva = () => jugar(M.nuevaPartida(ci, n.trim() || 'Mi Emporio', (Math.random() * 2 ** 31) | 0, dir.trim() || 'Dirección general', foto))

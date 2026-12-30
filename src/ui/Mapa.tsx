@@ -25,8 +25,8 @@ function arbol(c: C, x: number, y: number, s: number) {
 }
 // Edificios: sprites recortados con arte/recortar.py
 const SP: Record<string, HTMLImageElement> = {}, listas = new Set<() => void>()
-for (const [ruta, url] of Object.entries(import.meta.glob('../arte/*.webp', { eager: true, query: '?inline', import: 'default' }) as Record<string, string>)) {
-  const n = ruta.split('/').pop()!.replace('.webp', ''); if (n === 'portada') continue
+for (const [ruta, url] of Object.entries(import.meta.glob(['../arte/*.webp', '!../arte/portada.webp'], { eager: true, query: '?inline', import: 'default' }) as Record<string, string>)) {
+  const n = ruta.split('/').pop()!.replace('.webp', ''); 
   const i = new Image(); i.onload = () => listas.forEach(f => f()); i.src = url; SP[n] = i
 }
 /** El dibujo original tiene el ángulo más bajo que el mapa: se estira un poco a lo alto. */
@@ -57,11 +57,11 @@ const EMBLEMA: Record<string, [number, number]> = { campeche: [5.28, 14.9], canc
 /** Transforma casilla → mundo. */
 const mx = (x: number, y: number) => (x - y) * A, my = (x: number, y: number) => (x + y) * B
 
-export function dibujar(c: C, g: Estado, sel: { x: number; y: number } | null, z: number) {
+export function dibujar(c: C, g: Estado, sel: { x: number; y: number } | null, z: number, muestra = false) {
   c.imageSmoothingQuality = 'high'
   const em = EMBLEMA[g.ciudad], capa = em ? 15 + Math.floor(em[1]) : -1
   for (let y = 0; y < M.N; y++) for (let x = 0; x < M.N; x++) if (g.mapa[M.idx(x, y)].t === 'agua') agua(c, g, x, y)
-  for (let s = 0; s < M.N * 2 - 1; s++) { fila(c, g, sel, s); if (s === capa && em) {
+  for (let s = 0; s < M.N * 2 - 1; s++) { fila(c, g, sel, s, muestra); if (s === capa && em) {
     const w = (2 + em[0]) * A, h = altoDe(g.ciudad, w); if (h) c.drawImage(SP[g.ciudad], (15.5 - em[1]) * A, (17.5 + em[1]) * B + 3 - h, w, h)
   } }
   rotulos(c, g, sel, z)
@@ -71,7 +71,7 @@ function agua(c: C, g: Estado, x: number, y: number) {
   rombo(c, X, Y, 1.02, AGUA[g.ciudad]?.[(x + y) % 2] ?? '#38adcf'); if ((x * 7 + y * 3) % 5 === 0) { c.strokeStyle = 'rgba(255,255,255,.6)'; c.lineWidth = 1.5; c.beginPath(); c.moveTo(X - 12, Y); c.quadraticCurveTo(X - 6, Y - 4, X, Y); c.quadraticCurveTo(X + 6, Y + 4, X + 12, Y); c.stroke() }
       if ((x === 17 && y === 7)) { caja(c, X, Y, 0.55, 12, '#d8402f', '#8a94ad'); caja(c, X - 6, Y - 12, 0.16, 12, '#f7c948'); caja(c, X + 8, Y - 12, 0.16, 10, '#38b6b0') } 
 }
-function fila(c: C, g: Estado, sel: { x: number; y: number } | null, s: number) {
+function fila(c: C, g: Estado, sel: { x: number; y: number } | null, s: number, muestra: boolean) {
   for (let x = 0; x < M.N; x++) {
     const y = s - x; if (y < 0 || y >= M.N) continue
     const t = g.mapa[M.idx(x, y)], X = mx(x, y), Y = my(x, y), e = g.emp.find(f => f.x === x && f.y === y)
@@ -88,10 +88,10 @@ function fila(c: C, g: Estado, sel: { x: number; y: number } | null, s: number) 
     else rombo(c, X, Y, 1.02, t.t === 'parque' ? '#7da254' : '#b5b1a8')
     if (t.t === 'parque') { arbol(c, X - 14, Y + 1, 1); arbol(c, X + 12, Y - 3, 0.85); arbol(c, X + 2, Y + 11, 1.1) }
     if (t.t === 'edificio' && !e) sprite(c, casa(g, t, x, y), X, Y, KC)
-    if (t.t === 'edificio' && !e && M.seRenta(g, x, y)) { const zz = Y + B - altoDe(casa(g, t, x, y), 2 * A * KC) - 10; poli(c, M.yaListo(g, x, y) ? '#0b7a55' : '#d81b63', X - 6, zz, X + 6, zz, X, zz + 11); const li = M.yaListo(g, x, y); c.fillStyle = li ? '#0b7a55' : '#d81b63'; c.beginPath(); c.roundRect(X - 17, zz - 16, 34, 17, 5); c.fill(); c.fillStyle = '#fff'; c.font = '700 11px "Figtree Variable",sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(li ? 'Lista' : 'Renta', X, zz - 7) }
+    if (!muestra && t.t === 'edificio' && !e && M.seRenta(g, x, y)) { const zz = Y + B - altoDe(casa(g, t, x, y), 2 * A * KC) - 10; poli(c, M.yaListo(g, x, y) ? '#0b7a55' : '#d81b63', X - 6, zz, X + 6, zz, X, zz + 11); const li = M.yaListo(g, x, y); c.fillStyle = li ? '#0b7a55' : '#d81b63'; c.beginPath(); c.roundRect(X - 17, zz - 16, 34, 17, 5); c.fill(); c.fillStyle = '#fff'; c.font = '700 11px "Figtree Variable",sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(li ? 'Lista' : 'Renta', X, zz - 7) }
     if (t.t === 'puerto') { caja(c, X, Y, 0.9, 6, '#8a94ad'); caja(c, X - 12, Y - 6, 0.3, 12, '#e5246f'); caja(c, X + 10, Y - 8, 0.3, 12, '#2436a8'); caja(c, X, Y, 0.3, 12, '#f7c948') }
     if (t.t === 'lote' && !e) { rombo(c, X, Y, 0.86, '#b9ae84'); c.strokeStyle = '#857a50'; c.lineWidth = 1.5; c.setLineDash([5, 4]); c.beginPath(); c.moveTo(X, Y - B * 0.8); c.lineTo(X + A * 0.8, Y); c.lineTo(X, Y + B * 0.8); c.lineTo(X - A * 0.8, Y); c.closePath(); c.stroke(); c.setLineDash([])
-      c.fillStyle = '#7b4a2c'; c.fillRect(X - 1, Y - 14, 2, 14); c.fillStyle = '#fff'; c.fillRect(X - 9, Y - 23, 18, 11); c.fillStyle = '#2436a8'; c.fillRect(X - 6, Y - 19, 12, 2.5) }
+      if (!muestra) { c.fillStyle = '#7b4a2c'; c.fillRect(X - 1, Y - 14, 2, 14); c.fillStyle = '#fff'; c.fillRect(X - 9, Y - 23, 18, 11); c.fillStyle = '#2436a8'; c.fillRect(X - 6, Y - 19, 12, 2.5) } }
     if (e) { rombo(c, X, Y, 1.02, g.co[e.co].color); empresa(c, X, Y, e) }
     if (sel && sel.x === x && sel.y === y) { c.strokeStyle = '#e5246f'; c.lineWidth = 4; c.beginPath(); c.moveTo(X, Y - B); c.lineTo(X + A, Y); c.lineTo(X, Y + B); c.lineTo(X - A, Y); c.closePath(); c.stroke() }
   }
@@ -122,7 +122,8 @@ export function tocado(g: Estado, X: number, Y: number) {
   return { x: Math.round((X / A + Y / B) / 2), y: Math.round((Y / B - X / A) / 2) }
 }
 
-export function Mapa({ g, tic, sel, tocar }: { g: Estado; tic: number; sel: { x: number; y: number } | null; tocar: (x: number, y: number) => void }) {
+/** Con `muestra` enseña la ciudad entera, sin letreros: es el mapa de la pantalla de inicio. */
+export function Mapa({ g, tic, sel, tocar, muestra = false }: { muestra?: boolean; g: Estado; tic: number; sel: { x: number; y: number } | null; tocar: (x: number, y: number) => void }) {
   const ref = useRef<HTMLCanvasElement>(null), v = useRef({ x: mx(8, 7), y: my(8, 7), z: 0, w: 0, h: 0 }), pide = useRef(() => {}), antes = useRef<{ x: number; y: number } | null>(null), datos = useRef({ g, sel, tocar })
   datos.current = { g, sel, tocar }
   useEffect(() => {
@@ -130,12 +131,12 @@ export function Mapa({ g, tic, sel, tocar }: { g: Estado; tic: number; sel: { x:
     const pinta = () => {
       cuadro = 0; const { x, y, z, w, h } = v.current, r = cv.width / w
       c.setTransform(1, 0, 0, 1, 0, 0); c.fillStyle = '#9ddbe8'; c.fillRect(0, 0, cv.width, cv.height)
-      c.setTransform(r * z, 0, 0, r * z, r * (w / 2 - x * z), r * (h / 2 - y * z)); dibujar(c, datos.current.g, datos.current.sel, z)
+      c.setTransform(r * z, 0, 0, r * z, r * (w / 2 - x * z), r * (h / 2 - y * z)); dibujar(c, datos.current.g, datos.current.sel, z, muestra)
     }
     pide.current = () => { if (!cuadro) cuadro = requestAnimationFrame(pinta) }
     const ro = new ResizeObserver(() => {
       const w = cv.clientWidth, h = cv.clientHeight, r = Math.min(2, devicePixelRatio || 1); if (!w) return
-      cv.width = w * r; cv.height = h * r; const s = v.current; s.w = w; s.h = h; if (!s.z) s.z = Math.max(0.62, Math.min(1.2, w / 1000)); pinta()
+      cv.width = w * r; cv.height = h * r; const s = v.current; s.w = w; s.h = h; if (muestra) { s.z = Math.max(0.42, Math.min(w / 1100, h / 620)); s.x = mx(10, 8); s.y = my(10, 8) } else if (!s.z) s.z = Math.max(0.62, Math.min(1.2, w / 1000)); pinta()
     }); ro.observe(cv); const lista = () => pide.current(); listas.add(lista)
     document.fonts?.ready.then(() => pide.current())
     const dedos = new Map<number, { x: number; y: number }>(); let mov = 0, sep = 0

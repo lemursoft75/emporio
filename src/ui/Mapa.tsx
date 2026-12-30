@@ -35,8 +35,15 @@ const altoDe = (n: string, ancho: number) => (SP[n]?.naturalWidth ? (SP[n].natur
 function sprite(c: C, n: string, x: number, y: number, k: number) {
   const w = 2 * A * k, h = altoDe(n, w); if (h) c.drawImage(SP[n], x - w / 2, y + B * k + 2 - h, w, h)
 }
-const CHICAS = [0, 2, 3, 5, 6, 7, 8]
-const casa = (t: M.Casilla) => t.h >= 5 ? 'torre' : t.h === 4 ? 'azotea' : t.h === 3 ? ['colonial', 'casa1', 'casa4'][t.c % 3] : 'casa' + CHICAS[(t.c + t.h * 3) % 7]
+const MERIDA = [[0, 2, 3, 5, 6, 7, 8].map(i => 'casa' + i), ['colonial', 'casa1', 'casa4'], ['azotea'], ['torre']]
+/** Dibujos de cada ciudad según la altura del edificio: hasta 2 pisos, 3, 4 y 5 o más. */
+const CASAS: Record<string, string[][]> = {
+  merida: MERIDA,
+  campeche: [[2, 4, 8, 3, 5, 7], [0, 6, 1], [0, 1, 6, 3], [1, 5, 7, 0]].map(f => f.map(i => 'campeche' + i)),
+  cancun: [[3, 5, 7, 2], [0, 6, 8], [4, 8, 1], [1, 4]].map(f => f.map(i => 'cancun' + i)),
+  villahermosa: [[0, 1, 2, 3, 4, 5, 6, 7, 8].map(i => 'villahermosa' + i), ...MERIDA.slice(1)],
+}
+const casa = (g: Estado, t: M.Casilla, x: number, y: number) => { const f = (CASAS[g.ciudad] ?? MERIDA)[Math.max(0, Math.min(5, t.h) - 2)]; return f[(t.c + x * 5 + y * 3) % f.length] }
 const TALLERES: Record<string, string> = { granos: 'empacadora', botanas: 'botanas', pan: 'panaderia' }
 const local = (e: Empresa) => e.tipo === 'tienda' ? (e.co ? 'rival' : 'tienda') : e.tipo === 'taller' ? TALLERES[e.u.find(u => u?.t === 'produccion' && u.p)?.p ?? ''] ?? 'empacadora' : e.tipo
 const KE = 0.9, KC = 0.97
@@ -80,8 +87,8 @@ function fila(c: C, g: Estado, sel: { x: number; y: number } | null, s: number) 
     if (t.t === 'campo') { rombo(c, X, Y, 1.02, '#8fae55'); if (!e) { rombo(c, X, Y, 0.88, t.c % 3 ? '#9dba63' : '#86a64d'); if (t.c === 1) arbol(c, X + 8, Y + 4, 0.9) } }
     else rombo(c, X, Y, 1.02, t.t === 'parque' ? '#7da254' : '#b5b1a8')
     if (t.t === 'parque') { arbol(c, X - 14, Y + 1, 1); arbol(c, X + 12, Y - 3, 0.85); arbol(c, X + 2, Y + 11, 1.1) }
-    if (t.t === 'edificio' && !e) sprite(c, casa(t), X, Y, KC)
-    if (t.t === 'edificio' && !e && M.seRenta(g, x, y)) { const zz = Y + B - altoDe(casa(t), 2 * A * KC) - 10; poli(c, M.yaListo(g, x, y) ? '#0b7a55' : '#d81b63', X - 6, zz, X + 6, zz, X, zz + 11); const li = M.yaListo(g, x, y); c.fillStyle = li ? '#0b7a55' : '#d81b63'; c.beginPath(); c.roundRect(X - 17, zz - 16, 34, 17, 5); c.fill(); c.fillStyle = '#fff'; c.font = '700 11px "Figtree Variable",sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(li ? 'Lista' : 'Renta', X, zz - 7) }
+    if (t.t === 'edificio' && !e) sprite(c, casa(g, t, x, y), X, Y, KC)
+    if (t.t === 'edificio' && !e && M.seRenta(g, x, y)) { const zz = Y + B - altoDe(casa(g, t, x, y), 2 * A * KC) - 10; poli(c, M.yaListo(g, x, y) ? '#0b7a55' : '#d81b63', X - 6, zz, X + 6, zz, X, zz + 11); const li = M.yaListo(g, x, y); c.fillStyle = li ? '#0b7a55' : '#d81b63'; c.beginPath(); c.roundRect(X - 17, zz - 16, 34, 17, 5); c.fill(); c.fillStyle = '#fff'; c.font = '700 11px "Figtree Variable",sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(li ? 'Lista' : 'Renta', X, zz - 7) }
     if (t.t === 'puerto') { caja(c, X, Y, 0.9, 6, '#8a94ad'); caja(c, X - 12, Y - 6, 0.3, 12, '#e5246f'); caja(c, X + 10, Y - 8, 0.3, 12, '#2436a8'); caja(c, X, Y, 0.3, 12, '#f7c948') }
     if (t.t === 'lote' && !e) { rombo(c, X, Y, 0.86, '#b9ae84'); c.strokeStyle = '#857a50'; c.lineWidth = 1.5; c.setLineDash([5, 4]); c.beginPath(); c.moveTo(X, Y - B * 0.8); c.lineTo(X + A * 0.8, Y); c.lineTo(X, Y + B * 0.8); c.lineTo(X - A * 0.8, Y); c.closePath(); c.stroke(); c.setLineDash([])
       c.fillStyle = '#7b4a2c'; c.fillRect(X - 1, Y - 14, 2, 14); c.fillStyle = '#fff'; c.fillRect(X - 9, Y - 23, 18, 11); c.fillStyle = '#2436a8'; c.fillRect(X - 6, Y - 19, 12, 2.5) }
@@ -109,7 +116,7 @@ export function tocado(g: Estado, X: number, Y: number) {
   for (let s = M.N * 2 - 2; s >= 0; s--) for (let x = Math.max(0, s - M.N + 1); x <= Math.min(s, M.N - 1); x++) {
     const y = s - x, dx = Math.abs(X - mx(x, y)); if (dx > A * 0.7) continue
     const t = g.mapa[M.idx(x, y)], e = g.emp.find(f => f.x === x && f.y === y); if (!e && t.t !== 'edificio') continue
-    const k = e ? KE : KC, pie = my(x, y) + B * k * (1 - dx / A), techo = my(x, y) + B * k - altoDe(e ? local(e) : casa(t), 2 * A * k) * 0.78
+    const k = e ? KE : KC, pie = my(x, y) + B * k * (1 - dx / A), techo = my(x, y) + B * k - altoDe(e ? local(e) : casa(g, t, x, y), 2 * A * k) * 0.78
     if (Y <= pie && Y >= techo) return { x, y }
   }
   return { x: Math.round((X / A + Y / B) / 2), y: Math.round((Y / B - X / A) / 2) }

@@ -1,5 +1,5 @@
 """Recorta las hojas de edificios a sprites con fondo transparente.
-Uso: python3 arte/recortar.py CARPETA_CON_HOJAS  (hoja1, hoja2, campeche, cancun, villahermosa, portada .jpg)"""
+Uso: python3 arte/recortar.py CARPETA_CON_HOJAS  (hoja1, hoja2, casas-campeche, casas-cancun, casas-villahermosa, campeche, cancun, villahermosa, portada .jpg)"""
 import sys, cv2, numpy as np
 from PIL import Image
 D, OUT = sys.argv[1], 'src/arte/'
@@ -40,9 +40,10 @@ for f in range(3):
         if A[f][c] == 'tienda':
             H, W = im.shape[:2]; z = np.zeros((H, W), bool); z[int(315 * k):int(422 * k), int(100 * k):int(385 * k)] = True
             r = tono(tono(im, 78, 100, 21, 1.9), 0, 8, 105, 1, z); r = tono(r, 172, 180, 105, 1, z); guarda(r, a, 'rival', 260)
-h2 = abre('hoja2')
-for f in range(3):
-    for c in range(3): im = celda(h2, f, c); guarda(im, alfa(im, 3), f'casa{f * 3 + c}', 260)
+for hoja, pre in [('hoja2', 'casa'), ('casas-campeche', 'campeche'), ('casas-cancun', 'cancun'), ('casas-villahermosa', 'villahermosa')]:
+    h2 = abre(hoja)
+    for f in range(3):
+        for c in range(3): im = celda(h2, f, c); guarda(im, alfa(im, 3), f'{pre}{f * 3 + c}', 260)
 for n, w in [('campeche', 760), ('cancun', 700), ('villahermosa', 700)]: 
     im = abre(n); a = alfa(im, 3); e = im.shape[1] / 2000; P = lambda *p: (np.array(p) * e).astype(np.int32)
     # Las paredes blancas del hotel se confunden con el fondo: se rellenan a mano.

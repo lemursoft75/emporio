@@ -10,7 +10,7 @@ import { Glifo } from './ui/iconos'
 import { Mapa } from './ui/Mapa'
 import { Equipo, ElegirRetrato, Retrato } from './ui/Equipo'
 import { Ciudades, Empresas, Finanzas, Mercado, Objetivos, Plaza, Terreno, VistaEmpresa } from './ui/Paneles'
-import { borrar, borrarVieja, cargar, corta, guardar, hayVieja, pct } from './ui/util'
+import { borrar, borrarVieja, cargar, corta, guardar, hayVieja, pct, plata } from './ui/util'
 
 type Vista = null | 'plaza' | 'equipo' | 'empresas' | 'mercado' | 'finanzas' | 'objetivos' | { x: number; y: number } | { id: number }
 const RITMO = [0, 700, 250, 70]
@@ -38,8 +38,8 @@ function Inicio({ jugar }: { jugar: (g: Estado) => void }) {
       <ElegirRetrato id="inicio" valor={foto} elegir={setFoto} />
       <label htmlFor="nombre">Nombre de tu compañía</label><input id="nombre" className="campo" maxLength={22} value={n} onChange={e => setN(e.target.value)} />
       <fieldset><legend>Ciudad para empezar</legend>{CIUDADES.map(c => <label key={c.id} className="ciudad"><input id={'c-' + c.id} type="radio" name="ciudad" checked={ci === c.id} onChange={() => setCi(c.id)} /><span><b>{c.nombre}</b><em>{corta(c.capital)} para empezar</em><small className="rasgos"><i>Dificultad: <b>{c.dificultad}</b></i><i>Crecimiento: <b>{c.crecimiento}</b></i><i>Riesgo: <b>{c.riesgo}</b></i></small><small>{c.texto} Inflación {pct(c.inflacion)}, crédito {pct(c.interes)}.</small></span></label>)}</fieldset>
-      <fieldset><legend>¿De dónde salen los {corta(plaza.capital)}?</legend>{ORIGEN.map(o => { const k = M.creditoInicial(plaza, o.propio); return <label key={o.propio} className="ciudad"><input id={'o-' + o.propio * 100} type="radio" name="origen" checked={propio === o.propio} onChange={() => setPropio(o.propio)} /><span><b>{o.nombre}</b><em>{k ? `${corta(k.cuota)} al mes` : 'sin deuda'}</em><small>{k ? `Pones ${corta(plaza.capital - k.monto)} y pides ${corta(k.monto)} al ${pct(k.tasa)} anual.` : 'Son tus ahorros: no le debes a nadie.'}</small></span></label> })}
-        {propio < 1 && <p className="nota">El crédito dura {CREDITO.meses / 12} años. Los primeros {CREDITO.gracia} meses solo pagas intereses.{propio < 0.5 && plaza.riesgo === 'Alto' && <b> {plaza.nombre} es una plaza de riesgo: con tanta deuda, un mal año puede quebrarte.</b>}</p>}</fieldset>
+      <fieldset><legend>¿De dónde salen los {corta(plaza.capital)}?</legend>{ORIGEN.map(o => { const k = M.creditoInicial(plaza, o.propio); return <label key={o.propio} className="ciudad"><input id={'o-' + o.propio * 100} type="radio" name="origen" checked={propio === o.propio} onChange={() => setPropio(o.propio)} /><span><b>{o.nombre}</b><em>{k ? `al ${pct(k.tasa)} anual` : 'sin deuda'}</em><small>{k ? `Pones ${corta(plaza.capital - k.monto)} y pides ${corta(k.monto)}.` : 'Son tus ahorros: no le debes a nadie.'}</small>{k && propio === o.propio && <small className="pagos"><i>Meses 1 a {k.gracia}, solo interés<b>{plata((k.monto * k.tasa) / 12)}</b></i><i>Meses {k.gracia + 1} a {CREDITO.meses}, capital e interés<b>{plata(k.cuota)}</b></i></small>}</span></label> })}
+        {propio < 1 && <p className="nota">Mientras debas, el banco te pide tener guardado{ORIGEN.find(o => o.propio === propio)!.reserva === 1 ? ' 1 pago' : `s ${ORIGEN.find(o => o.propio === propio)!.reserva} pagos`} para abrir otra empresa.{propio === 0 && plaza.riesgo !== 'Alto' && ' Con todo prestado, empieza cobrando poco: un sueldo de 15 mil no siempre alcanza.'}{propio < 0.5 && plaza.riesgo === 'Alto' && <b> {plaza.nombre} es una plaza de riesgo: con tanta deuda, un mal año puede quebrarte.</b>}</p>}</fieldset>
       <button className={previa ? '' : 'principal'}>Empezar partida nueva</button>
       <p className="nota">Empiezas sin empleados y con lo que cuesta abrir una tienda en esa plaza. Con tres tiendas que ganen podrás llegar a las otras tres ciudades. Las cifras de cada ciudad son estimaciones aproximadas, adaptadas al juego.</p>
     </form>

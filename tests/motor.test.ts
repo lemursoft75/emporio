@@ -200,13 +200,18 @@ describe('crédito para emprender', () => {
   })
   it('seis meses de gracia, cuota fija y se liquida a los cinco años', () => {
     const g = M.nuevaPartida('merida', 'X', 5, 'X', 0, 0), { monto, cuota } = g.credito!; g.co[0].caja += 5e6; g.co[0].capital += 5e6; correr(g, 180); expect(g.credito!.saldo).toBe(monto)
-    correr(g, 30); expect(monto - g.credito!.saldo).toBeCloseTo(cuota - (monto * 0.17) / 12, 0); const h = g.co[0].hist.at(-1)!; expect(h.neta + h.l.depreciacion - h.dInv - h.capex + h.dDeuda + h.dSocio).toBeCloseTo(h.dCaja, 0)
+    correr(g, 30); expect(monto - g.credito!.saldo).toBeCloseTo(cuota - (monto * 0.24) / 12, 0); const h = g.co[0].hist.at(-1)!; expect(h.neta + h.l.depreciacion - h.dInv - h.capex + h.dDeuda + h.dSocio).toBeCloseTo(h.dCaja, 0)
     correr(g, 52 * 30); expect(g.credito).not.toBeNull(); correr(g, 30); expect(g.credito).toBeNull(); cuadra(g)
   })
   it('adelantar no crea ni pierde dinero, y no deja pagar de más', () => {
     const g = M.nuevaPartida('merida', 'X', 5, 'X', 0, 0.5), p = M.balance(g, 0).patrimonio; expect(M.adelantar(g, 25_000)).toBe(25_000); expect(g.credito!.saldo).toBe(225_000); M.adelantar(g, 1e9); expect(g.credito).toBeNull(); expect(M.balance(g, 0).patrimonio).toBeCloseTo(p, 4); expect(g.co[0].caja).toBe(250_000); cuadra(g)
   })
-  it('en Mérida, con todo prestado y 15,000 de sueldo, un negocio bien llevado no quiebra', () => {
-    for (const s of [3, 8, 21]) { const g = M.nuevaPartida('merida', 'X', s, 'X', 0, 0), l = M.sitio(g, 'tienda')!, e = M.construir(g, 0, 'tienda', l.x, l.y, ['refresco', 'pan', 'embutidos'])!; R.contratarVarios(g, e, 1); g.rh.reponer = true; g.rh.dir.auto = false; g.rh.dir.sueldo = 15_000; correr(g, 1800); expect(g.fin).toBeFalsy(); expect(g.credito).toBeNull(); cuadra(g) }
+  it('en Mérida, un negocio bien llevado no quiebra: con una quinta parte propia paga 15,000 de sueldo; con todo prestado, 10,000', () => {
+    for (const [p, sueldo] of [[0.2, 15_000], [0, 10_000]]) for (const s of [3, 8, 21]) { const g = M.nuevaPartida('merida', 'X', s, 'X', 0, p), l = M.sitio(g, 'tienda')!, e = M.construir(g, 0, 'tienda', l.x, l.y, ['refresco', 'pan', 'embutidos'])!; R.contratarVarios(g, e, 1); g.rh.reponer = true; g.rh.dir.auto = false; g.rh.dir.sueldo = sueldo; correr(g, 1800); expect(g.fin).toBeFalsy(); expect(g.credito).toBeNull(); cuadra(g) }
   })
+})
+it('el banco pide reserva para abrir algo más, y deja de pedirla al liquidar', () => {
+  const g = M.nuevaPartida('merida', 'X', 5, 'X', 0, 0), s = M.sitio(g, 'tienda')!, k = M.costoTotal(g, 'tienda', s.x, s.y, ['pan']), r = M.reservaBanco(g); expect(r).toBe(g.credito!.cuota * 3); expect(g.credito!.tasa).toBeCloseTo(0.24)
+  g.co[0].caja = k + r - 1; expect(M.construir(g, 0, 'tienda', s.x, s.y, ['pan'])).toBeNull(); g.co[0].caja = k + r; expect(M.construir(g, 0, 'tienda', s.x, s.y, ['pan'])).not.toBeNull()
+  delete g.credito!.reserva; expect(M.reservaBanco(g)).toBe(0); g.credito = null; expect(M.reservaBanco(g)).toBe(0)
 })

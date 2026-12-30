@@ -39,7 +39,7 @@ export function Terreno({ x, y, ...c }: Ctx & { x: number; y: number }) {
     const n = { agua: ci.borde === 'rio' ? 'Río' : 'Mar', selva: 'Selva', via: 'Calle', edificio: 'Edificio sin locales libres', parque: 'Parque', puerto: ci.llegada.replace(/^./, l => l.toUpperCase()), lote: 'Terreno', campo: 'Campo' }[t.t]
     return <><h2>{n}</h2><p>{t.t === 'puerto' ? 'Aquí llega la mercancía de los mayoristas. Cuanto más cerca estés, menos pagas de flete.' : 'Aquí no puedes abrir nada. Busca un edificio con letrero rosa para rentar un local.'}</p></>
   }
-  const lista = tipo === 'taller' ? D.CONSUMO.filter(p => D.TALLER[p.id]) : tipo === 'granja' ? D.MATERIAS : D.CONSUMO, max = M.MAX_PLANTILLA[tipo], total = M.costoTotal(g, tipo, x, y, ps), caja = g.co[0].caja
+  const lista = tipo === 'taller' ? D.CONSUMO.filter(p => D.TALLER[p.id]) : tipo === 'granja' ? D.MATERIAS : D.CONSUMO, max = M.MAX_PLANTILLA[tipo], total = M.costoTotal(g, tipo, x, y, ps), res = M.reservaBanco(g), caja = g.co[0].caja
   const reqs = M.requisitos(g, 0, tipo, renta), falta = reqs.some(r => !r.ok), mes = M.rentaMes(g, x, y), n = M.plantilla(tipo, ps).length
   const toca = (p: string) => setPs(ps.includes(p) ? ps.filter(q => q !== p) : max === 1 ? [p] : ps.length < max ? [...ps, p] : [...ps.slice(1), p])
   return <>
@@ -55,11 +55,11 @@ export function Terreno({ x, y, ...c }: Ctx & { x: number; y: number }) {
       {tipo === 'tienda' && <p className={ps.length > 1 && ps.reduce((a, p) => a + P[p].margen, 0) / ps.length < 0.155 ? 'mal' : 'nota'}>{ps.length > 1 && ps.reduce((a, p) => a + P[p].margen, 0) / ps.length < 0.155 ? 'Casi todo deja muy poco: con esta mezcla es difícil pagar renta y sueldos.' : 'Refrescos y tortillas dejan poco, pero atraen gente que compra lo demás. Combina uno con productos que dejen más.'}</p>}
       {tipo === 'taller' && ps[0] && <NotaTaller g={g} p={ps[0]} />}
       {tipo === 'fabrica' && ps[0] && <p className="receta">Necesita {Object.keys(P[ps[0]].receta!).map(m => P[m].nombre.toLowerCase()).join(', ')}. Los comprará a mayoristas hasta que tengas una granja.</p>}
-      <dl><dt>{renta ? `Depósito, ${D.DEPOSITO} meses de renta` : 'Terreno'}</dt><dd>{plata(renta ? mes * D.DEPOSITO : M.precioSuelo(g, x, y))}</dd><dt>{tipo === 'taller' ? 'Equipo y adaptación' : renta ? 'Adaptar: enfriadores, estantes y caja' : 'Construcción'}</dt><dd>{plata(M.costoObra(g, tipo, x, y, ps))}</dd><dt>Equipar {n} departamentos</dt><dd>{plata(n * M.costoDepto(g, tipo))}</dd><dt>Te queda en caja</dt><dd className={caja < total ? 'mal' : ''}>{plata(caja - total)}</dd></dl>
+      <dl><dt>{renta ? `Depósito, ${D.DEPOSITO} meses de renta` : 'Terreno'}</dt><dd>{plata(renta ? mes * D.DEPOSITO : M.precioSuelo(g, x, y))}</dd><dt>{tipo === 'taller' ? 'Equipo y adaptación' : renta ? 'Adaptar: enfriadores, estantes y caja' : 'Construcción'}</dt><dd>{plata(M.costoObra(g, tipo, x, y, ps))}</dd><dt>Equipar {n} departamentos</dt><dd>{plata(n * M.costoDepto(g, tipo))}</dd><dt>Te queda en caja</dt><dd className={caja < total + res ? 'mal' : ''}>{plata(caja - total)}</dd>{res > 0 && <><dt>De eso, reserva que pide tu banco</dt><dd>{plata(res)}</dd></>}</dl>
       {tipo === 'tienda' && <p className="nota">Guarda dinero para mercancía, sueldos y la renta de los primeros meses.</p>}
-      <div className="pie"><button className="principal" disabled={!ps.length || caja < total} onClick={() => {
+      <div className="pie"><button className="principal" disabled={!ps.length || caja < total + res} onClick={() => {
         const e = M.construir(g, 0, tipo, x, y, ps); if (e) { c.cambio(); c.abrir(e); c.aviso(g.rh.dueno === e.id ? `${e.nombre} abierta. Tú la atiendes; contrata cuando lo necesites.` : `${e.nombre} lista. Falta contratar personal.`) }
-      }}>{renta ? 'Rentar y abrir' : 'Construir'} por {corta(total)}</button>{caja < total && <p className="mal">Te faltan {corta(total - caja)}.</p>}</div></>}
+      }}>{renta ? 'Rentar y abrir' : 'Construir'} por {corta(total)}</button>{caja < total + res && <p className="mal">Te faltan {corta(total + res - caja)}{res > 0 && `, contando los ${corta(res)} de reserva que pide tu banco`}.</p>}</div></>}
   </>
 }
 
@@ -223,8 +223,8 @@ export function Finanzas({ g, cambio, aviso }: Ctx) {
 }
 function Arranque({ g, cambio, aviso }: Pick<Ctx, 'g' | 'cambio' | 'aviso'>) {
   const k = g.credito!, p = M.pagoCredito(g, Math.floor(g.dia / 30) + 1), caja = g.co[0].caja, abono = Math.min(k.saldo, 25_000), falta = k.gracia - Math.floor(g.dia / 30)
-  return <><h3>Crédito con el que empezaste</h3><dl><dt>Debes todavía</dt><dd>{plata(k.saldo)}</dd><dt>Interés al año</dt><dd>{pct(k.tasa)}</dd><dt>Próximo pago</dt><dd>{plata(p.interes + p.capital)}</dd>{falta > 0 && <><dt>Pago desde que acabe la gracia</dt><dd>{plata(k.cuota)}</dd></>}</dl>
-    <p className="nota">{falta > 0 ? `Te ${falta === 1 ? 'queda 1 mes' : `quedan ${falta} meses`} de gracia: solo pagas intereses. ` : ''}El pago sale de la caja cada fin de mes. Si adelantas, terminas antes y pagas menos intereses.</p>
+  return <><h3>Crédito con el que empezaste</h3><dl><dt>Debes todavía</dt><dd>{plata(k.saldo)}</dd><dt>Interés al año</dt><dd>{pct(k.tasa)}</dd><dt>Próximo pago</dt><dd>{plata(p.interes + p.capital)}</dd>{falta > 0 && <><dt>Desde el mes {k.gracia + 1}</dt><dd>{plata(k.cuota)}</dd></>}{M.reservaBanco(g) > 0 && <><dt>Reserva para abrir algo más</dt><dd>{plata(M.reservaBanco(g))}</dd></>}</dl>
+    <p className="nota">{falta > 0 ? `Te ${falta === 1 ? 'queda 1 mes' : `quedan ${falta} meses`} de gracia: solo pagas intereses. Después el pago sube a ${plata(k.cuota)}. ` : ''}El pago sale de la caja cada fin de mes. Si adelantas, terminas antes y pagas menos intereses.</p>
     <div className="fila"><button disabled={caja < abono} onClick={() => { const m = M.adelantar(g, abono); cambio(); aviso(`Adelantaste ${plata(m)}.`) }}>Adelantar {corta(abono)}</button>{k.saldo > abono && <button disabled={caja < k.saldo} onClick={() => { M.adelantar(g, k.saldo); cambio(); aviso('Crédito liquidado.') }}>Liquidar por {corta(k.saldo)}</button>}</div></>
 }
 function Socio({ g, cambio, aviso }: Pick<Ctx, 'g' | 'cambio' | 'aviso'>) {

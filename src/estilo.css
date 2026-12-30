@@ -121,3 +121,4 @@ aside{grid-column:1;width:auto;border:0;grid-row:2;z-index:2;align-self:end;max-
 .regt{margin:16px 4px 6px;text-align:center}.regs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
 @media(max-width:760px){.ciudades{left:8px;right:8px;gap:4px}.ciudades button{flex:1 0 auto;padding:8px 7px;font-size:13px;justify-content:center;gap:4px}}
 .letras{background:var(--azul);color:#fff!important;display:grid;place-items:center;font-weight:700}
+.pagos{border-top:1px solid var(--raya);margin-top:6px;padding-top:6px}.pagos i{font-style:normal;display:flex;justify-content:space-between;gap:8px}

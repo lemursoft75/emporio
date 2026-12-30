@@ -39,7 +39,7 @@ type Mercados = Record<string, { d: number; v: number[]; pm: number }>
 /** Lo que es propio de cada ciudad. */
 export interface Plaza { mapa: Casilla[]; ev: Evento[]; mkt: Mercados }
 /** Crédito con el que empezó la compañía. `cuota` es el pago fijo mensual al terminar la gracia. */
-export interface Credito { monto: number; saldo: number; tasa: number; cuota: number; gracia: number }
+export interface Credito { monto: number; saldo: number; tasa: number; cuota: number; gracia: number; /** pagos que hay que tener guardados */ reserva?: number }
 /** `ciudad` es la plaza en uso: su mapa, eventos y mercado están en `mapa`, `ev` y `mkt`; los de las demás esperan en `plazas`. */
 export interface Estado {
   v: 2; semilla: number; ciudad: string; dia: number; pl: number
@@ -128,7 +128,7 @@ export function crearPlazas(g: Estado) {
 export function creditoInicial(ci: Ciudad, propio: number): Credito | null {
   const o = D.ORIGEN.find(q => q.propio === propio) ?? D.ORIGEN[0], monto = Math.round(ci.capital * (1 - o.propio)); if (monto <= 0) return null
   const tasa = ci.interes + o.extra, i = tasa / 12, { meses, gracia } = D.CREDITO
-  return { monto, saldo: monto, tasa, gracia, cuota: Math.ceil((monto * i) / (1 - (1 + i) ** (gracia - meses))) }
+  return { monto, saldo: monto, tasa, gracia, reserva: o.reserva, cuota: Math.ceil((monto * i) / (1 - (1 + i) ** (gracia - meses))) }
 }
 export function nuevaPartida(ciudadId: string, nombre: string, semilla = 1, director = 'Dirección general', foto = 0, propio = 1): Estado {
   const s = { semilla }
@@ -205,6 +205,8 @@ export function balance(g: Estado, co: number) {
 export const limiteCredito = (g: Estado, co: number) => g.co[co].hist.filter(h => h.l.ventas > 0).length < 12 ? 0 : Math.max(0, Math.floor(balance(g, co).patrimonio * RH.efectos(g, co).credito * (tiendasDe(g, co).filter(rentable).length >= 2 ? 1 : 0.4) / 10_000) * 10_000)
 /** Lo que el banco todavía te prestaría, descontando todo lo que ya debes. */
 export const disponible = (g: Estado, co: number) => Math.max(0, limiteCredito(g, co) - balance(g, co).deuda)
+/** Dinero que el banco pide conservar en caja para abrir otra empresa o plaza. */
+export const reservaBanco = (g: Estado) => g.credito ? Math.min(g.credito.saldo, g.credito.cuota * (g.credito.reserva ?? 0)) : 0
 /** Interés y capital que toca pagar este mes del crédito para emprender. */
 export function pagoCredito(g: Estado, mes = Math.floor(g.dia / 30)) {
   const k = g.credito; if (!k || k.saldo <= 0) return { interes: 0, capital: 0 }
@@ -292,7 +294,7 @@ export function requisitos(g: Estado, co: number, tipo: Tipo, rentado: boolean):
 export function construir(g: Estado, co: number, tipo: Tipo, x: number, y: number, ps: string[]): Empresa | null {
   if (!g.abiertas.includes(g.ciudad) || !permitido(g, tipo, x, y)) return null
   const rentado = seRenta(g, x, y)
-  if (g.co[co].caja < costoTotal(g, tipo, x, y, ps) || requisitos(g, co, tipo, rentado).some(r => !r.ok)) return null
+  if (g.co[co].caja < costoTotal(g, tipo, x, y, ps) + (co === 0 ? reservaBanco(g) : 0) || requisitos(g, co, tipo, rentado).some(r => !r.ok)) return null
   const base = tipo === 'taller' ? D.TALLER[ps[0]]?.nombre ?? 'Taller' : D.TIPOS[tipo].nombre
   const n = Math.max(0, ...g.emp.filter(e => e.co === co && e.tipo === tipo && e.nombre.startsWith(base)).map(e => +(e.nombre.match(/(\d+)$/)?.[1] ?? 0))) + 1, suelo = rentado ? rentaMes(g, x, y) * D.DEPOSITO : precioSuelo(g, x, y)
   const e: Empresa = { id: g.sig++, co, tipo, nombre: `${base}${co ? ' Altamar' : ''} ${n}`, ci: g.ciudad, x, y, u: Array(9).fill(null), suelo, obra: 0, dep: 0, rentado, pot: 0, mes: cuentas0(), hist: [] }
@@ -304,8 +306,8 @@ export function construir(g: Estado, co: number, tipo: Tipo, x: number, y: numbe
 }
 export const costoPlaza = (g: Estado, id = g.ciudad) => Math.round((D.PLAZA.costo * ciudadId(id).inversion * g.pl) / 1000) * 1000
 export function requisitosPlaza(g: Estado, id = g.ciudad): { txt: string; ok: boolean }[] {
-  const n = tiendasDe(g, 0).filter(rentable).length, k = costoPlaza(g, id)
-  return [{ txt: `Tener ${D.PLAZA.tiendas} tiendas con ganancias (llevas ${n})`, ok: n >= D.PLAZA.tiendas }, { txt: `Tener ${Math.round(k / 1000)} mil pesos para trámites, viajes y bodega`, ok: g.co[0].caja >= k }]
+  const n = tiendasDe(g, 0).filter(rentable).length, k = costoPlaza(g, id), res = reservaBanco(g)
+  return [{ txt: `Tener ${D.PLAZA.tiendas} tiendas con ganancias (llevas ${n})`, ok: n >= D.PLAZA.tiendas }, { txt: `Tener ${Math.round((k + res) / 1000)} mil pesos para trámites, viajes y bodega${res ? ', con la reserva que pide tu banco' : ''}`, ok: g.co[0].caja >= k + res }]
 }
 /** Empieza a operar en otra ciudad. Ahí el competidor ya tiene ventaja. */
 export function abrirPlaza(g: Estado, id = g.ciudad) {

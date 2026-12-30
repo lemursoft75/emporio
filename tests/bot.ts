@@ -22,7 +22,7 @@ export function administrar(g: M.Estado, socio: boolean, deuda = false, construy
   for (const e of es()) if (!e.empaca && c.caja > 90_000 * g.pl && e.u.some(u => u?.t === 'venta' && (u.p === 'granos' || u.p === 'botanas'))) M.empacar(g, e)
   if (!construye) return
   const s = M.sitio(g, 'tienda'); if (!s) return
-  const ps = M.surtido(g); let k = M.costoTotal(g, 'tienda', s.x, s.y, ps) + (es().length ? 110_000 : 60_000) * g.pl * (es().length ? M.ciudad(g).inversion : 0.5)
+  const ps = M.surtido(g); let k = M.costoTotal(g, 'tienda', s.x, s.y, ps) + M.reservaBanco(g) + (es().length ? 110_000 : 60_000) * g.pl * (es().length ? M.ciudad(g).inversion : 0.5)
   if (deuda && es().filter(M.rentable).length >= 2 && sano && es().length && trim * 14 > k && c.caja < k && c.caja + M.disponible(g, 0) > k) M.prestamo(g, 0, k - c.caja + 1)
   const nueva = es().some(e => e.hist.length < 2) && es().length > 3
   if (sano && !nueva && c.caja > k) { M.construir(g, 0, 'tienda', s.x, s.y, ps); return }

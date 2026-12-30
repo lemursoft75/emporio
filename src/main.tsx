@@ -16,8 +16,8 @@ const RITMO = [0, 700, 250, 70]
 const NAV = [['mapa', 'Mapa'], ['empresas', 'Empresas'], ['mercado', 'Mercado'], ['finanzas', 'Finanzas'], ['objetivos', 'Objetivos']] as const
 
 function Inicio({ jugar }: { jugar: (g: Estado) => void }) {
-  const [previa] = useState(cargar), [ci, setCi] = useState('cdmx'), [n, setN] = useState('Mi Emporio'), [fondo] = useState(() => {
-    const g = M.nuevaPartida('cdmx', '', 11); g.co[0].caja = g.co[1].caja = 1e8
+  const [previa] = useState(cargar), [ci, setCi] = useState('merida'), [n, setN] = useState('Mi Emporio'), [fondo] = useState(() => {
+    const g = M.nuevaPartida('merida', '', 11); g.co[0].caja = g.co[1].caja = 1e8
     for (let i = 0; i < 16; i++) M.rival(g, i % 2)
     for (const e of g.emp) e.nombre = { tienda: 'Tienda', fabrica: 'Fábrica', granja: 'Granja' }[e.tipo]
     return g

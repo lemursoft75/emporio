@@ -8,6 +8,7 @@ const tono = (h: string, f: number) => {
   const n = parseInt(h.slice(1), 16), c = (v: number) => Math.max(0, Math.min(255, Math.round(f < 0 ? v * (1 + f) : v + (255 - v) * f)))
   return `rgb(${c(n >> 16)},${c((n >> 8) & 255)},${c(n & 255)})`
 }
+const AGUA: Record<string, string[]> = { cancun: ['#35c4cf', '#2ab7c6'], campeche: ['#4aa7b8', '#419dae'], villahermosa: ['#8a9a62', '#80915a'] }
 type C = CanvasRenderingContext2D
 const poli = (c: C, col: string, ...p: number[]) => { c.fillStyle = col; c.beginPath(); c.moveTo(p[0], p[1]); for (let i = 2; i < p.length; i += 2) c.lineTo(p[i], p[i + 1]); c.closePath(); c.fill() }
 const rombo = (c: C, x: number, y: number, k: number, col: string) => poli(c, col, x, y - B * k, x + A * k, y, x, y + B * k, x - A * k, y)
@@ -63,8 +64,9 @@ export function dibujar(c: C, g: Estado, sel: { x: number; y: number } | null, z
   for (let s = 0; s < M.N * 2 - 1; s++) for (let x = 0; x < M.N; x++) {
     const y = s - x; if (y < 0 || y >= M.N) continue
     const t = g.mapa[M.idx(x, y)], X = mx(x, y), Y = my(x, y), e = g.emp.find(f => f.x === x && f.y === y)
-    if (t.t === 'agua') { rombo(c, X, Y, 1.02, (x + y) % 2 ? '#2fa3c7' : '#38adcf'); if ((x * 7 + y * 3) % 5 === 0) { c.strokeStyle = 'rgba(255,255,255,.6)'; c.lineWidth = 1.5; c.beginPath(); c.moveTo(X - 12, Y); c.quadraticCurveTo(X - 6, Y - 4, X, Y); c.quadraticCurveTo(X + 6, Y + 4, X + 12, Y); c.stroke() }
+    if (t.t === 'agua') { rombo(c, X, Y, 1.02, AGUA[g.ciudad]?.[(x + y) % 2] ?? '#38adcf'); if ((x * 7 + y * 3) % 5 === 0) { c.strokeStyle = 'rgba(255,255,255,.6)'; c.lineWidth = 1.5; c.beginPath(); c.moveTo(X - 12, Y); c.quadraticCurveTo(X - 6, Y - 4, X, Y); c.quadraticCurveTo(X + 6, Y + 4, X + 12, Y); c.stroke() }
       if ((x === 17 && y === 7)) { caja(c, X, Y, 0.55, 12, '#d8402f', '#8a94ad'); caja(c, X - 6, Y - 12, 0.16, 12, '#f7c948'); caja(c, X + 8, Y - 12, 0.16, 10, '#38b6b0') } continue }
+    if (t.t === 'selva') { rombo(c, X, Y, 1.02, '#5fa85a'); arbol(c, X - 13, Y + 2, 1.15); arbol(c, X + 13, Y, 0.95); if (t.c % 2) arbol(c, X, Y + 11, 1.25); continue }
     if (t.t === 'via') {
       rombo(c, X, Y, 1.02, '#a9adbd')
       c.strokeStyle = '#eceef5'; c.lineWidth = 1.5; c.setLineDash([7, 7]); c.beginPath()

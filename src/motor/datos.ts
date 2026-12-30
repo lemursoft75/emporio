@@ -54,13 +54,19 @@ export const COSTO_CULTIVO = 0.45
 export const FLETE = 0.0025
 export const IMPUESTO = 0.28
 
-export interface Ciudad { id: string; nombre: string; pais: string; mercado: number; salarios: number; inflacion: number; interes: number; suelo: number; nivel: string; texto: string }
+export interface Ciudad {
+  id: string; nombre: string; mercado: number; salarios: number; inflacion: number; interes: number; suelo: number; nivel: string; texto: string
+  /** Vaivén de la demanda: amplitud y duración en días. */
+  vaiven: number; periodo: number
+  /** Qué hay al oriente del mapa y por dónde entran las importaciones. */
+  borde: 'mar' | 'rio' | 'selva'; llegada: string
+}
 /** Cifras inventadas para el juego: no son datos oficiales. */
 export const CIUDADES: Ciudad[] = [
-  { id: 'cdmx', nombre: 'Ciudad de México', pais: 'México', mercado: 1.25, salarios: 1, inflacion: 0.045, interes: 0.11, suelo: 1.25, nivel: 'Normal', texto: 'Mercado enorme, terrenos caros.' },
-  { id: 'lima', nombre: 'Lima', pais: 'Perú', mercado: 1, salarios: 0.85, inflacion: 0.03, interes: 0.08, suelo: 0.8, nivel: 'Fácil', texto: 'Precios estables y crédito barato.' },
-  { id: 'bogota', nombre: 'Bogotá', pais: 'Colombia', mercado: 1.05, salarios: 0.95, inflacion: 0.06, interes: 0.13, suelo: 1, nivel: 'Normal', texto: 'Mercado equilibrado, crédito algo caro.' },
-  { id: 'baires', nombre: 'Buenos Aires', pais: 'Argentina', mercado: 1.05, salarios: 0.95, inflacion: 0.28, interes: 0.36, suelo: 0.9, nivel: 'Difícil', texto: 'Inflación alta: quien no ajusta precios, pierde.' },
+  { id: 'merida', nombre: 'Mérida', mercado: 1.1, salarios: 0.9, inflacion: 0.04, interes: 0.1, suelo: 0.95, nivel: 'Fácil', texto: 'Mercado grande y economía estable. Ideal para empezar.', vaiven: 0.06, periodo: 1440, borde: 'selva', llegada: 'central de carga' },
+  { id: 'cancun', nombre: 'Cancún', mercado: 1.35, salarios: 1.15, inflacion: 0.055, interes: 0.11, suelo: 1.5, nivel: 'Normal', texto: 'Mucho dinero, pero va por temporadas y el suelo es caro.', vaiven: 0.22, periodo: 360, borde: 'mar', llegada: 'puerto' },
+  { id: 'campeche', nombre: 'Campeche', mercado: 0.72, salarios: 0.8, inflacion: 0.04, interes: 0.11, suelo: 0.6, nivel: 'Difícil', texto: 'Terrenos baratos y pocos clientes: cada uno cuenta.', vaiven: 0.06, periodo: 1440, borde: 'mar', llegada: 'puerto' },
+  { id: 'villahermosa', nombre: 'Villahermosa', mercado: 0.95, salarios: 1, inflacion: 0.05, interes: 0.12, suelo: 0.85, nivel: 'Normal', texto: 'Al ritmo del petróleo: años de auge y años de crisis.', vaiven: 0.25, periodo: 1440, borde: 'rio', llegada: 'muelle' },
 ]
 export const CAPITAL_INICIAL = 1_500_000
 export const META = 10_000_000

@@ -25,7 +25,7 @@ export interface Compania {
   l: Libro; hist: Mes[]; marca: Record<string, number>; perdidas: number; rojo: number
   capexMes: number; deudaMes: number; cajaIni: number; invIni: number
 }
-export type Suelo = 'agua' | 'via' | 'lote' | 'edificio' | 'parque' | 'campo' | 'puerto'
+export type Suelo = 'agua' | 'selva' | 'via' | 'lote' | 'edificio' | 'parque' | 'campo' | 'puerto'
 export interface Casilla { t: Suelo; h: number; c: number }
 export interface Evento { tipo: 'imp' | 'dem'; p: string; m: number; fin: number }
 export interface Aviso { dia: number; txt: string; tono: 'bien' | 'mal' | 'info' }
@@ -55,11 +55,11 @@ const cuentas0 = (): Cuentas => ({ rev: 0, cogs: 0, ops: 0, adv: 0 })
 export const neta = (l: Libro) => l.ventas - l.costo - l.operacion - l.publicidad - l.depreciacion - l.interes - l.impuesto + l.otros
 export const resultado = (c: Cuentas) => c.rev - c.cogs - c.ops - c.adv
 
-function crearMapa(g: { semilla: number }): Casilla[] {
+function crearMapa(g: { semilla: number }, borde: Ciudad['borde']): Casilla[] {
   const m: Casilla[] = []
   for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
     let t: Suelo; let h = 0; const c = Math.floor(azar(g) * 6), r = azar(g)
-    if (x >= 16) t = 'agua'
+    if (x >= 16) t = borde === 'selva' ? 'selva' : 'agua'
     else if (x === PUERTO.x && y === PUERTO.y) t = 'puerto'
     else if (y >= 13) t = x === 8 ? 'via' : 'campo'
     else if (x % 4 === 0 || y % 4 === 0) t = 'via'
@@ -78,7 +78,7 @@ const nuevaCo = (id: number, nombre: string, color: string, capital: number): Co
 
 export function nuevaPartida(ciudadId: string, nombre: string, semilla = 1): Estado {
   const s = { semilla }
-  const mapa = crearMapa(s)
+  const mapa = crearMapa(s, D.CIUDADES.find(c => c.id === ciudadId)!.borde)
   const g: Estado = {
     v: 1, semilla: s.semilla, ciudad: ciudadId, dia: 0, pl: 1, mapa, emp: [], sig: 1,
     co: [nuevaCo(0, nombre, '#e5246f', D.CAPITAL_INICIAL), nuevaCo(1, 'Grupo Altamar', '#f08a00', D.CAPITAL_INICIAL)],
@@ -308,8 +308,8 @@ function surtir(e: Empresa, i: number) {
 export const COMERCIO_LOCAL = 6
 export function demanda(g: Estado, p: string) {
   let m = 1; for (const e of g.ev) if (e.tipo === 'dem' && e.p === p) m *= e.m
-  const ciclo = 1 + 0.09 * Math.sin((g.dia / 1440) * 2 * Math.PI), crece = 1 + g.dia * 0.00005
-  return (P[p].demanda / P[p].ref) * ciudad(g).mercado * m * ciclo * crece
+  const ci = ciudad(g), ciclo = 1 + ci.vaiven * Math.sin((g.dia / ci.periodo) * 2 * Math.PI), crece = 1 + g.dia * 0.00005
+  return (P[p].demanda / P[p].ref) * ci.mercado * m * ciclo * crece
 }
 export function atractivo(g: Estado, e: Empresa, p: string, precio: number, ql: number) {
   const d = P[p], marca = g.co[e.co].marca[p] ?? 0

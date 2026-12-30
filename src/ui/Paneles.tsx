@@ -16,14 +16,14 @@ export function Terreno({ x, y, ...c }: Ctx & { x: number; y: number }) {
   const tipos = (['tienda', 'fabrica', 'granja'] as Tipo[]).filter(k => M.permitido(g, k, x, y))
   const [tipo, setTipo] = useState<Tipo | undefined>(tipos[0]), [ps, setPs] = useState<string[]>([])
   if (!tipos.length || !tipo || !tipos.includes(tipo)) {
-    const n = { agua: 'Mar', via: 'Calle', edificio: 'Edificio ocupado', parque: 'Parque', puerto: 'Puerto', lote: 'Terreno', campo: 'Campo' }[t.t]
+    const n = { agua: M.ciudad(g).borde === 'rio' ? 'Río' : 'Mar', selva: 'Selva', via: 'Calle', edificio: 'Edificio ocupado', parque: 'Parque', puerto: M.ciudad(g).llegada.replace(/^./, l => l.toUpperCase()), lote: 'Terreno', campo: 'Campo' }[t.t]
     return <><h2>{n}</h2><p>{t.t === 'puerto' ? 'Aquí llegan las importaciones. Cuanto más cerca estés, menos pagas de flete.' : 'Aquí no se puede construir. Busca un terreno verde con cartel, o el campo del sur para granjas.'}</p></>
   }
   const lista = tipo === 'granja' ? D.MATERIAS : D.CONSUMO, max = M.MAX_PLANTILLA[tipo], total = M.costoTotal(g, tipo, x, y, ps), caja = g.co[0].caja
   const toca = (p: string) => setPs(ps.includes(p) ? ps.filter(q => q !== p) : max === 1 ? [p] : ps.length < max ? [...ps, p] : [...ps.slice(1), p])
   return <>
     <h2>{t.t === 'campo' ? 'Terreno rural' : 'Terreno en venta'}</h2>
-    <div className="cifras"><div><b>{corta(M.precioSuelo(g, x, y))}</b><span>precio del suelo</span></div>{t.t === 'lote' && <div><b>{Math.round(M.transito(x, y) * 100)}</b><span>tránsito de clientes</span></div>}<div><b>{M.dist({ x, y }, M.PUERTO)}</b><span>calles al puerto</span></div></div>
+    <div className="cifras"><div><b>{corta(M.precioSuelo(g, x, y))}</b><span>precio del suelo</span></div>{t.t === 'lote' && <div><b>{Math.round(M.transito(x, y) * 100)}</b><span>tránsito de clientes</span></div>}<div><b>{M.dist({ x, y }, M.PUERTO)}</b><span>calles {M.ciudad(g).llegada === 'central de carga' ? 'a la' : 'al'} {M.ciudad(g).llegada}</span></div></div>
     <h3>¿Qué construyes?</h3>
     <div className="seg">{tipos.map(k => <button key={k} aria-pressed={tipo === k} onClick={() => { setTipo(k); setPs([]) }}><Glifo n={k} /> {D.TIPOS[k].nombre}</button>)}</div>
     <p>{D.TIPOS[tipo].texto}</p>

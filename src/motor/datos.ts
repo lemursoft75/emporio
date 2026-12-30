@@ -135,7 +135,7 @@ export interface Ciudad {
   /** Qué hay al oriente del mapa y por dónde entran las importaciones. */
   borde: 'mar' | 'rio' | 'selva'; llegada: string
 }
-/** Cifras inventadas para el juego: no son datos oficiales. */
+/** Estimaciones aproximadas, adaptadas al juego: no son datos oficiales. */
 export const CIUDADES: Ciudad[] = [
   { id: 'merida', nombre: 'Mérida', dificultad: 'Media', crecimiento: 'Constante', riesgo: 'Bajo', texto: 'Plaza equilibrada: disciplina, ahorro y una tienda tras otra.',
     comercio: 40, mercado: 1.16, salarios: 0.9, inflacion: 0.04, interes: 0.1, suelo: 0.95, inversion: 1, luz: 1, precios: 1, robo: 1, rotacion: 1, capital: 500_000, rival: { capital: 1_000_000, max: 10 },

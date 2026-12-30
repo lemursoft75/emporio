@@ -43,7 +43,7 @@ function Inicio({ jugar }: { jugar: (g: Estado) => void }) {
       <label htmlFor="nombre">Nombre de tu compañía</label><input id="nombre" className="campo" maxLength={22} value={n} onChange={e => setN(e.target.value)} />
       <fieldset><legend>Ciudad</legend>{CIUDADES.map(c => <label key={c.id} className="ciudad"><input id={'c-' + c.id} type="radio" name="ciudad" checked={ci === c.id} onChange={() => setCi(c.id)} /><span><b>{c.nombre}</b><em>{corta(c.capital)} para empezar</em><small className="rasgos"><i>Dificultad: <b>{c.dificultad}</b></i><i>Crecimiento: <b>{c.crecimiento}</b></i><i>Riesgo: <b>{c.riesgo}</b></i></small><small>{c.texto} Inflación {pct(c.inflacion)}, crédito {pct(c.interes)}.</small></span></label>)}</fieldset>
       <button className={previa ? '' : 'principal'}>Empezar partida nueva</button>
-      <p className="nota">Empiezas sin empleados y con lo que cuesta abrir una tienda en esa plaza. Las cifras de cada ciudad son inventadas para el juego.</p>
+      <p className="nota">Empiezas sin empleados y con lo que cuesta abrir una tienda en esa plaza. Las cifras de cada ciudad son estimaciones aproximadas, adaptadas al juego.</p>
     </form>
     {ask && previa && <Confirmar g={previa} si={() => { if (ask === 'nueva') nueva(); else { borrar(); setPrevia(null); setAsk(null) } }} no={() => setAsk(null)} boton={ask === 'nueva' ? 'Eliminar y empezar de cero' : 'Eliminar partida'} />}</div>
 }

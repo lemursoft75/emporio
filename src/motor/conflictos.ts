@@ -4,6 +4,7 @@
 import { avisar, ciudadId, type Empresa, type Estado } from './motor'
 import * as I from './incidentes'
 import * as L from './romances'
+import { registrar } from './perfil'
 import { ALTO, de as estres, sumar } from './estres'
 import * as R from './rh'
 import type { Empleado, Puesto } from './rh'
@@ -144,7 +145,7 @@ export function decidir(g: Estado, c: Caso, id: string, jefe?: Jefe): string | n
     if (id !== 'dejar' && !opciones(g, c).some(o => o.id === id && !o.no)) return null
     const x = L.decidir(g, c, id, jefe); if (!x) return null
     if (!jefe && id === 'hablar') r.dir.energia = Math.max(0, r.dir.energia - 3)
-    animo(g, x.animo); quita(g, c); anota(g, c, x.t, x.ok, jefe); return x.t
+    animo(g, x.animo); quita(g, c); anota(g, c, x.t, x.ok, jefe, id); return x.t
   }
   if (!e || (c.tipo !== 'abandono' && !a) || (c.tipo === 'pleito' && !b)) { quita(g, c); return null }
   const op = opciones(g, c).find(o => o.id === id); if (!op || op.no) return null
@@ -172,11 +173,12 @@ export function decidir(g: Estado, c: Caso, id: string, jefe?: Jefe): string | n
     if (injusto) bien = false
   }
   quita(g, c)
-  anota(g, c, t, bien, jefe)
+  anota(g, c, t, bien, jefe, id)
   return t
 }
-function anota(g: Estado, c: Caso, txt: string, ok: boolean, jefe?: Jefe) {
-  const l = g.rh.resueltos; l.unshift({ dia: g.dia, tipo: c.tipo, tit: titulo(c), txt, quien: jefe ? `${jefe.nombre}, ${jefe.cargo}` : g.rh.dir.nombre, ok }); l.length = Math.min(200, l.length)
+function anota(g: Estado, c: Caso, txt: string, ok: boolean, jefe?: Jefe, id?: string) {
+  const quien = jefe ? `${jefe.nombre}, ${jefe.cargo}` : g.rh.dir.nombre; if (id) registrar(g, c, titulo(c), txt, quien, id)
+  const l = g.rh.resueltos; l.unshift({ dia: g.dia, tipo: c.tipo, tit: titulo(c), txt, quien, ok }); l.length = Math.min(200, l.length)
 }
 const quita = (g: Estado, c: Caso) => { g.rh.casos = g.rh.casos.filter(x => x !== c && x.id !== c.id) }
 

@@ -14,6 +14,7 @@ import { Aspirantes, donde, type Ctx } from './Paneles'
 import { Conflictos } from './Conflictos'
 import { corta, pct, plata } from './util'
 import * as E from '../motor/estres'
+import { historial, perfil } from '../motor/perfil'
 import { BarraEstres, PanelEstres } from './Estres'
 
 const FOTOS = [f1, f2, f3, f4, f5]
@@ -76,6 +77,16 @@ function MiSueldo({ g, cambio, aviso }: Ctx) {
     <p className="nota">{d.ahorro < 1 ? 'Tus ahorros crecen con cada sueldo que cobras.' : soc ? 'Al aportar, tu parte de la compañía crece y la de tu socio baja.' : 'Entra como capital, no como ganancia.'}</p>
   </>
 }
+/** Datos personales e historial de reportes y actas. */
+function Expediente({ g, q, p }: { g: M.Estado; q: R.Empleado | R.Ejecutivo; p?: Puesto }) {
+  const x = perfil(g, q, p), l = historial(q), n = l.filter(r => r.acta).length, [todo, setTodo] = useState(false)
+  return <><h4>Perfil personal</h4>
+    <dl><dt>Edad</dt><dd>{x.edad} años</dd><dt>Estado civil</dt><dd>{x.civil}</dd><dt>Hijos</dt><dd>{x.hijos || 'Sin hijos'}</dd><dt>Educación</dt><dd>{x.educacion}</dd></dl>
+    <h4>Historial de reportes y actas</h4>
+    {!l.length ? <p className="nota">Expediente limpio: sin reportes ni actas.</p> : <><p className="nota">{l.length === 1 ? '1 reporte' : `${l.length} reportes`}, {n === 0 ? 'ninguno con acta' : n === 1 ? '1 con acta' : `${n} con acta`}.</p>
+      <ul className="not">{(todo ? l : l.slice(0, 4)).map((r, i) => <li key={i}><small>{M.fecha(r.dia)}</small><b>{r.tit}</b>{r.acta && r.tit !== 'Acta levantada' && <span className="mal"> · {r.susp ? 'Acta y suspensión' : 'Acta'}</span>}{r.txt && <span className="bloque">{r.txt}</span>}{r.res && <span className="bloque">{r.res}</span>}{r.quien && <small>Lo atendió {r.quien}</small>}</li>)}</ul>
+      {l.length > 4 && !todo && <button onClick={() => setTodo(true)}>Ver los {l.length} reportes</button>}</>}</>
+}
 function Nomina({ g, cambio, aviso, abrir }: Ctx) {
   const r = g.rh, [q, setQ] = useState<number | null>(null), [ask, setAsk] = useState(false), [f, setF] = useState(0)
   const es = g.emp.filter(e => e.co === 0), bruto = r.gente.reduce((a, p) => a + p.sueldo, 0), lista = r.gente.filter(p => !f || p.emp === f), falta = es.find(e => R.enEmpresa(g, e).length < R.necesita(g, e))
@@ -84,11 +95,11 @@ function Nomina({ g, cambio, aviso, abrir }: Ctx) {
     <dl><dt>Sueldos del personal</dt><dd>{plata(bruto)}</dd><dt>Prestaciones, 25 %</dt><dd>{plata(bruto * CARGA)}</dd><dt>Dirección</dt><dd>{plata(R.nominaDireccion(g))}</dd><dt>Renuncias y despidos en 12 meses</dt><dd>{r.bajas.filter(b => b.dia > g.dia - 360).length}{r.gente.length > 0 && ` (${pct(R.rotacion(g))})`}</dd></dl>
     <label className="op"><input id="reponer" type="checkbox" checked={r.reponer} onChange={ev => { r.reponer = ev.target.checked; cambio() }} /> Cubrir renuncias automáticamente ({plata(R.costoVacante(g) + R.costoAlta(g))} cada una)</label>
     {es.length > 1 && <><label className="et" htmlFor="filtro">Ver</label><select id="filtro" className="campo borde" value={f} onChange={ev => setF(+ev.target.value)}><option value={0}>Todas las empresas</option>{es.map(e => <option key={e.id} value={e.id}>{e.nombre}</option>)}</select></>}
-    <h3>Registro de nómina</h3>
+    <h3>Registro de nómina</h3>{lista.length > 0 && <p className="nota">Toca a una persona para ver su expediente.</p>}
     <div className="lista"><div className="reg"><Iniciales n={r.dir.nombre} /><span className="g1">{r.dir.nombre}<small className="bloque">{R.cargoDueno(g)}{es.find(e => e.id === r.dueno) ? `, atiende ${es.find(e => e.id === r.dueno)!.nombre}` : ''}</small></span><b>{plata(R.sueldoDirector(g))}</b></div>
       {(Object.keys(r.ej) as Puesto[]).map(R.datosPuesto).map(p => r.ej[p.id] && <div className="reg" key={p.id}><Iniciales n={r.ej[p.id]!.nombre} /><span className="g1">{r.ej[p.id]!.nombre}<small className="bloque">{p.nombre}</small><BarraEstres x={r.ej[p.id]} /></span><b>{plata(r.ej[p.id]!.sueldo)}</b></div>)}
       {lista.map(p => { const e = es.find(x => x.id === p.emp)!, on = q === p.id, alto = R.riesgo(g, p); return <div key={p.id}><button aria-expanded={on} onClick={() => { setQ(on ? null : p.id); setAsk(false) }}><span className="fila izq"><Iniciales n={p.nombre} /><span>{p.nombre}<small className="bloque">{NOMBRE_OFICIO[p.oficio]}, {e.nombre}{donde(g, e) && `, ${donde(g, e)}`}</small>{p.oficio === 'encargado' && <BarraEstres x={p} />}</span></span><b>{plata(p.sueldo)}</b></button>
-        {on && <div className="ficha"><dl><dt>Habilidad</dt><dd>{Math.round(p.hab)} / 100</dd><dt>Antigüedad</dt><dd>{antig(p.desde)}</dd><dt>Riesgo de que renuncie este mes</dt><dd className={alto > 0.04 ? 'mal' : ''}>{pct(alto)}</dd><dt>Incidentes</dt><dd>{p.inc ?? 0}</dd><dt>Actas en 12 meses</dt><dd className={R.actas(g, p) ? 'mal' : ''}>{R.actas(g, p)} de {R.ACTAS}</dd>{R.ausente(g, p) && <><dt>Hoy</dt><dd className="mal">no vino</dd></>}<dt>Si renuncia pagas</dt><dd>{plata(R.finiquito(g, p))}</dd><dt>Si lo despides pagas</dt><dd className={R.conCausa(g, p) ? '' : 'mal'}>{plata(R.costoDespido(g, p))}</dd></dl>
+        {on && <div className="ficha"><h4>Perfil laboral</h4><dl><dt>Habilidad</dt><dd>{Math.round(p.hab)} / 100</dd><dt>Antigüedad</dt><dd>{antig(p.desde)}</dd><dt>Riesgo de que renuncie este mes</dt><dd className={alto > 0.04 ? 'mal' : ''}>{pct(alto)}</dd><dt>Incidentes</dt><dd>{p.inc ?? 0}</dd><dt>Actas en 12 meses</dt><dd className={R.actas(g, p) ? 'mal' : ''}>{R.actas(g, p)} de {R.ACTAS}</dd>{R.ausente(g, p) && <><dt>Hoy</dt><dd className="mal">no vino</dd></>}<dt>Si renuncia pagas</dt><dd>{plata(R.finiquito(g, p))}</dd><dt>Si lo despides pagas</dt><dd className={R.conCausa(g, p) ? '' : 'mal'}>{plata(R.costoDespido(g, p))}</dd></dl><Expediente g={g} q={p} />
           {es.filter(x => x.ci === e.ci).length > 1 && <><label className="et" htmlFor="mover">Trabaja en</label><select id="mover" className="campo borde" value={p.emp} onChange={ev => { const n = es.find(x => x.id === +ev.target.value)!; p.emp = n.id; if (p.oficio !== 'encargado') p.oficio = R.oficioDe(n); cambio(); aviso(`${p.nombre} pasa a ${n.nombre}.`) }}>{es.filter(x => x.ci === e.ci).map(x => <option key={x.id} value={x.id}>{x.nombre}</option>)}</select></>}
           {ask ? <><p>Despedir a {p.nombre} cuesta {plata(R.costoDespido(g, p))} y baja el clima laboral.{R.conCausa(g, p) && ' Tiene tres actas: no hay indemnización.'}</p><div className="fila"><button className="peligro" onClick={() => { R.despedirEmpleado(g, p); setQ(null); setAsk(false); cambio(); aviso(`${p.nombre} ya no trabaja aquí.`) }}>Sí, despedir</button><button onClick={() => setAsk(false)}>Cancelar</button></div></>
             : <div className="fila"><button onClick={() => { E.aumento(g, p, 0.05); cambio() }}>Subir sueldo 5 %</button>{p.oficio !== 'encargado' && <button onClick={() => { R.ascender(g, p); cambio(); aviso(`${p.nombre} ya supervisa ${e.nombre}.`) }}>Ascender a supervisor</button>}<button onClick={() => setAsk(true)}>Despedir</button></div>}</div>}</div> })}</div>
@@ -110,7 +121,7 @@ function Direccion({ g, cambio, aviso, p, ver, quitar }: Ctx & { p: Puesto; ver:
     <PanelEstres g={g} q={p} cambio={cambio} aviso={aviso} ver={ver} />
     <label className="et" htmlFor={'ed-' + p}>Nombre</label><input id={'ed-' + p} className="campo borde" maxLength={26} autoComplete="off" value={e.nombre} onChange={ev => { e.nombre = ev.target.value; cambio() }} />
     <ElegirRetrato id={p} valor={e.foto} elegir={n => { R.ponerFoto(g, p, n); cambio() }} /><p className="nota">{e.foto < 0 ? 'Aún no tiene retrato: se muestran sus iniciales. Si eliges uno ocupado, la otra persona se queda sin él.' : 'Si otra persona ya usa ese retrato, los intercambian.'}</p>
-    <dl><dt>Habilidad</dt><dd>{e.hab} / 100</dd><dt>Sueldo mensual</dt><dd>{plata(e.sueldo)}</dd><dt>Sueldo de mercado</dt><dd className={e.sueldo < m * 0.88 ? 'mal' : ''}>{plata(m)}</dd><dt>En el puesto desde</dt><dd>{M.fecha(e.desde)}</dd></dl>
+    <dl><dt>Habilidad</dt><dd>{e.hab} / 100</dd><dt>Sueldo mensual</dt><dd>{plata(e.sueldo)}</dd><dt>Sueldo de mercado</dt><dd className={e.sueldo < m * 0.88 ? 'mal' : ''}>{plata(m)}</dd><dt>En el puesto desde</dt><dd>{M.fecha(e.desde)}</dd></dl><Expediente g={g} q={e} p={p} />
     {ask ? <><p>Pagarás {plata(R.liquidacion(e))} de liquidación, tres meses de sueldo, y el clima bajará un poco.</p><div className="fila"><button className="peligro" onClick={() => { R.despedir(g, p); cambio(); aviso('El puesto quedó vacante.') }}>Sí, despedir</button><button onClick={() => setAsk(false)}>Cancelar</button></div></>
       : <div className="fila">{e.sueldo < m && <button onClick={() => { R.igualar(g, p); cambio() }}>Subir a {corta(m)}</button>}{e.hab < R.HAB_MAX && <button disabled={caja < R.costoCurso(g, e)} onClick={() => { R.capacitar(g, p); cambio() }}>Capacitar por {corta(R.costoCurso(g, e))}</button>}<button onClick={() => setAsk(true)}>Despedir</button></div>}
   </section>

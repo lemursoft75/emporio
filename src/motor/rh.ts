@@ -5,6 +5,7 @@ import type { Oficio } from './datos'
 import { valor } from './socios'
 import type { Caso, Resuelto } from './conflictos'
 import type { Demanda } from './romances'
+import type { Reporte } from './perfil'
 import { factor } from './incidentes'
 import * as E from './estres'
 
@@ -12,7 +13,7 @@ import * as E from './estres'
 export type Puesto = 'operaciones' | 'comercial' | 'rh' | 'finanzas' | 'compras' | 'logistica' | 'control' | 'dg' | `reg:${string}` | `ger:${string}` | `jef:${string}`
 export interface DatosPuesto { id: Puesto; nombre: string; corto: string; desde: number; base: number; texto: string }
 /** Lo que se lleva de estrés cada mando. */
-export interface Presion { /** 0 a 100 */ estres?: number; /** último día en que pidió ayuda */ alerta?: number; /** último aumento */ subida?: number; /** meses seguidos al límite */ agotado?: number }
+export interface Presion { /** 0 a 100 */ estres?: number; /** último día en que pidió ayuda */ alerta?: number; /** último aumento */ subida?: number; /** meses seguidos al límite */ agotado?: number; /** reportes en su expediente */ hist?: Reporte[] }
 export interface Ejecutivo extends Presion { nombre: string; foto: number; hab: number; sueldo: number; desde: number; quejas: number }
 export interface Candidato { nombre: string; hab: number; pide: number }
 export interface Empleado extends Presion { id: number; nombre: string; oficio: Oficio; emp: number; sueldo: number; hab: number; desde: number

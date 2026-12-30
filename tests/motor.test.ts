@@ -6,6 +6,7 @@ import * as A from '../src/motor/asesor'
 import * as I from '../src/motor/incidentes'
 import * as E from '../src/motor/estres'
 import * as L from '../src/motor/romances'
+import * as Pf from '../src/motor/perfil'
 import * as C from '../src/motor/conflictos'
 import { administrar, administrarRed, jugar, obedecer } from './bot'
 import { CIUDADES, CONSUMO, P } from '../src/motor/datos'
@@ -407,5 +408,24 @@ describe('buzón: tres días para decidir', () => {
   })
   it('cada problema lleva su propio plazo, también tras guardar y cargar', () => {
     let { g, q } = con(); mete(g, q[0]); pasa(g); pasa(g); mete(g, q[1], { id: 950 }); g = JSON.parse(JSON.stringify(g)); expect(g.rh.casos.map(c => c.id)).toEqual([900, 950]); pasa(g); expect(g.rh.casos.map(c => c.id)).toEqual([950]); pasa(g); expect(g.rh.casos.map(c => c.id)).toEqual([950]); pasa(g); expect(g.rh.casos.some(c => c.id === 950)).toBe(false)
+  })
+})
+describe('expediente de cada persona', () => {
+  const con = () => { const g = M.nuevaPartida('merida', 'X', 5); g.co[0].caja += 3e6; g.co[0].capital += 3e6; const e = abrir(g, 'tienda', ['pan', 'granos']); R.contratarVarios(g, e, 4); g.dia = 31; g.rh.ultimoCaso = 1e9; return { g, q: R.enEmpresa(g, e) } }
+  const caso = (g: M.Estado, a: R.Empleado, x: Partial<C.Caso> = {}) => { const c = { id: 900, tipo: 'retardo', emp: a.emp, a: a.id, dia: g.dia, txt: 'Llegó tarde.', justo: false, ...x } as C.Caso; g.rh.casos.push(c); return c }
+  it('los datos personales son coherentes, estables y la edad avanza', () => {
+    const { g, q } = con(), base = q[0], vistos = new Set<string>()
+    for (let i = 0; i < 2000; i++) { const p = Pf.perfil(g, { ...base, id: i, desde: g.dia }); expect(p.edad).toBeGreaterThanOrEqual(18); expect(p.edad).toBeLessThan(57); expect(p.hijos).toBeLessThanOrEqual(Math.max(0, Math.floor((p.edad + 1 - 18) / 3))); if (p.edad < 22) expect(p.educacion).not.toMatch(/^Licenciatura/); vistos.add(p.civil).add(p.educacion) } expect(vistos.size).toBe(11)
+    const a = Pf.perfil(g, base); expect(Pf.perfil(JSON.parse(JSON.stringify(g)), base)).toEqual(a); g.dia += 720; expect(Pf.perfil(g, base)).toEqual({ ...a, edad: a.edad + 2 })
+    const j = { nombre: 'A', foto: -1, hab: 60, sueldo: 1, desde: 10, quejas: 0 } as R.Ejecutivo, d = Pf.perfil(g, j, 'rh'); j.nombre = 'B'; expect(Pf.perfil(g, j, 'rh')).toEqual(d); expect(d.edad).toBeGreaterThanOrEqual(30)
+  })
+  it('cada caso queda en el expediente, con acta o sin ella, y no se borra al año', () => {
+    const { g, q } = con(); C.decidir(g, caso(g, q[0]), 'hablar'); C.decidir(g, caso(g, q[0], { tipo: 'insubordinacion' }), 'suspender'); C.decidir(g, caso(g, q[1], { tipo: 'pleito', b: q[2].id }), 'acta')
+    expect(Pf.historial(q[0]).map(r => [r.tit, !!r.acta, !!r.susp])).toEqual([['Insubordinación', true, true], ['Llega tarde', false, false]]); expect(Pf.historial(q[1])[0].acta && Pf.historial(q[2])[0].acta).toBe(true); expect(Pf.historial(q[3])).toEqual([])
+    g.dia += 400; expect(R.actas(g, q[0])).toBe(0); expect(Pf.historial(q[0]).length).toBe(2); C.decidir(g, caso(g, q[3], { tipo: 'romance', b: q[2].id, evid: false }), 'hablar'); expect(Pf.historial(q[3])).toEqual([])
+    for (let i = 0; i < 30; i++) C.decidir(g, caso(g, q[3]), 'hablar'); expect(q[3].hist!.length).toBe(Pf.TOPE)
+  })
+  it('las partidas anteriores recuperan sus reportes y actas', () => {
+    const { g, q } = con(); C.decidir(g, caso(g, q[0]), 'acta'); q[1].actas = [20]; for (const x of q) delete x.hist; g.rh.resueltos[0].txt = `El acta funcionó con ${q[0].nombre}.`; Pf.recuperar(g); expect(Pf.historial(q[0])).toHaveLength(1); expect(Pf.historial(q[0])[0]).toMatchObject({ tit: 'Llega tarde', acta: true }); expect(Pf.historial(q[1])[0]).toMatchObject({ tit: 'Acta levantada', dia: 20 }); expect(Pf.historial(q[2])).toEqual([])
   })
 })

@@ -39,6 +39,7 @@ const G: Record<string, string> = {
   taller: 'M4 21V11l5-3v3l5-3v3l6-3v13ZM8 21v-5h4v5M16 14v.01M7 5c0-2 3-1 3-3',
   tienda: 'M4 10v10h16V10M3 10l2-6h14l2 6ZM9 20v-6h6v6', fabrica: 'M3 21V10l6 4v-4l6 4V3h5v18Z', granja: 'M4 21V10l8-6 8 6v11ZM9 21v-6h6v6M9 15l6 6m0-6-6 6',
   equipo: 'M9 3h6v5H9zM3 16h6v5H3zM15 16h6v5h-6zM12 8v4M6 16v-4h12v4',
+  inicio: 'M3 11.5 12 4l9 7.5M5.500 9.500V20h13V9.500M10 20v-5.500h4V20',
   sonido: 'M4 9.5v5h4l5 4v-13l-5 4ZM16.5 9a4 4 0 0 1 0 6M19 6.500a8 8 0 0 1 0 11', silencio: 'M4 9.5v5h4l5 4v-13l-5 4ZM16.5 9.500l5 5m0-5-5 5',
   mapa: 'm3 6 6-3 6 3 6-3v15l-6 3-6-3-6 3ZM9 3v15m6-12v15', empresas: 'M4 21V4h10v17M14 9h6v12M2 21h20M8 8h2m-2 4h2m-2 4h2', mercado: 'M4 20V10m6 10V4m6 16v-8m5 8H2', finanzas: 'M4 4h16v16H4ZM8 15l3-4 2 2 3-5', objetivos: 'M5 21V4h13l-3 4.500L18 13H5',
   pausa: 'M8 5v14M16 5v14', play: 'M7 4v16l13-8Z', x: 'M6 6l12 12M18 6 6 18', atras: 'M15 5l-7 7 7 7', mas: 'M12 5v14M5 12h14', alerta: 'M12 3 2 20h20ZM12 10v4m0 3h.01',

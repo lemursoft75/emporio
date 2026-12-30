@@ -150,3 +150,5 @@ header{position:relative}header .logo{margin-left:-10px}
 
 .opciones{display:grid;gap:8px;margin:10px 0}.opciones button{text-align:left;display:grid;gap:2px;padding:10px 14px}.opciones small{font-weight:450;font-size:14px;color:var(--gris);line-height:1.35}.opciones button:disabled{border-color:var(--raya)}
 .quienes{list-style:none;padding:0;margin:0 0 8px}.quienes li{display:grid;padding:6px 0;border-bottom:1px solid var(--raya)}.quienes span{font-size:14px;color:var(--gris)}.consejos .todo+.principal{margin-top:8px}
+
+.menu{position:absolute;right:12px;bottom:68px;z-index:1;height:46px;border:0;border-radius:23px;padding:0 16px 0 12px;display:flex;align-items:center;gap:7px;box-shadow:0 2px 0 #1c1f3a33}

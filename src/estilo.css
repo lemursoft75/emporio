@@ -136,3 +136,8 @@ header{position:relative}header .logo{margin-left:-10px}
 .logos img{display:block;width:100%;aspect-ratio:1;object-fit:contain;background:#fff;border-radius:10px;padding:12%;border:3px solid var(--raya)}.logos input:checked+img{border-color:var(--rosa);box-shadow:0 0 0 2px #fff}.logos input:focus-visible+img,.logos input:focus-visible+span{outline:3px solid var(--rosa);outline-offset:3px}
 .subir{margin-top:8px}.subir span{display:grid;place-items:center;min-height:44px;border:1.5px dashed currentColor;border-radius:10px;font-weight:650}.con-logo{gap:14px}.con-logo .logo{border:1px solid var(--raya)}.con-logo p{margin:0}
 @media(max-width:760px){header>.logo{position:absolute;left:36px;bottom:3px;margin:0;width:27px;height:27px;padding:2px;border-radius:7px;pointer-events:none;box-shadow:0 0 0 2px var(--azul)}}
+
+.musica{position:absolute;right:12px;bottom:12px;z-index:2;display:flex;flex-direction:column;align-items:flex-end;gap:8px}.musica>button{width:46px;height:46px;padding:0;display:grid;place-items:center;border:0;border-radius:50%;box-shadow:0 2px 0 #1c1f3a33}
+.musica>div{background:#fff;color:var(--noche);border-radius:14px;padding:14px;width:250px;box-shadow:0 4px 18px #1c1f3a40;display:grid;gap:8px}.musica label{display:flex;justify-content:space-between;font-weight:650;font-size:15px}.musica input{width:100%;height:32px;margin:0;accent-color:var(--rosa)}
+.toast{right:70px}
+@media(max-width:760px){.inicio>.musica{bottom:auto;top:calc(30% - 56px)}.inicio>.musica>div{position:absolute;top:54px;right:0}}

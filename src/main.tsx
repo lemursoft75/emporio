@@ -8,6 +8,7 @@ import * as M from './motor/motor'
 import type { Empresa, Estado } from './motor/motor'
 import { Glifo } from './ui/iconos'
 import { Mapa } from './ui/Mapa'
+import { Musica } from './ui/Musica'
 import { Equipo, ElegirRetrato, Retrato } from './ui/Equipo'
 import { ElegirLogo, VerLogo, type Eleccion } from './ui/Logo'
 import { Consejos, Tablero, type Fallo } from './ui/Asesor'
@@ -30,7 +31,7 @@ function Inicio({ jugar }: { jugar: (g: Estado) => void }) {
   const [previa, setPrevia] = useState(cargar), [vieja, setVieja] = useState(hayVieja), [ask, setAsk] = useState<null | 'borrar' | 'nueva'>(null), [ci, setCi] = useState(() => previa?.sede ?? 'merida'), [n, setN] = useState('Mi Emporio'), [dir, setDir] = useState(''), [foto, setFoto] = useState(0), [propio, setPropio] = useState(0.5), [modo, setModo] = useState<Modo>('aprendiz'), [logo, setLogo] = useState<Eleccion>({ n: 0 }), plaza = M.ciudadId(ci)
   const fondo = useMemo(() => M.nuevaPartida(ci, '', 11), [ci])
   const nueva = () => { const p = M.nuevaPartida(ci, n.trim() || 'Mi Emporio', (Math.random() * 2 ** 31) | 0, dir.trim() || 'Dirección general', foto, propio); p.modo = modo; M.ponerLogo(p, logo.n, logo.img); jugar(p) }
-  return <div className="inicio"><Mapa g={fondo} tic={0} sel={null} tocar={() => {}} muestra />
+  return <div className="inicio"><Mapa g={fondo} tic={0} sel={null} tocar={() => {}} muestra /><Musica />
     <form onSubmit={e => { e.preventDefault(); if (previa) setAsk('nueva'); else nueva() }}>
       
       <h1>Emporio</h1><p>De una tiendita a dueño de toda la cadena: del campo al mostrador.</p>
@@ -113,7 +114,7 @@ function Juego({ g, salir }: { g: Estado; salir: () => void }) {
       {!vista && quedan > 0 && <button className="mision" onClick={() => { setVel(0); setCons({ ...cons!, abierto: true }) }}><Glifo n="alerta" /><span>{quedan === 1 ? 'Te queda 1 consejo por ver' : `Te quedan ${quedan} consejos por ver`}</span></button>}
       {!vista && !quedan && !abierta && <button className="mision" onClick={() => setVista('plaza')}><Glifo n="mapa" /><span>Todavía no operas en {M.ciudad(g).nombre}. Ve qué necesitas</span></button>}
       {!vista && !quedan && abierta && pend && <button className="mision" onClick={() => setVista('objetivos')}><Glifo n="objetivos" /><span>{pend.txt}</span></button>}
-      <div className="toast" role="status">{msg && <p>{msg}</p>}</div></main>
+      <div className="toast" role="status">{msg && <p>{msg}</p>}</div><Musica /></main>
     {vista && <aside ref={hoja}><button className="cerrar" aria-label="Cerrar" onClick={() => setVista(null)}><Glifo n="x" /></button>
       {vista === 'plaza' ? <Plaza {...ctx} /> : vista === 'equipo' ? <Equipo {...ctx} /> : vista === 'empresas' ? <Empresas {...ctx} /> : vista === 'mercado' ? <Mercado {...ctx} /> : vista === 'finanzas' ? <Finanzas {...ctx} /> : vista === 'objetivos' ? <Objetivos {...ctx} pedir={() => { previo.current = vel; aconseja() }} salir={salir} eliminar={() => { setVel(0); setQuitar(true) }} /> : e ? <VistaEmpresa key={clave} {...ctx} e={e} /> : 'x' in vista ? <Terreno key={clave} {...ctx} {...vista} /> : <p>Esta empresa ya no existe.</p>}</aside>}
     <nav>{NAV.map(([k, t]) => <button key={k} aria-pressed={k === 'mapa' ? !vista : vista === k} onClick={() => setVista(k === 'mapa' ? null : k)}><Glifo n={k} /><span>{t}</span></button>)}</nav>

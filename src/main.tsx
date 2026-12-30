@@ -8,6 +8,7 @@ import * as M from './motor/motor'
 import type { Empresa, Estado } from './motor/motor'
 import { Glifo } from './ui/iconos'
 import { Mapa } from './ui/Mapa'
+import portada from './arte/portada.webp'
 import { Equipo, ElegirRetrato, Retrato } from './ui/Equipo'
 import { Empresas, Finanzas, Mercado, Objetivos, Terreno, VistaEmpresa } from './ui/Paneles'
 import { borrar, borrarVieja, cargar, corta, guardar, hayVieja, pct } from './ui/util'
@@ -24,14 +25,9 @@ function Confirmar({ g, si, no, boton }: { g: Estado; si: () => void; no: () => 
 }
 
 function Inicio({ jugar }: { jugar: (g: Estado) => void }) {
-  const [previa, setPrevia] = useState(cargar), [vieja, setVieja] = useState(hayVieja), [ask, setAsk] = useState<null | 'borrar' | 'nueva'>(null), [ci, setCi] = useState('merida'), [n, setN] = useState('Mi Emporio'), [dir, setDir] = useState(''), [foto, setFoto] = useState(0), [fondo] = useState(() => {
-    const g = M.nuevaPartida('merida', '', 11); g.co[0].caja = g.co[1].caja = 1e8
-    for (let i = 0; i < 14; i++) M.rival(g, i % 2)
-    for (const e of g.emp) e.nombre = { tienda: 'Tienda', fabrica: 'Fábrica', granja: 'Granja', taller: 'Taller' }[e.tipo]
-    return g
-  })
+  const [previa, setPrevia] = useState(cargar), [vieja, setVieja] = useState(hayVieja), [ask, setAsk] = useState<null | 'borrar' | 'nueva'>(null), [ci, setCi] = useState('merida'), [n, setN] = useState('Mi Emporio'), [dir, setDir] = useState(''), [foto, setFoto] = useState(0)
   const nueva = () => jugar(M.nuevaPartida(ci, n.trim() || 'Mi Emporio', (Math.random() * 2 ** 31) | 0, dir.trim() || 'Dirección general', foto))
-  return <div className="inicio"><Mapa g={fondo} tic={0} sel={null} tocar={() => {}} />
+  return <div className="inicio"><img className="portada" src={portada} alt="" />
     <form onSubmit={e => { e.preventDefault(); if (previa) setAsk('nueva'); else nueva() }}>
       
       <h1>Emporio</h1><p>De una tiendita a dueño de toda la cadena: del campo al mostrador.</p>

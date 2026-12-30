@@ -61,6 +61,7 @@ const cuentas0 = (): Cuentas => ({ rev: 0, cogs: 0, ops: 0, adv: 0 })
 export const neta = (l: Libro) => l.ventas - l.costo - l.nomina - l.renta - l.operacion - l.ejecutivos - l.personal - l.publicidad - l.depreciacion - l.interes - l.impuesto + l.otros
 export const resultado = (c: Cuentas) => c.rev - c.cogs - c.ops - c.adv
 
+const cartel = (x: number, y: number) => (x * 7 + y * 13) % 5 < 3
 function crearMapa(g: { semilla: number }, borde: Ciudad['borde']): Casilla[] {
   const m: Casilla[] = []
   for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
@@ -73,6 +74,12 @@ function crearMapa(g: { semilla: number }, borde: Ciudad['borde']): Casilla[] {
     else if (r < 0.5) { t = 'edificio'; h = Math.max(1, Math.round(5.5 - dist({ x, y }, CENTRO) * 0.5 + azar(g) * 2 - 0.5)) }
     else t = 'lote'
     m.push({ t, h, c })
+  }
+  // Siempre debe haber locales en renta para llegar a 10 tiendas aunque el rival también crezca.
+  const libres = m.map((q, i) => ({ q, i })).filter(({ q, i }) => q.t === 'lote' && cartel(i % N, Math.floor(i / N)))
+  for (let n = m.filter((q, i) => q.t === 'edificio' && cartel(i % N, Math.floor(i / N))).length; n < 28 && libres.length; n++) {
+    const { q, i } = libres.splice(Math.floor(azar(g) * libres.length), 1)[0]
+    q.t = 'edificio'; q.h = Math.max(1, Math.round(5 - dist({ x: i % N, y: Math.floor(i / N) }, CENTRO) * 0.5))
   }
   return m
 }
@@ -102,7 +109,7 @@ export function avisar(g: Estado, txt: string, tono: Aviso['tono']) {
 export const refHoy = (g: Estado, p: string) => P[p].ref * g.pl
 export function precioImportacion(g: Estado, p: string) {
   let m = 1; for (const e of g.ev) if (e.tipo === 'imp' && e.p === p) m *= e.m
-  return refHoy(g, p) * (P[p].receta ? D.IMPORT_CONSUMO : 1) * m
+  return refHoy(g, p) * (1 - P[p].margen) * m
 }
 export const flete = (g: Estado, p: string, d: number) => refHoy(g, p) * D.FLETE * d
 export const factorNivel = (nv: number) => 1 + 0.6 * (nv - 1)
@@ -121,13 +128,15 @@ export function precioSuelo(g: Estado, x: number, y: number) {
 }
 export const rentaMes = (g: Estado, x: number, y: number) => Math.round((precioSuelo(g, x, y) * D.RENTA) / 100) * 100
 /** Locales disponibles en la planta baja de algunos edificios. */
-export const seRenta = (g: Estado, x: number, y: number) => g.mapa[idx(x, y)].t === 'edificio' && (x * 7 + y * 13) % 5 < 3
+export const seRenta = (g: Estado, x: number, y: number) => g.mapa[idx(x, y)].t === 'edificio' && cartel(x, y)
 export const costoObra = (g: Estado, t: Tipo, rentado: boolean) => Math.round((t === 'tienda' && !rentado ? D.OBRA_TIENDA_PROPIA : D.TIPOS[t].costo) * g.pl)
 export const costoDepto = (g: Estado, t: Tipo) => Math.round(D.TIPOS[t].depto * g.pl)
 export const costoNivel = (g: Estado, t: Tipo, u: Unidad) => Math.round(D.TIPOS[t].nivel * u.nv * g.pl)
 export function gastoDiario(g: Estado, e: Empresa) {
   let n = 0; for (const u of e.u) if (u) n += 0.6 + 0.4 * u.nv
-  return (D.TIPOS[e.tipo].diario + n * D.TIPOS[e.tipo].diarioDepto) * g.pl * RH.efectos(g, e.co).op
+  // De abril a septiembre los enfriadores y el aire gastan más luz.
+  const mes = Math.floor(g.dia / 30) % 12, calor = e.tipo !== 'tienda' ? 1 : mes >= 3 && mes <= 8 ? 1.3 : 0.75
+  return (D.TIPOS[e.tipo].diario + n * D.TIPOS[e.tipo].diarioDepto) * calor * g.pl * RH.efectos(g, e.co).op
 }
 
 // ---------- Balance ----------
@@ -169,7 +178,7 @@ export const vecinas = (i: number) => {
 const VEC = Array.from({ length: 9 }, (_, i) => vecinas(i))
 
 export function precioInicial(g: Estado, tipo: Tipo, p: string) {
-  const r = refHoy(g, p), v = tipo === 'tienda' ? r : tipo === 'fabrica' ? r * 0.6 : r * 0.85
+  const r = refHoy(g, p), v = tipo === 'tienda' ? r : tipo === 'fabrica' ? r * (1 - P[p].margen) * 0.92 : r * 0.85
   return redondear(v)
 }
 export const redondear = (v: number) => v >= 100 ? Math.round(v) : v >= 10 ? Math.round(v * 10) / 10 : Math.round(v * 100) / 100
@@ -312,7 +321,7 @@ function producir(g: Estado, e: Empresa, i: number) {
   const rec = Object.entries(p.receta!)
   const fuentes = rec.map(([m]) => VEC[i].map(j => e.u[j]).filter((v): v is Unidad => !!v && v.t === 'compra' && v.p === m && v.s.q > 0))
   rec.forEach(([, n], k) => { q = Math.min(q, fuentes[k].reduce((a, v) => a + v.s.q, 0) / n) })
-  const k = p.ref * g.pl * D.COSTO_PROCESO * ciudad(g).salarios
+  const k = D.proceso(p) * g.pl * ciudad(g).salarios
   q = Math.min(q, Math.max(0, c.caja) / k)
   if (q <= 1e-9) return
   let cc = 0, bb = 0, ql = 0, peso = 0
@@ -343,10 +352,12 @@ export function demanda(g: Estado, p: string) {
   const ci = ciudad(g), ciclo = 1 + ci.vaiven * Math.sin((g.dia / ci.periodo) * 2 * Math.PI), crece = 1 + g.dia * 0.00005
   return (P[p].demanda / P[p].ref) * ci.mercado * m * ciclo * crece
 }
+/** Sensibilidad al precio: los productos de margen bajo son los que la gente más compara. */
+export const sensible = (p: string) => Math.min(6, 1 / P[p].margen)
 export function atractivo(g: Estado, e: Empresa, p: string, precio: number, ql: number) {
   const d = P[p], marca = g.co[e.co].marca[p] ?? 0
   const nivel = e.u.find(u => u?.t === 'venta' && u.p === p)?.nv ?? 1
-  return RH.efectos(g, e.co).atrae * RH.mando(g, e) * (1 + 0.12 * (nivel - 1)) * transito(e.x, e.y) * Math.pow(refHoy(g, p) / Math.max(precio, refHoy(g, p) * 0.05), 3) * Math.exp(d.calidad * (ql - 45) / 100 + d.marca * marca / 100)
+  return RH.efectos(g, e.co).atrae * RH.mando(g, e) * (1 + 0.12 * (nivel - 1)) * transito(e.x, e.y) * (!d.gancho && e.u.some(u => u?.t === 'venta' && u.p && P[u.p].gancho && u.s.q > 0) ? D.EFECTO_GANCHO : 1) * Math.pow(refHoy(g, p) / Math.max(precio, refHoy(g, p) * 0.05), sensible(p)) * Math.exp(d.calidad * (ql - 45) / 100 + d.marca * marca / 100)
 }
 function mercado(g: Estado) {
   const ventas: { e: Empresa; u: Unidad; p: string; q: number }[] = []
@@ -367,7 +378,7 @@ function mercado(g: Estado) {
     const q = q0 * Math.min(1, RH.atiende(g, e) / (pot.get(e) || 1)), c = g.co[e.co], d = demanda(g, p), s = (sumas[p] ??= { v: [0, 0], imp: 0, tot: 0 })
     c.caja += q * u.precio; c.l.ventas += q * u.precio; c.l.costo += q * u.s.c
     e.mes.rev += q * u.precio; e.mes.cogs += q * u.s.b
-    salida(u, q); sacar(u.s, q); u.cuota = u.cuota * 0.8 + (q / d) * 0.2; s.v[e.co] += q; s.imp += q * u.precio; s.tot += q
+    gastar(g, e.co, 'operacion', q * u.precio * D.MERMA, e); salida(u, q); sacar(u.s, q); u.cuota = u.cuota * 0.8 + (q / d) * 0.2; s.v[e.co] += q; s.imp += q * u.precio; s.tot += q
   }
   for (const p of D.CONSUMO) {
     const d = demanda(g, p.id), m = g.mkt[p.id], s = sumas[p.id] ?? { v: [0, 0], imp: 0, tot: 0 }
@@ -375,7 +386,7 @@ function mercado(g: Estado) {
   }
   mayoreo(g)
 }
-const demandaMayoreo = (g: Estado, p: string) => (P[p].receta ? D.MAYOREO.consumo : D.MAYOREO.materia) / P[p].ref
+const demandaMayoreo = (g: Estado, p: string) => P[p].receta ? D.MAYOREO.consumo / (P[p].ref * (1 - P[p].margen)) : D.MAYOREO.materia / P[p].ref
 const atractivoMayoreo = (g: Estado, p: string, precio: number, ql: number) => Math.pow(precioImportacion(g, p) / Math.max(precio, 0.01), 5) * Math.exp((ql - 45) / 60)
 /** Fábricas y granjas venden también a mayoristas de la región. */
 function mayoreo(g: Estado) {
@@ -504,7 +515,7 @@ export function sitio(g: Estado, tipo: Tipo, rentado = true) {
   return mejor
 }
 /** Productos con más dinero por ganar según cuántas tiendas ya los venden. */
-export const surtido = (g: Estado, n = 3) => D.CONSUMO.map(p => ({ p: p.id, v: P[p.id].demanda / (12 + g.emp.filter(e => e.tipo === 'tienda' && e.u.some(u => u?.t === 'venta' && u.p === p.id)).length) * (0.85 + azar(g) * 0.3) })).sort((a, b) => b.v - a.v).slice(0, n).map(o => o.p)
+export const surtido = (g: Estado, n = 3) => D.CONSUMO.map(p => ({ p: p.id, v: P[p.id].demanda * p.margen / (12 + g.emp.filter(e => e.tipo === 'tienda' && e.u.some(u => u?.t === 'venta' && u.p === p.id)).length) * (0.85 + azar(g) * 0.3) })).sort((a, b) => b.v - a.v).slice(0, n).map(o => o.p)
 export function rival(g: Estado, co: number) {
   const c = g.co[co], mias = g.emp.filter(e => e.co === co)
   for (const e of mias) if (e.hist.length >= 10 && e.hist.slice(-8).every(v => v < 0)) { avisar(g, `${c.nombre} cerró su ${e.nombre.toLowerCase()}.`, 'info'); venderEmpresa(g, e); return }

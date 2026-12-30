@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { CARGA } from '../motor/datos'
 import * as M from '../motor/motor'
 import * as R from '../motor/rh'
 import { NOMBRE_OFICIO } from './oficios'
@@ -69,7 +70,7 @@ function Nomina({ g, cambio, aviso, abrir }: Ctx) {
   const es = g.emp.filter(e => e.co === 0), bruto = r.gente.reduce((a, p) => a + p.sueldo, 0), lista = r.gente.filter(p => !f || p.emp === f), falta = es.find(e => R.enEmpresa(g, e).length < R.necesita(g, e))
   const antig = (d: number) => { const m = Math.floor((g.dia - d) / 30); return m < 12 ? `${m} meses` : `${Math.floor(m / 12)} años ${m % 12} m` }
   return <>
-    <dl><dt>Sueldos del personal</dt><dd>{plata(bruto)}</dd><dt>Prestaciones, 35 %</dt><dd>{plata(bruto * 0.35)}</dd><dt>Dirección</dt><dd>{plata(R.nominaDireccion(g))}</dd><dt>Renuncias y despidos en 12 meses</dt><dd>{r.bajas.filter(b => b.dia > g.dia - 360).length}{r.gente.length > 0 && ` (${pct(R.rotacion(g))})`}</dd></dl>
+    <dl><dt>Sueldos del personal</dt><dd>{plata(bruto)}</dd><dt>Prestaciones, 25 %</dt><dd>{plata(bruto * CARGA)}</dd><dt>Dirección</dt><dd>{plata(R.nominaDireccion(g))}</dd><dt>Renuncias y despidos en 12 meses</dt><dd>{r.bajas.filter(b => b.dia > g.dia - 360).length}{r.gente.length > 0 && ` (${pct(R.rotacion(g))})`}</dd></dl>
     <label className="op"><input id="reponer" type="checkbox" checked={r.reponer} onChange={ev => { r.reponer = ev.target.checked; cambio() }} /> Cubrir renuncias automáticamente ({plata(R.costoVacante(g) + R.costoAlta(g))} cada una)</label>
     {es.length > 1 && <><label className="et" htmlFor="filtro">Ver</label><select id="filtro" className="campo borde" value={f} onChange={ev => setF(+ev.target.value)}><option value={0}>Todas las empresas</option>{es.map(e => <option key={e.id} value={e.id}>{e.nombre}</option>)}</select></>}
     <h3>Registro de nómina</h3>

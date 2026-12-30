@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { Fragment, useState } from 'react'
 import * as D from '../motor/datos'
 import type { Depto, Tipo } from '../motor/datos'
 import * as M from '../motor/motor'
@@ -35,9 +35,10 @@ export function Terreno({ x, y, ...c }: Ctx & { x: number; y: number }) {
     {falta && tipo === 'tienda' && <p>Mientras tanto, renta: busca edificios con letrero rosa.</p>}
     {!falta && <>
       <h3>{max === 1 ? 'Elige el producto' : `Elige hasta ${max} productos`}</h3>
-      <div className="prods">{lista.map(p => <button key={p.id} aria-pressed={ps.includes(p.id)} onClick={() => toca(p.id)}><Icono p={p.id} s={32} /><span>{p.nombre}</span></button>)}</div>
+      <div className="prods">{lista.map(p => <button key={p.id} aria-pressed={ps.includes(p.id)} onClick={() => toca(p.id)}><Icono p={p.id} s={32} /><span>{p.nombre}</span>{tipo === 'tienda' && <small className={p.gancho ? 'gan' : ''}>deja {Math.round(p.margen * 100)} %</small>}</button>)}</div>
+      {tipo === 'tienda' && <p className={ps.length > 1 && ps.reduce((a, p) => a + P[p].margen, 0) / ps.length < 0.155 ? 'mal' : 'nota'}>{ps.length > 1 && ps.reduce((a, p) => a + P[p].margen, 0) / ps.length < 0.155 ? 'Casi todo deja muy poco: con esta mezcla es difícil pagar renta y sueldos.' : 'Refrescos y tortillas dejan poco, pero atraen gente que compra lo demás. Combina uno con productos que dejen más.'}</p>}
       {tipo === 'fabrica' && ps[0] && <p className="receta">Necesita {Object.keys(P[ps[0]].receta!).map(m => P[m].nombre.toLowerCase()).join(', ')}. Los comprará a mayoristas hasta que tengas una granja.</p>}
-      <dl><dt>{renta ? `Depósito, ${D.DEPOSITO} meses de renta` : 'Terreno'}</dt><dd>{plata(renta ? mes * D.DEPOSITO : M.precioSuelo(g, x, y))}</dd><dt>{renta ? 'Adaptar el local' : 'Construcción'}</dt><dd>{plata(M.costoObra(g, tipo, renta))}</dd><dt>Equipar {n} departamentos</dt><dd>{plata(n * M.costoDepto(g, tipo))}</dd><dt>Te queda en caja</dt><dd className={caja < total ? 'mal' : ''}>{plata(caja - total)}</dd></dl>
+      <dl><dt>{renta ? `Depósito, ${D.DEPOSITO} meses de renta` : 'Terreno'}</dt><dd>{plata(renta ? mes * D.DEPOSITO : M.precioSuelo(g, x, y))}</dd><dt>{renta ? 'Adaptar: enfriadores, estantes y caja' : 'Construcción'}</dt><dd>{plata(M.costoObra(g, tipo, renta))}</dd><dt>Equipar {n} departamentos</dt><dd>{plata(n * M.costoDepto(g, tipo))}</dd><dt>Te queda en caja</dt><dd className={caja < total ? 'mal' : ''}>{plata(caja - total)}</dd></dl>
       {tipo === 'tienda' && <p className="nota">Guarda dinero para mercancía, sueldos y la renta de los primeros meses.</p>}
       <div className="pie"><button className="principal" disabled={!ps.length || caja < total} onClick={() => {
         const e = M.construir(g, 0, tipo, x, y, ps); if (e) { c.cambio(); c.abrir(e); c.aviso(g.rh.dueno === e.id ? `${e.nombre} abierta. Tú la atiendes; contrata cuando lo necesites.` : `${e.nombre} lista. Falta contratar personal.`) }
@@ -140,7 +141,7 @@ export function Mercado({ g }: Ctx) {
   return <><h2>Mercado</h2><p>Quién le vende a la ciudad. Toca un producto para ver sus números.</p>
     <p className="claves"><i className="yo" /> {g.co[0].nombre} <i className="el" /> {g.co[1].nombre} <i className="lo" /> Comercio local</p>
     <div className="lista">{D.CONSUMO.map(d => { const m = g.mkt[d.id], on = p === d.id; return <div key={d.id}><button aria-expanded={on} onClick={() => setP(on ? null : d.id)}><Icono p={d.id} s={32} /><span className="cuota"><span>{d.nombre}<b>{pct(m.v[0])}</b></span><i><i className="yo" style={{ width: m.v[0] * 100 + '%' }} /><i className="el" style={{ width: m.v[1] * 100 + '%' }} /></i></span></button>
-      {on && <dl><dt>Demanda diaria</dt><dd>{num(M.demanda(g, d.id))} uds.</dd><dt>Precio medio</dt><dd>{precio(m.pm)}</dd><dt>Importarlo hecho</dt><dd>{precio(M.precioImportacion(g, d.id))}</dd><dt>Fabricarlo con insumos importados</dt><dd>{precio(Object.entries(d.receta!).reduce((a, [k, n]) => a + M.precioImportacion(g, k) * n, 0) + d.ref * g.pl * D.COSTO_PROCESO * M.ciudad(g).salarios)}</dd><dt>Se hace con</dt><dd>{Object.entries(d.receta!).map(([k, n]) => `${P[k].nombre.toLowerCase()} (${n})`).join(', ')}</dd></dl>}</div> })}</div></>
+      {on && <dl><dt>Demanda diaria</dt><dd>{num(M.demanda(g, d.id))} uds.</dd><dt>Precio medio</dt><dd>{precio(m.pm)}</dd><dt>Importarlo hecho</dt><dd>{precio(M.precioImportacion(g, d.id))}</dd><dt>Fabricarlo con insumos importados</dt><dd>{precio(Object.entries(d.receta!).reduce((a, [k, n]) => a + M.precioImportacion(g, k) * n, 0) + D.proceso(d) * g.pl * M.ciudad(g).salarios)}</dd><dt>Se hace con</dt><dd>{Object.entries(d.receta!).map(([k, n]) => `${P[k].nombre.toLowerCase()} (${n})`).join(', ')}</dd></dl>}</div> })}</div></>
 }
 
 // ---------- Finanzas ----------
@@ -150,6 +151,17 @@ function Linea({ v }: { v: number[] }) {
   return <figure><svg viewBox="0 0 320 100" preserveAspectRatio="none" role="img" aria-label="Evolución del patrimonio"><polygon points={`0,${y(0)} ${pts} 320,${y(0)}`} /><polyline points={pts} /></svg><figcaption><span>{corta(v[0])}</span><b>{corta(v.at(-1)!)}</b></figcaption></figure>
 }
 const Tabla = ({ f }: { f: [string, number, boolean?][] }) => <table><tbody>{f.map(([k, v, t]) => <tr key={k} className={t ? 'total' : ''}><th scope="row">{k}</th><td className={v < -0.5 ? 'mal' : ''}>{plata(v)}</td></tr>)}</tbody></table>
+function Salud({ g }: Pick<Ctx, 'g'>) {
+  const h = g.co[0].hist.slice(-3), n = h.length; if (!n || !g.emp.some(e => e.co === 0)) return null
+  const m = (f: (l: Libro) => number) => h.reduce((a, x) => a + f(x.l), 0) / n, ventas = m(l => l.ventas), costo = m(l => l.costo), inv = h.reduce((a, x) => a + x.inv, 0) / n, neto = m(M.neta) + m(l => l.depreciacion)
+  if (ventas < 1) return null
+  const antes = neto + m(l => l.ejecutivos), margen = 1 - costo / ventas, fijos = m(l => l.nomina + l.renta + l.operacion + l.ejecutivos), meses = Math.floor(g.co[0].caja / Math.max(1, fijos))
+  const f: [string, string, boolean][] = [
+    ['Margen bruto', pct(margen), margen >= 0.16], ['El inventario rota al mes', `${(costo / Math.max(1, inv)).toFixed(1)} veces`, costo / Math.max(1, inv) >= 1.3],
+    ['Queda antes de sueldos de dirección', plata(antes), antes > 0], ['Queda para reinvertir y reserva', plata(neto), neto > 0], ['La caja cubre gastos fijos de', `${meses} ${meses === 1 ? 'mes' : 'meses'}`, meses >= 2]]
+  return <><h3>Salud del negocio</h3><dl>{f.map(([a, b, ok]) => <Fragment key={a}><dt>{a}</dt><dd className={ok ? '' : 'mal'}>{b}</dd></Fragment>)}</dl>
+    <p className={neto <= 0 ? 'mal' : 'nota'}>{neto <= 0 ? antes > 0 ? `Tu negocio deja ${plata(antes)} al mes antes de tu sueldo, y estás cobrando más que eso.` : 'El negocio pierde dinero aun sin tu sueldo: revisa productos, precios y personal.' : 'Promedio de los últimos tres meses. Guarda al menos dos meses de gastos fijos para imprevistos.'}</p></>
+}
 export function Finanzas({ g, cambio, aviso }: Ctx) {
   const c = g.co[0], b = M.balance(g, 0), lim = M.limiteCredito(g, 0), [t, setT] = useState(0), [r, setR] = useState(0)
   const mes = r === 0 ? [] : r === 1 ? c.hist.slice(-1) : c.hist.slice(-12)
@@ -159,13 +171,14 @@ export function Finanzas({ g, cambio, aviso }: Ctx) {
   return <><h2>Finanzas</h2>
     <Linea v={c.hist.map(h => h.patrimonio)} />
     <div className="cifras"><div><b>{corta(b.patrimonio)}</b><span>patrimonio</span></div><div><b>{corta(b.caja)}</b><span>caja</span></div><div><b>{corta(b.deuda)}</b><span>deuda</span></div></div>
+    <Salud g={g} />
     <h3>Crédito</h3><p>Interés del {pct(M.ciudad(g).interes * RH.efectos(g, 0).interes)} al año. {lim > 0 ? `El banco te presta hasta ${corta(lim)}.` : 'El banco presta a negocios con al menos un año de ventas y patrimonio.'}</p>
     <div className="fila"><button disabled={c.deuda >= lim} onClick={() => { const m = M.prestamo(g, 0, monto); cambio(); aviso(`Recibiste ${plata(m)}.`) }}>Pedir {corta(monto)}</button><button disabled={c.deuda < 1 || c.caja < 1} onClick={() => { const m = M.prestamo(g, 0, -monto); cambio(); aviso(`Pagaste ${plata(-m)}.`) }}>Pagar {corta(Math.min(monto, c.deuda || monto))}</button></div>
     <Socio g={g} cambio={cambio} aviso={aviso} />
     <h3>Estados financieros</h3>
     <div className="seg">{['Resultados', 'Balance', 'Flujo de caja'].map((x, i) => <button key={x} aria-pressed={t === i} onClick={() => setT(i)}>{x}</button>)}</div>
     {t !== 1 && <div className="seg chico">{['Este mes', 'Mes pasado', '12 meses'].map((x, i) => <button key={x} aria-pressed={r === i} onClick={() => setR(i)}>{x}</button>)}</div>}
-    {t === 0 && <Tabla f={[['Ventas', l.ventas], ['Costo de la mercancía', -l.costo], ['Ganancia bruta', bruta, true], ['Nómina y prestaciones', -l.nomina], ['Rentas', -l.renta], ['Servicios', -l.operacion], ['Sueldos de dirección', -l.ejecutivos], ['Reclutamiento y liquidaciones', -l.personal], ['Publicidad', -l.publicidad], ['Depreciación', -l.depreciacion], ['Liquidaciones y ventas de activos', l.otros], ['Intereses', -l.interes], ['Impuestos', -l.impuesto], ['Ganancia neta', n, true]]} />}
+    {t === 0 && <Tabla f={[['Ventas', l.ventas], ['Costo de la mercancía', -l.costo], ['Ganancia bruta', bruta, true], ['Nómina y prestaciones', -l.nomina], ['Rentas', -l.renta], ['Luz, servicios y merma', -l.operacion], ['Sueldos de dirección', -l.ejecutivos], ['Reclutamiento y liquidaciones', -l.personal], ['Publicidad', -l.publicidad], ['Depreciación', -l.depreciacion], ['Liquidaciones y ventas de activos', l.otros], ['Intereses', -l.interes], ['Impuestos', -l.impuesto], ['Ganancia neta', n, true]]} />}
     {t === 1 && <Tabla f={[['Caja', b.caja], ['Existencias', b.inv], ['Terrenos, locales y depósitos', b.suelo], ['Edificios y equipo', b.obra], ['Activos', b.activos, true], ['Préstamos', b.deuda], ['Capital aportado', b.capital], ['Ganancias acumuladas', b.retenidas], ['Pasivo y patrimonio', b.deuda + b.capital + b.retenidas, true]]} />}
     {t === 2 && <Tabla f={[['Ganancia neta', n], ['Depreciación', l.depreciacion], ['Cambio en existencias', -s('dInv')], ['Flujo de operación', op, true], ['Inversión neta', -s('capex'), true], ['Préstamos netos', s('dDeuda'), true], ['Dueños: aportes menos pagos', s('dSocio'), true], ['Cambio en caja', s('dCaja'), true]]} />}
   </>

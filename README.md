@@ -25,3 +25,6 @@ Requiere Android Studio.
 En Android Studio: Run para probar; Build > Generate Signed App Bundle para el `.aab` de Google Play.
 Guarda la clave de firma fuera del repositorio y con copia de seguridad.
 El `appId` está en `capacitor.config.ts` y en `android/`; no se puede cambiar después de publicar.
+
+## Calibración
+La primera tienda en Mérida sigue una guía de abarrotes: ventas de 240 a 380 mil al mes, margen de 16 a 22 %, renta de unos 6,500 e inventario de unos 135 mil, con 15,000 para el dueño. Lo vigilan las pruebas.

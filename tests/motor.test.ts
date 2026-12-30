@@ -97,6 +97,20 @@ describe('sueldo del dueño', () => {
   })
   it('sin caja, el dueño no cobra', () => { const g = M.nuevaPartida('merida', 'X', 5); abrir(g, 'tienda', ['pan']); g.co[0].caja = -5e6; correr(g, 10); expect(g.rh.dir.ahorro).toBe(0) })
 })
+describe('primera tienda de abarrotes, según la guía', () => {
+  for (const c of CIUDADES.map(c => c.id)) it(`en ${c} paga 15,000 al dueño y no quiebra`, () => {
+    for (const s of [3, 8, 21]) {
+      const g = M.nuevaPartida(c, 'X', s), l = M.sitio(g, 'tienda')!, e = M.construir(g, 0, 'tienda', l.x, l.y, ['refresco', 'pan', 'embutidos'])!
+      R.contratarVarios(g, e, 1); g.rh.reponer = true; g.rh.dir.auto = false; g.rh.dir.sueldo = 15_000
+      let min = Infinity; for (let i = 0; i < 1080; i++) { M.dia(g); min = Math.min(min, g.co[0].caja) }
+      const h = g.co[0].hist.slice(1, 13), m = (f: (x: M.Mes) => number) => h.reduce((a, x) => a + f(x), 0) / 12
+      expect(min).toBeGreaterThan(20_000); expect(g.fin).toBeFalsy(); expect(m(x => x.neta)).toBeGreaterThan(0); expect(m(x => x.l.ejecutivos)).toBeGreaterThan(14_900)
+      const ventas = m(x => x.l.ventas), margen = 1 - m(x => x.l.costo) / ventas
+      expect(ventas).toBeGreaterThan(240_000); expect(ventas).toBeLessThan(380_000); expect(margen).toBeGreaterThan(0.16); expect(margen).toBeLessThan(0.22)
+      if (c === 'merida') { expect(m(x => x.l.renta)).toBeGreaterThan(5500); expect(m(x => x.l.renta)).toBeLessThan(8000); expect(m(x => x.inv)).toBeGreaterThan(115_000); expect(m(x => x.inv)).toBeLessThan(175_000) }
+    }
+  })
+})
 describe('ritmo de crecimiento en Mérida', () => {
   const mediana = (socio: boolean) => { const r = Array.from({ length: 12 }, (_, i) => jugar('merida', (i + 1) * 77, socio).hitos[10] ?? 99).sort((a, b) => a - b); return (r[5] + r[6]) / 2 }
   it('un gran administrador llega a 10 tiendas en unos 10 años', () => { const m = mediana(false); expect(m).toBeGreaterThan(8.5); expect(m).toBeLessThan(11.5) }, 40000)

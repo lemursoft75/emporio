@@ -89,7 +89,11 @@ const tamano = (g: Estado) => (0.8 + 0.03 * mias(g).length) * g.pl * ciudad(g).s
 export const sueldoMercado = (g: Estado, p: Puesto, hab: number) => Math.round((PUESTOS.find(q => q.id === p)!.base * (0.5 + hab / 100) * tamano(g)) / 100) * 100
 /** Lo que el dueño rinde atendiendo su tienda; cansado rinde la mitad. */
 export const rindeDueno = (g: Estado) => 1.1 * (0.5 + 0.5 * (g.rh.dir.energia / 100))
-export const sueldoSugerido = (g: Estado) => Math.round((6000 * Math.min(10, mias(g).length) * g.pl) / 100) * 100
+/** 15,000 con una tienda en Mérida; crece con cada empresa. */
+export const sueldoSugerido = (g: Estado) => {
+  const n = mias(g).length
+  return n ? Math.round(((15_000 + 5000 * Math.min(9, n - 1)) * g.pl * ciudad(g).salarios) / 0.9 / 100) * 100 : 0
+}
 export const sueldoDirector = (g: Estado) => (g.rh.dir.auto ? sueldoSugerido(g) : g.rh.dir.sueldo)
 /** Retención personal: 10 % hasta el sueldo sugerido y 30 % sobre el resto. */
 export const netoDueno = (g: Estado, bruto: number, sugerido: number) => bruto - Math.min(bruto, sugerido) * 0.1 - Math.max(0, bruto - sugerido) * D.IMPUESTO

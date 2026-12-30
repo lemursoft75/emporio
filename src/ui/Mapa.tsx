@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react'
 import * as M from '../motor/motor'
 import type { Estado, Empresa } from '../motor/motor'
+import { srcLogo } from './Logo'
 
 const A = 40, B = 18 // medio ancho y medio alto de la casilla
 const tono = (h: string, f: number) => {
@@ -28,6 +29,12 @@ const SP: Record<string, HTMLImageElement> = {}, listas = new Set<() => void>()
 for (const [ruta, url] of Object.entries(import.meta.glob(['../arte/*.webp', '!../arte/portada.webp'], { eager: true, query: '?inline', import: 'default' }) as Record<string, string>)) {
   const n = ruta.split('/').pop()!.replace('.webp', ''); 
   const i = new Image(); i.onload = () => listas.forEach(f => f()); i.src = url; SP[n] = i
+}
+const logos: Record<string, HTMLImageElement> = {}
+function dibujoLogo(g: Estado) {
+  const u = srcLogo(g.logo); if (!u) return null
+  if (!logos[u]) { const i = new Image(); i.onload = () => listas.forEach(f => f()); i.src = u; logos[u] = i }
+  return logos[u].naturalWidth ? logos[u] : null
 }
 /** El dibujo original tiene el ángulo más bajo que el mapa: se estira un poco a lo alto. */
 const ESTIRA = 1.15
@@ -101,12 +108,13 @@ function rotulos(c: C, g: Estado, sel: { x: number; y: number } | null, z: numbe
   // Rótulos de las empresas, siempre legibles
   const f = Math.max(11, 13 / z); c.font = `700 ${f}px "Figtree Variable",sans-serif`; c.textAlign = 'center'; c.textBaseline = 'middle'
   rotulosVistos = []; if (z <= 0.55) return
-  const elegida = (e: Empresa) => (sel && sel.x === e.x && sel.y === e.y ? 0 : 1 + e.co), puestos: number[][] = []
+  const elegida = (e: Empresa) => (sel && sel.x === e.x && sel.y === e.y ? 0 : 1 + e.co), puestos: number[][] = [], logo = dibujoLogo(g)
   for (const e of M.locales(g).sort((p, q) => elegida(p) - elegida(q))) {
-    const X = mx(e.x, e.y), Y = my(e.x, e.y) + B + f * 0.4, w = c.measureText(e.nombre).width + f
+    const X = mx(e.x, e.y), Y = my(e.x, e.y) + B + f * 0.4, l = e.co === 0 && logo ? f * 1.7 : 0, w = c.measureText(e.nombre).width + f + l * 0.8
     if (puestos.some(([a, b, v]) => Math.abs(a - X) < (v + w) / 2 && Math.abs(b - Y) < f * 1.5)) continue
     puestos.push([X, Y, w]); rotulosVistos.push([X, Y, w, f * 1.5, e.x, e.y])
-    c.fillStyle = e.co ? '#7a3d00' : '#b01252'; c.beginPath(); c.roundRect(X - w / 2, Y - f * 0.75, w, f * 1.5, f * 0.7); c.fill(); c.fillStyle = '#fff'; c.fillText(e.nombre, X, Y + 0.5)
+    c.fillStyle = e.co ? '#7a3d00' : '#b01252'; c.beginPath(); c.roundRect(X - w / 2, Y - f * 0.75, w, f * 1.5, f * 0.7); c.fill(); c.fillStyle = '#fff'; c.fillText(e.nombre, X + l * 0.4, Y + 0.5)
+    if (l) { const cx = X - w / 2 + l * 0.35; c.beginPath(); c.arc(cx, Y, l * 0.62, 0, 7); c.fill(); c.strokeStyle = '#b01252'; c.lineWidth = f * 0.12; c.stroke(); c.drawImage(logo!, cx - l * 0.4, Y - l * 0.4, l * 0.8, l * 0.8) }
   }
 }
 
@@ -167,6 +175,6 @@ export function Mapa({ g, tic, sel, tocar, muestra = false }: { muestra?: boolea
     antes.current ??= { x: s.x, y: s.y }
     s.x = mx(sel.x, sel.y); s.y = my(sel.x, sel.y) + (s.h * 0.32) / s.z; pide.current()
   }, [sel?.x, sel?.y])
-  useEffect(() => { pide.current() }, [g, g.ciudad, g.emp.length, sel, tic])
+  useEffect(() => { pide.current() }, [g, g.ciudad, g.emp.length, g.logo, sel, tic])
   return <canvas ref={ref} className="mapa" role="img" aria-label="Mapa de la ciudad. También puedes gestionar tus empresas desde la pestaña Empresas." />
 }

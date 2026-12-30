@@ -234,3 +234,9 @@ describe('asesor e indicadores', () => {
     expect(i.proyeccion / h.l.ventas).toBeCloseTo(1, 1); expect(j.ventas).toBe(h.l.ventas); expect(j.neta).toBe(h.neta); expect(j.mes).toBe('abr'); expect(Math.abs(i.neta - h.neta)).toBeLessThan(h.l.ventas * 0.02); expect(h.merma!).toBeGreaterThan(0); expect(h.merma!).toBeLessThan(h.l.operacion); expect(j.mermaPct).toBeLessThan(0.05); expect(g.merma).toBe(0)
   })
 })
+describe('logo', () => {
+  it('se cambia cada tres años y se conserva al guardar', () => {
+    const g = M.nuevaPartida('merida', 'X', 5); expect(M.ponerLogo(g, 2)).toBe(true); expect(M.ponerLogo(g, 3)).toBe(false); g.dia = 1079; expect(M.esperaLogo(g)).toBe(1); expect(M.ponerLogo(g, 3)).toBe(false)
+    g.dia = 1080; expect(M.ponerLogo(g, -1, 'data:image/webp;base64,AA')).toBe(true); expect(JSON.parse(JSON.stringify(g)).logo).toEqual({ n: -1, img: 'data:image/webp;base64,AA', dia: 1080 }); expect(M.ponerLogo(g, 1)).toBe(false)
+  })
+})

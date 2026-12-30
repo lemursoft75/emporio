@@ -91,6 +91,8 @@ export const ORIGEN = [
 ]
 /** Meses del crédito para emprender; en los primeros, de gracia, solo se pagan intereses. */
 export const CREDITO = { meses: 60, gracia: 6 }
+/** El logo se puede cambiar cada tres años. */
+export const DIAS_LOGO = 1080
 /** Renta mensual como parte del valor del local, y meses de depósito. */
 export const RENTA = 0.004
 export const DEPOSITO = 2

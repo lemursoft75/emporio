@@ -39,6 +39,8 @@ export interface Aviso { dia: number; txt: string; tono: 'bien' | 'mal' | 'info'
 type Mercados = Record<string, { d: number; v: number[]; pm: number }>
 /** Lo que es propio de cada ciudad. */
 export interface Plaza { mapa: Casilla[]; ev: Evento[]; mkt: Mercados }
+/** Logo de la compañía: uno prediseñado (`n`) o una imagen propia, y el día en que se eligió. */
+export interface Logo { n: number; img?: string; dia: number }
 /** Crédito con el que empezó la compañía. `cuota` es el pago fijo mensual al terminar la gracia. */
 export interface Credito { monto: number; saldo: number; tasa: number; cuota: number; gracia: number; /** pagos que hay que tener guardados */ reserva?: number }
 /** `ciudad` es la plaza en uso: su mapa, eventos y mercado están en `mapa`, `ev` y `mkt`; los de las demás esperan en `plazas`. */
@@ -51,6 +53,7 @@ export interface Estado {
   ev: Evento[]; avisos: Aviso[]; hechas: string[]
   mkt: Mercados
   credito: Credito | null
+  logo: Logo | null
   /** cada cuánto recibe consejos */ modo: Modo
   /** consejos omitidos y el día en que se omitieron */ omitidos: Record<string, number>
   /** merma del mes en curso, en pesos */ merma: number
@@ -140,7 +143,7 @@ export function nuevaPartida(ciudadId: string, nombre: string, semilla = 1, dire
   const g: Estado = {
     v: 2, semilla: s.semilla, ciudad: ciudadId, dia: 0, pl: 1, sede: ciudadId, abiertas: [ciudadId], plazas: {}, mapa, emp: [], sig: 1,
     co: [nuevaCo(0, nombre, '#e5246f', ci.capital), nuevaCo(1, 'Grupo Altamar', '#f08a00', ci.rival.capital)],
-    ev: [], avisos: [], hechas: [], mkt: mercados(1), fin: null, gano: false, rh: RH.equipoNuevo(director, foto), soc: SOC.sociedadNueva(), credito: creditoInicial(ci, propio), modo: 'aprendiz', omitidos: {}, merma: 0,
+    ev: [], avisos: [], hechas: [], mkt: mercados(1), fin: null, gano: false, rh: RH.equipoNuevo(director, foto), soc: SOC.sociedadNueva(), credito: creditoInicial(ci, propio), logo: null, modo: 'aprendiz', omitidos: {}, merma: 0,
   }
   if (g.credito) g.co[0].capital -= g.credito.monto
   crearPlazas(g)
@@ -604,6 +607,12 @@ function gerentes(g: Estado) {
   for (const e of locales(g)) for (const u of e.u) if (u?.t === 'venta' && u.p && u.modo === 'gerente') u.precio = redondear((u.precio + precioSugerido(g, e, u)) / 2)
 }
 
+/** Días que faltan para poder cambiar el logo. */
+export const esperaLogo = (g: Estado) => (g.logo ? Math.max(0, g.logo.dia + D.DIAS_LOGO - g.dia) : 0)
+export function ponerLogo(g: Estado, n: number, img?: string) {
+  if (esperaLogo(g) > 0) return false
+  g.logo = { n, dia: g.dia, ...(img ? { img } : {}) }; return true
+}
 const impuesto = (g: Estado, base: number) => { const chico = Math.min(base, D.IMPUESTO_CHICO.hasta * g.pl); return chico * D.IMPUESTO_CHICO.tasa + (base - chico) * D.IMPUESTO }
 /** Utilidad neta del mes en curso, con la parte de depreciación, intereses e impuestos que se carga al cierre. */
 export function netaEstimada(g: Estado) {

@@ -237,6 +237,13 @@ describe('asesor e indicadores', () => {
 describe('logo', () => {
   it('se cambia cada tres años y se conserva al guardar', () => {
     const g = M.nuevaPartida('merida', 'X', 5); expect(M.ponerLogo(g, 2)).toBe(true); expect(M.ponerLogo(g, 3)).toBe(false); g.dia = 1079; expect(M.esperaLogo(g)).toBe(1); expect(M.ponerLogo(g, 3)).toBe(false)
-    g.dia = 1080; expect(M.ponerLogo(g, -1, 'data:image/webp;base64,AA')).toBe(true); expect(JSON.parse(JSON.stringify(g)).logo).toEqual({ n: -1, img: 'data:image/webp;base64,AA', dia: 1080 }); expect(M.ponerLogo(g, 1)).toBe(false)
+    g.dia = 1080; expect(M.ponerLogo(g, -1, 'data:image/webp;base64,AA')).toBe(true); expect(JSON.parse(JSON.stringify(g)).logo).toEqual({ n: -1, img: 'data:image/webp;base64,AA', dia: 1080, cambio: true }); expect(M.ponerLogo(g, 1)).toBe(false)
   })
+  it('el primero es gratis; cambiarlo cuesta por empresa, baja ventas unos meses y se recupera', () => {
+    const g = M.nuevaPartida('merida', 'X', 5); M.ponerLogo(g, 0); expect(g.co[0].caja).toBe(500_000); expect(M.extraneza(g)).toBe(0)
+    const e = abrir(g, 'tienda', ['pan', 'cafe']); g.co[0].caja += 2e6; g.co[0].capital += 2e6; g.co[0].marca.cafe = 40; correr(g, 1080); g.co[0].marca.cafe = 40
+    const k = M.costoLogo(g), caja = g.co[0].caja, igual = JSON.parse(JSON.stringify(g)) as M.Estado; expect(k).toBeGreaterThan(15_000); expect(M.ponerLogo(g, 3)).toBe(true); expect(g.co[0].caja).toBeCloseTo(caja - k, 4); expect(M.marcaDe(g, 0, 'cafe')).toBeCloseTo(28); cuadra(g)
+    correr(g, 30); correr(igual, 30); const v = (x: M.Estado) => x.co[0].hist.at(-1)!.l.ventas; expect(v(g)).toBeLessThan(v(igual)); expect(v(g)).toBeGreaterThan(v(igual) * 0.8); correr(g, 150); expect(M.extraneza(g)).toBe(0); cuadra(g); expect(e.hist.length).toBeGreaterThan(0)
+  })
+  it('sin dinero no se puede cambiar', () => { const g = M.nuevaPartida('merida', 'X', 5); M.ponerLogo(g, 0); g.dia = 1080; g.co[0].caja = 100; expect(M.ponerLogo(g, 1)).toBe(false); expect(g.logo!.n).toBe(0) })
 })

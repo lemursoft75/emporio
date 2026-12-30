@@ -93,6 +93,8 @@ export const ORIGEN = [
 export const CREDITO = { meses: 60, gracia: 6 }
 /** El logo se puede cambiar cada tres años. */
 export const DIAS_LOGO = 1080
+/** Cambiar de logo: diseño, letreros y bolsas por tienda, rótulos en lo demás; y cuánta marca y clientela se pierde al inicio y por cuántos días. */
+export const CAMBIO_LOGO = { diseno: 8_000, tienda: 7_000, otra: 3_000, marca: 0.3, clientes: 0.05, dias: 180 }
 /** Renta mensual como parte del valor del local, y meses de depósito. */
 export const RENTA = 0.004
 export const DEPOSITO = 2

@@ -130,7 +130,7 @@ function Editor({ g, cambio, aviso, e, i, u, mia }: Ctx & { e: Empresa; i: numbe
   return <section className="editor">
     <h3>{D.NOMBRE_DEPTO[u.t]}{u.p ? `: ${P[u.p].nombre.toLowerCase()}` : ''} <small>nivel {u.nv}</small></h3>
     {mal && <p className="mal">{mal}</p>}
-    {u.p && <dl><dt>Existencias</dt><dd>{num(u.s.q)} uds.</dd><dt>{u.t === 'venta' ? 'Vende' : 'Mueve'} al día</dt><dd>{num(u.sal)} de {num(cap)}</dd>{u.s.q > 0 && <><dt>Costo por unidad</dt><dd>{precio(u.s.b)}</dd><dt>Calidad</dt><dd>{Math.round(u.s.ql)} / 100</dd></>}{u.t === 'venta' && e.tipo === 'tienda' && <><dt>Cuota de mercado</dt><dd>{pct(u.cuota)}</dd><dt>Tu marca</dt><dd>{Math.round(g.co[e.co].marca[u.p] ?? 0)} / 100</dd></>}</dl>}
+    {u.p && <dl><dt>Existencias</dt><dd>{num(u.s.q)} uds.</dd><dt>{u.t === 'venta' ? 'Vende' : 'Mueve'} al día</dt><dd>{num(u.sal)} de {num(cap)}</dd>{u.s.q > 0 && <><dt>Costo por unidad</dt><dd>{precio(u.s.b)}</dd><dt>Calidad</dt><dd>{Math.round(u.s.ql)} / 100</dd></>}{u.t === 'venta' && e.tipo === 'tienda' && <><dt>Cuota de mercado</dt><dd>{pct(u.cuota)}</dd><dt>Tu marca</dt><dd>{Math.round(M.marcaDe(g, e.co, u.p))} / 100</dd></>}</dl>}
     {mia && u.t === 'venta' && u.p && <>
       <h4>Precio de venta</h4>
       <div className="fila precio"><button aria-label="Bajar 5 %" onClick={() => fija(Math.min(u.precio * 0.95, u.precio - paso))}>−5 %</button><b>{precio(u.precio)}</b><button aria-label="Subir 5 %" onClick={() => fija(Math.max(u.precio * 1.05, u.precio + paso))}>+5 %</button></div>

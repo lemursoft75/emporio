@@ -1,6 +1,8 @@
 import { useState } from 'react'
+import { CAMBIO_LOGO } from '../motor/datos'
 import * as M from '../motor/motor'
 import type { Estado, Logo } from '../motor/motor'
+import { pct, plata } from './util'
 
 const L = Object.entries(import.meta.glob('../logos/*.webp', { eager: true, query: '?inline', import: 'default' }) as Record<string, string>).sort(([a], [b]) => a.localeCompare(b)).map(([, u]) => u)
 const NOMBRES = ['bolsas de compra', 'etiqueta', 'canasta', 'carrito', 'engranes', 'cubo', 'tuerca', 'vigas', 'caja abierta', 'tazón caliente', 'tacos', 'charola']
@@ -28,7 +30,9 @@ export function ElegirLogo({ id, valor, elegir }: { id: string; valor: Eleccion 
     {mal && <p role="alert">{mal}</p>}</fieldset>
 }
 export function MiLogo({ g, cambio, aviso }: { g: Estado; cambio: () => void; aviso: (t: string) => void }) {
-  const [v, setV] = useState<Eleccion | null>(null), falta = M.esperaLogo(g)
-  return <><h3>Logo</h3>{falta > 0 ? <div className="fila izq con-logo"><VerLogo l={g.logo} s={64} /><p>Podrás cambiarlo el {M.fecha(g.dia + falta)}. Una marca necesita tiempo para que la gente la reconozca.</p></div>
-    : <><p>{g.logo ? 'Ya puedes cambiarlo si quieres.' : 'Todavía no tienes logo.'} Después tendrás que esperar tres años.</p><ElegirLogo id="metas" valor={v ?? g.logo} elegir={setV} /><button disabled={!v} onClick={() => { if (v && M.ponerLogo(g, v.n, v.img)) { setV(null); cambio(); aviso('Tu compañía estrena logo.') } }}>Usar este logo</button></>}</>
+  const [v, setV] = useState<Eleccion | null>(null), falta = M.esperaLogo(g), k = M.costoLogo(g), caja = g.co[0].caja, raro = M.extraneza(g), otro = v && srcLogo(v) !== srcLogo(g.logo)
+  return <><h3>Logo</h3>{falta > 0 ? <><div className="fila izq con-logo"><VerLogo l={g.logo} s={64} /><p>Podrás cambiarlo el {M.fecha(g.dia + falta)}.</p></div>
+    {raro > 0 && <p className="nota">La gente todavía se acostumbra al logo nuevo: tus tiendas atraen {pct(raro * CAMBIO_LOGO.clientes)} menos y tu marca pesa {pct(raro * CAMBIO_LOGO.marca)} menos. Se recupera en {Math.ceil((raro * CAMBIO_LOGO.dias) / 30)} {Math.ceil((raro * CAMBIO_LOGO.dias) / 30) === 1 ? 'mes' : 'meses'}.</p>}</>
+    : <><p>{g.logo ? `Cambiarlo cuesta ${plata(k)}: diseño, letreros y bolsas nuevas en todas tus empresas. Al principio la gente no te reconoce: tus tiendas atraen ${pct(CAMBIO_LOGO.clientes)} menos y tu marca pesa ${pct(CAMBIO_LOGO.marca)} menos. Se recupera poco a poco en seis meses.` : 'Todavía no tienes logo. El primero es gratis.'} Después tendrás que esperar tres años.</p>
+      <ElegirLogo id="metas" valor={v ?? g.logo} elegir={setV} /><button disabled={!otro || (k > 0 && caja < k)} onClick={() => { if (v && M.ponerLogo(g, v.n, v.img)) { setV(null); cambio(); aviso('Tu compañía estrena logo.') } }}>{k ? `Cambiar logo por ${plata(k)}` : 'Usar este logo'}</button>{otro && k > 0 && caja < k && <p className="mal">Te faltan {plata(k - caja)}.</p>}</>}</>
 }

@@ -35,7 +35,7 @@ export function Terreno({ x, y, ...c }: Ctx & { x: number; y: number }) {
     {falta && tipo === 'tienda' && <p>Mientras tanto, renta: busca edificios con letrero rosa.</p>}
     {!falta && <>
       <h3>{max === 1 ? 'Elige el producto' : `Elige hasta ${max} productos`}</h3>
-      <div className="prods">{lista.map(p => <button key={p.id} aria-pressed={ps.includes(p.id)} onClick={() => toca(p.id)}><Icono p={p.id} s={32} /><span>{tipo === 'taller' ? D.TALLER[p.id].nombre : p.nombre}</span>{tipo === 'taller' && <small>{corta(D.TALLER[p.id].inversion * g.pl)}</small>}{tipo === 'tienda' && <small className={p.gancho ? 'gan' : ''}>deja {Math.round(p.margen * 100)} %</small>}</button>)}</div>
+      <div className="prods">{lista.map(p => <button key={p.id} aria-pressed={ps.includes(p.id)} onClick={() => toca(p.id)}><Icono p={p.id} s={32} /><span>{tipo === 'taller' ? D.TALLER[p.id].nombre : p.nombre}</span>{tipo === 'taller' && <small>{corta(D.TALLER[p.id].inversion * g.pl * ci.inversion)}</small>}{tipo === 'tienda' && <small className={p.gancho ? 'gan' : ''}>deja {Math.round(p.margen * 100)} %</small>}</button>)}</div>
       {tipo === 'tienda' && <p className={ps.length > 1 && ps.reduce((a, p) => a + P[p].margen, 0) / ps.length < 0.155 ? 'mal' : 'nota'}>{ps.length > 1 && ps.reduce((a, p) => a + P[p].margen, 0) / ps.length < 0.155 ? 'Casi todo deja muy poco: con esta mezcla es difícil pagar renta y sueldos.' : 'Refrescos y tortillas dejan poco, pero atraen gente que compra lo demás. Combina uno con productos que dejen más.'}</p>}
       {tipo === 'taller' && ps[0] && <NotaTaller g={g} p={ps[0]} />}
       {tipo === 'fabrica' && ps[0] && <p className="receta">Necesita {Object.keys(P[ps[0]].receta!).map(m => P[m].nombre.toLowerCase()).join(', ')}. Los comprará a mayoristas hasta que tengas una granja.</p>}
@@ -80,6 +80,7 @@ function Personal({ g, cambio, aviso, e }: Ctx & { e: Empresa }) {
     <Aspirantes g={g} cambio={cambio} aviso={aviso} e={e} />
     <div className="fila">{e.tipo === 'tienda' && !soy && <button onClick={() => { g.rh.dueno = e.id; cambio(); aviso(`Ahora atiendes ${e.nombre}.`) }}>Atender yo esta tienda</button>}
       {faltan > 1 && <button disabled={caja < uno} onClick={() => { const k = RH.contratarVarios(g, e, faltan); cambio(); aviso(`Contrataste a ${k} personas.`) }}>Contratar {faltan} sin entrevista por {corta(uno * faltan)}</button>}</div>
+    {e.tipo === 'tienda' && <><h3>Seguridad</h3>{e.seguro ? <p>Con cámaras y control de inventario pierdes {pct(RH.merma(g, e))} de la venta en merma y robo.</p> : <><p>Hoy pierdes {pct(RH.merma(g, e))} de la venta en merma, robo y limpieza. Con cámaras, rejas y conteo bajaría a {pct(RH.merma(g, { ...e, seguro: true }))}, por {plata(D.SEGURIDAD.mes * g.pl)} al mes.</p><button disabled={caja < D.SEGURIDAD.costo * g.pl} onClick={() => { if (M.asegurar(g, e)) { cambio(); aviso('Seguridad instalada.') } }}>Instalar por {corta(D.SEGURIDAD.costo * g.pl)}</button></>}</>}
     {e.tipo === 'tienda' && <><h3>Trastienda</h3>{e.empaca ? <p>Empacas granos y botanas a granel: te cuestan {pct(D.EMPACAR.ahorro)} menos.</p> : <><p>Con selladora, báscula y bolsas empacas tú los granos y las botanas, y te cuestan {pct(D.EMPACAR.ahorro)} menos.</p>{e.u.some(u => u?.t === 'venta' && u.p && D.EMPACAR.productos.includes(u.p)) ? <button disabled={caja < D.EMPACAR.costo * g.pl} onClick={() => { if (M.empacar(g, e)) { cambio(); aviso('Ya empacas en la trastienda.') } }}>Equipar por {corta(D.EMPACAR.costo * g.pl)}</button> : <p className="nota">Esta tienda no vende ninguno de los dos.</p>}</>}</>}
     {e.rentado && <><h3>Local rentado</h3><p>Pagas {plata(M.rentaMes(g, e.x, e.y))} al mes. Comprarlo cuesta {corta(valor)} menos tu depósito.</p>{caja >= D.CAJA_COMPRAR ? <button disabled={caja < valor - e.suelo} onClick={() => { if (M.comprarLocal(g, e)) { cambio(); aviso('El local ya es tuyo: no pagas más renta.') } }}>Comprar por {corta(valor - e.suelo)}</button> : <p className="nota">Podrás comprar cuando tengas 1.5 millones de pesos en caja.</p>}</>}
   </section>
@@ -144,9 +145,16 @@ export function Empresas({ g, abrir }: Ctx) {
     {!!es.length && !co && <p>{es.filter(e => e.tipo === 'tienda' && M.rentable(e)).length} de tus tiendas dan ganancia. Con 10, y 10 millones en caja, puedes construir una fábrica.</p>}
     {!!es.length && <p className="nota">Resultado del último mes cerrado, o del mes en curso si es nueva.</p>}</>
 }
+function Temporada({ g }: { g: Estado }) {
+  const hoy = Math.floor(g.dia / 30) % 12, t = D.CIUDADES[0].temporada.map((_, i) => M.temporada(g, i)), v = t[hoy] - 1, max = Math.max(...t), d = g.ev.find(e => e.tipo === 'desastre')
+  return <section className="temp"><h3>Temporada <small>{Math.abs(v) < 0.03 ? 'mes normal' : `${v > 0 ? '+' : '−'}${Math.round(Math.abs(v) * 100)} % de ventas este mes`}</small></h3>
+    {d && <p className="mal">{D.DESASTRES[g.ciudad]?.nombre}: casi no hay ventas por {d.fin - g.dia} días más.</p>}
+    <div role="img" aria-label={`Ventas por mes: ${t.map((x, i) => `${M.MESES[i]} ${Math.round(x * 100)} %`).join(', ')}`}>{t.map((x, i) => <span key={i} className={i === hoy ? 'hoy' : ''}><i style={{ height: (x / max) * 44 }} className={x < 0.9 ? 'baja' : x > 1.15 ? 'alta' : ''} />{M.MESES[i]}</span>)}</div></section>
+}
 export function Mercado({ g }: Ctx) {
   const [p, setP] = useState<string | null>(null)
   return <><h2>Mercado</h2><p>Quién le vende a la ciudad. Toca un producto para ver sus números.</p>
+    <Temporada g={g} />
     <p className="claves"><i className="yo" /> {g.co[0].nombre} <i className="el" /> {g.co[1].nombre} <i className="lo" /> Comercio local</p>
     <div className="lista">{D.CONSUMO.map(d => { const m = g.mkt[d.id], on = p === d.id; return <div key={d.id}><button aria-expanded={on} onClick={() => setP(on ? null : d.id)}><Icono p={d.id} s={32} /><span className="cuota"><span>{d.nombre}<b>{pct(m.v[0])}</b></span><i><i className="yo" style={{ width: m.v[0] * 100 + '%' }} /><i className="el" style={{ width: m.v[1] * 100 + '%' }} /></i></span></button>
       {on && <dl><dt>Demanda diaria</dt><dd>{num(M.demanda(g, d.id))} uds.</dd><dt>Precio medio</dt><dd>{precio(m.pm)}</dd><dt>Importarlo hecho</dt><dd>{precio(M.precioImportacion(g, d.id))}</dd><dt>Fabricarlo con insumos importados</dt><dd>{precio(Object.entries(d.receta!).reduce((a, [k, n]) => a + M.precioImportacion(g, k) * n, 0) + D.proceso(d) * g.pl * M.ciudad(g).salarios)}</dd><dt>Se hace con</dt><dd>{Object.entries(d.receta!).map(([k, n]) => `${P[k].nombre.toLowerCase()} (${n})`).join(', ')}</dd></dl>}</div> })}</div></>
@@ -168,7 +176,7 @@ function Salud({ g }: Pick<Ctx, 'g'>) {
     ['Margen bruto', pct(margen), margen >= 0.16], ['El inventario rota al mes', `${(costo / Math.max(1, inv)).toFixed(1)} veces`, costo / Math.max(1, inv) >= 1.3],
     ['Queda antes de sueldos de dirección', plata(antes), antes > 0], ['Queda para reinvertir y reserva', plata(neto), neto > 0], ['La caja cubre gastos fijos de', `${meses} ${meses === 1 ? 'mes' : 'meses'}`, meses >= 2]]
   const ts = M.tiendasDe(g, 0), des = D.volumen(ts.length), mer = ts.reduce((a, e) => a + RH.merma(g, e), 0) / Math.max(1, ts.length), otra = M.costoSucursal(g), falta = Math.max(0, otra - g.co[0].caja)
-  if (ts.length) f.push(['Merma y limpieza', pct(mer) + ' de la venta', mer < 0.02])
+  if (ts.length) f.push(['Merma y limpieza', pct(mer) + ' de la venta', mer < 0.025])
   if (des) f.push(['Descuento por volumen', pct(des), true])
   f.push(['Abrir otra tienda cuesta', corta(otra), true], ['A este ritmo la juntas en', falta <= 0 ? 'ya la tienes' : neto <= 0 ? 'no avanzas' : `${Math.ceil(falta / neto)} ${Math.ceil(falta / neto) === 1 ? 'mes' : 'meses'}`, falta <= 0 || neto > 0])
   return <><h3>Salud del negocio</h3><dl>{f.map(([a, b, ok]) => <Fragment key={a}><dt>{a}</dt><dd className={ok ? '' : 'mal'}>{b}</dd></Fragment>)}</dl>

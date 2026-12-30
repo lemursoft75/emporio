@@ -80,7 +80,7 @@ export const conMando = (g: Estado, e: Empresa) => e.co !== 0 || g.rh.dueno === 
 export const mando = (g: Estado, e: Empresa) => (!conMando(g, e) ? 0.88 : e.co === 0 && g.rh.dueno === e.id ? 0.88 + 0.12 * (g.rh.dir.energia / 100) : 1)
 
 /** Merma y robo hormiga: suben sin nadie a cargo y con mal clima laboral. */
-export const merma = (g: Estado, e: Empresa) => D.MERMA + (conMando(g, e) ? 0 : 0.013) + (e.co === 0 && enEmpresa(g, e).length ? Math.max(0, 55 - g.rh.clima) / 55 * 0.015 : 0)
+export const merma = (g: Estado, e: Empresa) => (D.MERMA + (conMando(g, e) ? 0 : 0.013) + (e.co === 0 && enEmpresa(g, e).length ? Math.max(0, 55 - g.rh.clima) / 55 * 0.015 : 0)) * (e.seguro ? 0.15 + 0.45 * ciudad(g).robo : ciudad(g).robo)
 
 export const plantillaTotal = (g: Estado) => g.rh.gente.length + 1 + Object.keys(g.rh.ej).length
 /** Costo mensual con prestaciones. */
@@ -173,7 +173,7 @@ export function ponerPolitica(g: Estado, v: number) {
 }
 export const pagoRelativo = (g: Estado) => { const n = g.rh.gente; return n.length ? n.reduce((a, q) => a + q.sueldo / sueldoOficio(g, q.oficio), 0) / n.length : g.rh.politica }
 /** Probabilidad mensual de que una persona renuncie. */
-export const riesgo = (g: Estado, q: Empleado) => Math.min(0.35, 0.014 * Math.exp((60 - g.rh.clima) / 22) * (q.sueldo < sueldoOficio(g, q.oficio) * 0.85 ? 1.5 : 1) * (1 - 0.4 * ((g.rh.ej.rh?.hab ?? 0) / 100)))
+export const riesgo = (g: Estado, q: Empleado) => Math.min(0.35, 0.014 * ciudad(g).rotacion * Math.exp((60 - g.rh.clima) / 22) * (q.sueldo < sueldoOficio(g, q.oficio) * 0.85 ? 1.5 : 1) * (1 - 0.4 * ((g.rh.ej.rh?.hab ?? 0) / 100)))
 export const rotacion = (g: Estado) => g.rh.bajas.filter(b => b.dia > g.dia - 360).length / Math.max(1, g.rh.gente.length)
 
 // ---------- Contratación ----------

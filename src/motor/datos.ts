@@ -72,14 +72,13 @@ export const NOMBRE_DEPTO: Record<Depto, string> = { compra: 'Compras', producci
 export const NIVEL_MAX = 5
 
 /** Capacidad diaria por departamento de nivel 1, en pesos a precio de referencia. */
-export const CAP = { compraConsumo: 9000, compraMateria: 40000, fabrica: 54000, taller: 10000, granja: 15000, ventaTienda: 5500, ventaMayor: 100000, ventaGranja: 40000 }
+export const CAP = { compraConsumo: 9000, compraMateria: 40000, fabrica: 54000, taller: 10000, granja: 15000, ventaTienda: 7000, ventaMayor: 100000, ventaGranja: 40000 }
 /** Demanda diaria de mayoristas de la región, en pesos por producto. */
 export const MAYOREO = { consumo: 80_000, materia: 28_000, otros: 3 }
 /** Lo que compran al día los abarrotes vecinos de un taller, en pesos por producto. */
 export const VECINOS = { demanda: 6_800, otros: 1 }
 
 // Reglas de crecimiento
-export const CAPITAL_INICIAL = 500_000
 export const CAJA_COMPRAR = 1_500_000
 export const CAJA_FABRICA = 10_000_000
 export const TIENDAS_FABRICA = 10
@@ -118,7 +117,19 @@ export const IMPUESTO = 0.3
 export const IMPUESTO_CHICO = { hasta: 60_000, tasa: 0.1 }
 
 export interface Ciudad {
-  id: string; nombre: string; mercado: number; salarios: number; inflacion: number; interes: number; suelo: number; nivel: string; texto: string
+  id: string; nombre: string; mercado: number; salarios: number; inflacion: number; interes: number; suelo: number; texto: string
+  /** Para la pantalla de inicio. */
+  dificultad: string; crecimiento: string; riesgo: string
+  /** Respecto a Mérida: abrir una tienda, luz, precio al público, merma y robo, renuncias. */
+  inversion: number; luz: number; precios: number; robo: number; rotacion: number
+  /** Peso del comercio local: con menos, tus propias tiendas saturan antes la plaza. */
+  comercio: number
+  /** Dinero para empezar: lo que cuesta abrir la primera tienda en esa plaza. */
+  capital: number
+  /** Competidor: capital inicial y máximo de empresas. */
+  rival: { capital: number; max: number }
+  /** Ventas de cada mes, de enero a diciembre, respecto al promedio. */
+  temporada: number[]
   /** Vaivén de la demanda: amplitud y duración en días. */
   vaiven: number; periodo: number
   /** Qué hay al oriente del mapa y por dónde entran las importaciones. */
@@ -126,8 +137,23 @@ export interface Ciudad {
 }
 /** Cifras inventadas para el juego: no son datos oficiales. */
 export const CIUDADES: Ciudad[] = [
-  { id: 'merida', nombre: 'Mérida', mercado: 1.13, salarios: 0.9, inflacion: 0.04, interes: 0.1, suelo: 0.95, nivel: 'Fácil', texto: 'Mercado grande y economía estable. Ideal para empezar.', vaiven: 0.06, periodo: 1440, borde: 'selva', llegada: 'central de carga' },
-  { id: 'cancun', nombre: 'Cancún', mercado: 1.38, salarios: 1.0, inflacion: 0.055, interes: 0.11, suelo: 1.2, nivel: 'Normal', texto: 'Mucho dinero, pero va por temporadas y el suelo es caro.', vaiven: 0.14, periodo: 360, borde: 'mar', llegada: 'puerto' },
-  { id: 'campeche', nombre: 'Campeche', mercado: 1.03, salarios: 0.86, inflacion: 0.04, interes: 0.11, suelo: 0.6, nivel: 'Difícil', texto: 'Terrenos baratos y pocos clientes: cada uno cuenta.', vaiven: 0.06, periodo: 1440, borde: 'mar', llegada: 'puerto' },
-  { id: 'villahermosa', nombre: 'Villahermosa', mercado: 1.15, salarios: 0.93, inflacion: 0.05, interes: 0.12, suelo: 0.85, nivel: 'Normal', texto: 'Al ritmo del petróleo: años de auge y años de crisis.', vaiven: 0.15, periodo: 1440, borde: 'rio', llegada: 'muelle' },
+  { id: 'merida', nombre: 'Mérida', dificultad: 'Media', crecimiento: 'Constante', riesgo: 'Bajo', texto: 'Plaza equilibrada: disciplina, ahorro y una tienda tras otra.',
+    comercio: 40, mercado: 1.16, salarios: 0.9, inflacion: 0.04, interes: 0.1, suelo: 0.95, inversion: 1, luz: 1, precios: 1, robo: 1, rotacion: 1, capital: 500_000, rival: { capital: 1_000_000, max: 10 },
+    temporada: [0.96, 0.97, 1, 1.02, 1, 0.98, 1.02, 1.01, 0.95, 0.98, 1.01, 1.1], vaiven: 0.05, periodo: 1440, borde: 'selva', llegada: 'central de carga' },
+  { id: 'campeche', nombre: 'Campeche', dificultad: 'Baja', crecimiento: 'Lento', riesgo: 'Mínimo', texto: 'Barata y tranquila, pero con pocos clientes. Un taller que venda a vecinos acelera el paso.',
+    comercio: 8, mercado: 0.24, salarios: 0.86, inflacion: 0.04, interes: 0.11, suelo: 0.68, inversion: 0.8, luz: 1, precios: 0.99, robo: 0.7, rotacion: 0.8, capital: 400_000, rival: { capital: 700_000, max: 6 },
+    temporada: [0.97, 0.99, 1, 1.02, 1, 0.98, 1.02, 1.01, 0.96, 0.98, 1, 1.07], vaiven: 0.04, periodo: 1440, borde: 'mar', llegada: 'puerto' },
+  { id: 'villahermosa', nombre: 'Villahermosa', dificultad: 'Alta', crecimiento: 'Variable', riesgo: 'Alto', texto: 'Al ritmo del petróleo: buenas ventas, luz cara, mucho robo e inundaciones de septiembre a noviembre.',
+    comercio: 40, mercado: 1.27, salarios: 0.93, inflacion: 0.05, interes: 0.12, suelo: 1.06, inversion: 1.1, luz: 1.35, precios: 1.01, robo: 2.2, rotacion: 1.1, capital: 550_000, rival: { capital: 1_000_000, max: 8 },
+    temporada: [1, 1, 1.03, 1.05, 1.04, 1, 1.03, 1, 0.88, 0.86, 0.93, 1.18], vaiven: 0.15, periodo: 1440, borde: 'rio', llegada: 'muelle' },
+  { id: 'cancun', nombre: 'Cancún', dificultad: 'Experta', crecimiento: 'Muy rápido', riesgo: 'Alto', texto: 'Todo cuesta más, pero vende mucho más. Guarda reserva para septiembre, octubre y los huracanes.',
+    comercio: 40, mercado: 2.2, salarios: 1.05, inflacion: 0.055, interes: 0.11, suelo: 1.63, inversion: 1.4, luz: 1.25, precios: 1.05, robo: 1.8, rotacion: 1.6, capital: 700_000, rival: { capital: 1_800_000, max: 13 },
+    temporada: [0.98, 0.95, 1.05, 1.25, 0.85, 0.9, 1.4, 1.1, 0.75, 0.75, 0.85, 1.4], vaiven: 0.04, periodo: 1440, borde: 'mar', llegada: 'puerto' },
 ]
+/** Cámaras, rejas y control de inventario en una tienda: bajan robo y merma. */
+export const SEGURIDAD = { costo: 35_000, mes: 900 }
+/** Desastres por plaza: meses en que pueden ocurrir (0 es enero), probabilidad mensual, días y golpe. */
+export const DESASTRES: Record<string, { nombre: string; meses: number[]; prob: number; dias: number; ventas: number; perdida: number; alcance: number }> = {
+  cancun: { nombre: 'Huracán', meses: [7, 8, 9], prob: 0.13, dias: 9, ventas: 0.3, perdida: 0.25, alcance: 0.7 },
+  villahermosa: { nombre: 'Inundación', meses: [8, 9, 10], prob: 0.16, dias: 7, ventas: 0.45, perdida: 0.4, alcance: 0.45 },
+}

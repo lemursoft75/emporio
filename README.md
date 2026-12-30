@@ -27,6 +27,8 @@ Guarda la clave de firma fuera del repositorio y con copia de seguridad.
 El `appId` está en `capacitor.config.ts` y en `android/`; no se puede cambiar después de publicar.
 
 ## Calibración
+Cada plaza tiene su dificultad, temporadas, riesgo y capital (`CIUDADES` en `datos.ts`). Meta sin deuda para 10 tiendas: Cancún 4 a 5 años, Mérida 6 a 7, Villahermosa 6.5 a 7.5, Campeche 8 a 9.5.
+
 La primera tienda en Mérida sigue una guía de abarrotes: ventas de 240 a 380 mil al mes, margen de 16 a 22 %, renta de unos 6,500 e inventario de unos 135 mil, con 15,000 para el dueño. Lo vigilan las pruebas.
 
 Cada tienda debe dejar de 12 a 20 mil libres al mes. Los talleres (empacadora, botanas, panadería) pierden si surten a una sola tienda y ganan con abarrotes vecinos o con tres tiendas propias.

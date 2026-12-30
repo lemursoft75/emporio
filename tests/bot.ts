@@ -18,9 +18,10 @@ export function administrar(g: M.Estado, socio: boolean, deuda = false) {
   const trim = c.hist.slice(-6).reduce((a, h) => a + h.neta, 0) / 6, sano = !es().length || (trim > 8000 * g.pl && c.hist.length >= 6)
   if (es().length >= 8) for (const p of R.PUESTOS) if (c.caja > 300_000 * g.pl) R.contratar(g, p.id, 1)
   if (socio && S.listo(g) && S.buscarSocio(g)) S.aceptar(g, 2)
+  for (const e of es()) if (!e.seguro && M.ciudad(g).robo > 1.5 && c.caja > 110_000 * g.pl) M.asegurar(g, e)
   for (const e of es()) if (!e.empaca && c.caja > 90_000 * g.pl && e.u.some(u => u?.t === 'venta' && (u.p === 'granos' || u.p === 'botanas'))) M.empacar(g, e)
   const s = M.sitio(g, 'tienda'); if (!s) return
-  const ps = M.surtido(g); let k = M.costoTotal(g, 'tienda', s.x, s.y, ps) + (es().length ? 110_000 : 60_000) * g.pl
+  const ps = M.surtido(g); let k = M.costoTotal(g, 'tienda', s.x, s.y, ps) + (es().length ? 110_000 : 60_000) * g.pl * (es().length ? M.ciudad(g).inversion : 0.5)
   if (deuda && es().filter(M.rentable).length >= 2 && sano && es().length && trim * 14 > k && c.caja < k && c.caja + M.limiteCredito(g, 0) - c.deuda > k) M.prestamo(g, 0, k - c.caja + 1)
   const nueva = es().some(e => e.hist.length < 2) && es().length > 3
   if (sano && !nueva && c.caja > k) { M.construir(g, 0, 'tienda', s.x, s.y, ps); return }

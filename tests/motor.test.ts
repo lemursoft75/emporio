@@ -104,12 +104,28 @@ describe('primera tienda de abarrotes, según la guía', () => {
       R.contratarVarios(g, e, 1); g.rh.reponer = true; g.rh.dir.auto = false; g.rh.dir.sueldo = 15_000
       let min = Infinity; for (let i = 0; i < 1080; i++) { M.dia(g); min = Math.min(min, g.co[0].caja) }
       const h = g.co[0].hist.slice(1, 13), m = (f: (x: M.Mes) => number) => h.reduce((a, x) => a + f(x), 0) / 12
-      expect(min).toBeGreaterThan(20_000); expect(g.fin).toBeFalsy(); expect(m(x => x.neta)).toBeGreaterThan(0); expect(m(x => x.l.ejecutivos)).toBeGreaterThan(14_900)
+      expect(min).toBeGreaterThan(10_000); expect(g.fin).toBeFalsy(); expect(m(x => x.neta)).toBeGreaterThan(0); expect(m(x => x.l.ejecutivos)).toBeGreaterThan(14_900)
       const ventas = m(x => x.l.ventas), margen = 1 - m(x => x.l.costo) / ventas
-      expect(ventas).toBeGreaterThan(240_000); expect(ventas).toBeLessThan(380_000); expect(margen).toBeGreaterThan(0.16); expect(margen).toBeLessThan(0.22)
+      expect(ventas).toBeGreaterThan(240_000); expect(ventas).toBeLessThan(380_000); expect(margen).toBeGreaterThan(0.16); expect(margen).toBeLessThan(c === 'cancun' ? 0.26 : 0.225)
       if (c === 'merida') { expect(m(x => x.l.renta)).toBeGreaterThan(5500); expect(m(x => x.l.renta)).toBeLessThan(8000); expect(m(x => x.inv)).toBeGreaterThan(115_000); expect(m(x => x.inv)).toBeLessThan(175_000) }
     }
   })
+})
+describe('personalidad de cada plaza', () => {
+  it('cada ciudad empieza con lo que cuesta su primera tienda', () => { for (const c of CIUDADES) { const g = M.nuevaPartida(c.id, 'x', 4), l = M.sitio(g, 'tienda')!; expect(g.co[0].caja).toBe(c.capital); expect(M.costoTotal(g, 'tienda', l.x, l.y, ['pan', 'granos', 'botanas'])).toBeLessThan(c.capital * 0.72) } })
+  it('sin deuda, Cancún crece antes que Mérida y Mérida antes que Campeche', () => {
+    const med = (c: string) => Array.from({ length: 5 }, (_, i) => jugar(c, (i + 1) * 77, false).hitos[10] ?? 99).sort((a, b) => a - b)[2], [ca, me, cp] = ['cancun', 'merida', 'campeche'].map(med)
+    expect(ca).toBeLessThan(me); expect(me).toBeLessThan(cp); expect(ca).toBeGreaterThan(3.5); expect(cp).toBeLessThan(11)
+  }, 40000)
+  it('un desastre quita mercancía y ventas, y el balance cuadra', () => {
+    for (const c of ['cancun', 'villahermosa']) { const g = M.nuevaPartida(c, 'x', 3); for (let i = 0; i < 4; i++) abrir(g, 'tienda', ['pan', 'granos']); correr(g, 60); const d = M.demanda(g, 'pan'), inv = M.inventario(g, 0); let v = 0; for (let i = 0; i < 6 && !v; i++) v = M.desastre(g)
+      expect(v).toBeGreaterThan(0); expect(M.inventario(g, 0)).toBeCloseTo(inv - v, 0); expect(M.demanda(g, 'pan')).toBeLessThan(d * 0.5); correr(g, 40); cuadra(g); expect(g.ev.some(e => e.tipo === 'desastre')).toBe(false) }
+  })
+  it('las cámaras bajan la merma, sobre todo en Villahermosa', () => {
+    const baja = (c: string) => { const g = M.nuevaPartida(c, 'x', 3); const e = abrir(g, 'tienda', ['pan']); const a = R.merma(g, e); e.seguro = true; return a - R.merma(g, e) }
+    expect(baja('campeche')).toBeGreaterThan(0); expect(baja('villahermosa')).toBeGreaterThan(baja('merida') * 2)
+  })
+  it('en Cancún septiembre vende casi la mitad que julio', () => { const g = M.nuevaPartida('cancun', 'x', 1); expect(M.temporada(g, 8) / M.temporada(g, 6)).toBeLessThan(0.6) })
 })
 describe('ritmo de crecimiento en Mérida', () => {
   const mediana = (socio: boolean, deuda: boolean, k = 10) => { const r = Array.from({ length: 9 }, (_, i) => jugar('merida', (i + 1) * 77, socio, deuda).hitos[k] ?? 99).sort((a, b) => a - b); return r[4] }

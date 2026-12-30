@@ -111,3 +111,5 @@ aside{grid-column:1;width:auto;border:0;grid-row:2;z-index:2;align-self:end;max-
 .velo .fila button{flex:1 1 auto}
 .precio .monto{flex:1;width:0;text-align:center;font-size:22px;font-weight:700;padding:0 6px}.fila.junta{flex-wrap:nowrap}.junta .campo{flex:1;width:0}
 .prods small{font-size:12px;color:var(--suave,#5a5f80)}.prods .gan{color:#a8420a;font-weight:700}
+.rasgos{display:flex;flex-wrap:wrap;gap:0 14px}.rasgos i{font-style:normal}
+.temp div{display:grid;grid-template-columns:repeat(12,1fr);gap:4px;align-items:end;margin-bottom:14px}.temp span{display:flex;flex-direction:column;align-items:center;justify-content:end;gap:3px;font-size:12px}.temp i{width:100%;border-radius:4px 4px 0 0;background:#b9c0e6}.temp .alta{background:#0b7a55}.temp .baja{background:#d8703a}.temp .hoy{font-weight:800;color:#d81b63}

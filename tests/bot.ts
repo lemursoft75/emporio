@@ -1,0 +1,37 @@
+// "Gran administrador": juega bien, sin trampas, para calibrar el ritmo.
+import * as M from '../src/motor/motor'
+import * as R from '../src/motor/rh'
+import * as S from '../src/motor/socios'
+export function administrar(g: M.Estado, socio: boolean) {
+  const c = g.co[0], es = () => g.emp.filter(e => e.co === 0 && e.tipo === 'tienda')
+  if (R.pagoRelativo(g) < 0.99 && es().length >= 2) R.ponerPolitica(g, 1)
+  for (const e of es()) {
+    for (const u of e.u) if (u?.t === 'venta') u.modo = 'gerente'
+    const f = R.necesita(g, e) - R.enEmpresa(g, e).length; if (f > 0 && c.caja > 40_000) R.contratarVarios(g, e, f)
+    if (!R.conMando(g, e) && R.enEmpresa(g, e).length) R.ascender(g, R.enEmpresa(g, e)[0])
+  }
+  for (const e of es()) if (es().length > 1 && e.hist.length >= 12 && e.hist.slice(-9).every(v => v < 0)) { M.venderEmpresa(g, e); return }
+  if (c.caja < 15_000 && es().length) {
+    const falta = 60_000 * g.pl - c.caja; if (M.prestamo(g, 0, falta) < falta * 0.5 && es().length > 1) { M.venderEmpresa(g, es().sort((a, b) => a.hist.slice(-3).reduce((x, y) => x + y, 0) - b.hist.slice(-3).reduce((x, y) => x + y, 0))[0]); return }
+  }
+  if (c.deuda > 0 && c.caja > 150_000 * g.pl) M.prestamo(g, 0, -(c.caja - 150_000 * g.pl))
+  const trim = c.hist.slice(-6).reduce((a, h) => a + h.neta, 0) / 6, sano = !es().length || (trim > 8000 * g.pl && c.hist.length >= 6)
+  if (es().length >= 8) for (const p of R.PUESTOS) if (c.caja > 300_000 * g.pl) R.contratar(g, p.id, 1)
+  if (socio && S.listo(g) && S.buscarSocio(g)) S.aceptar(g, 2)
+  const s = M.sitio(g, 'tienda'); if (!s) return
+  const ps = M.surtido(g); let k = M.costoTotal(g, 'tienda', s.x, s.y, ps) + (es().length ? 110_000 : 60_000) * g.pl
+  if (sano && es().length && trim * 14 > k && c.caja < k && c.caja + M.limiteCredito(g, 0) - c.deuda > k) M.prestamo(g, 0, k - c.caja + 1)
+  const nueva = es().some(e => e.hist.length < 2) && es().length > 3
+  if (sano && !nueva && c.caja > k) { M.construir(g, 0, 'tienda', s.x, s.y, ps); return }
+  for (const e of es()) e.u.forEach((u, i) => { if (u?.t === 'venta' && u.nv < 3 && c.caja > M.costoNivel(g, 'tienda', u) + 130_000 * g.pl) M.mejorar(g, e, i) })
+}
+/** Año en que llega a 10 tiendas con ganancias. */
+export function jugar(ciudad: string, semilla: number, socio: boolean, anos = 20) {
+  const g = M.nuevaPartida(ciudad, 'x', semilla), hitos: Record<number, number> = {}
+  for (let d = 0; d < anos * 360 && !g.fin; d++) {
+    if (d % 15 === 0) administrar(g, socio); M.dia(g)
+    const n = g.emp.filter(e => e.co === 0 && e.tipo === 'tienda' && M.rentable(e)).length; for (let k = 1; k <= n; k++) hitos[k] ??= +(d / 360).toFixed(1)
+    if (n >= 10) break
+  }
+  return { g, hitos }
+}

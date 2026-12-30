@@ -4,6 +4,8 @@ Simulador empresarial en español para PC y móvil. TypeScript + React + Canvas;
 - `src/motor/datos.ts`: productos, costos, ciudades. Aquí se ajusta el equilibrio.
 - `src/motor/motor.ts`: simulación pura, sin interfaz (una llamada a `dia()` = un día).
 - `src/motor/rh.ts`: organigrama, sueldos y clima laboral.
+- `src/motor/socios.ts`: requisitos, ofertas y reparto con el socio.
+- `tests/bot.ts`: administrador simulado que vigila el ritmo (10 tiendas en unos 10 años, unos 6 con socio).
 - `src/retratos/`: los cinco retratos.
 - `src/ui/`: mapa isométrico y paneles.
 - `tests/`: contabilidad, cadena de suministro y mercado.

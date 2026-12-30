@@ -68,7 +68,7 @@ table{width:100%;border-collapse:collapse;font-size:15px}th{font-weight:450;text
 
 .inicio{height:100%;position:relative}.inicio form{position:absolute;inset:0 auto 0 0;width:min(440px,100%);overflow-y:auto;background:var(--azul);color:#fff;padding:calc(28px + var(--st)) 28px calc(28px + var(--sb))}
 .inicio h1{color:#fff;font-size:68px}.inicio form>p{font-size:17px}.inicio .nota{color:#d3d9ff}.inicio form>label,legend{display:block;font-weight:650;margin:18px 0 6px;padding:0}
-.campo{width:100%;min-height:48px;border:0;border-radius:10px;padding:0 14px;background:#fff;color:var(--noche)}
+.campo{font-size:16px;width:100%;min-height:48px;border:0;border-radius:10px;padding:0 14px;background:#fff;color:var(--noche)}
 fieldset{border:0;padding:0;margin:18px 0}legend{margin-top:0!important}.ciudad{display:block;margin-bottom:6px;cursor:pointer}.ciudad input{position:absolute;opacity:0}
 .ciudad span{display:grid;grid-template-columns:1fr auto;padding:9px 14px;border-radius:10px;background:#ffffff1a}.ciudad small{grid-column:1/-1;font-size:14px}.ciudad em{font-style:normal;font-size:14px}
 .ciudad input:checked+span{background:#fff;color:var(--noche)}.ciudad input:focus-visible+span{outline:3px solid #ffc2d8;outline-offset:2px}.inicio form>button:not(.principal){width:100%;min-height:52px}
@@ -79,6 +79,7 @@ aside{grid-column:1;width:auto;border:0;grid-row:2;z-index:2;align-self:end;max-
 .plano,figure{margin-inline:-16px}
 .inicio{display:flex;flex-direction:column}.inicio .mapa{height:27%;flex:none}.inicio form{position:static;width:100%;flex:1;padding:18px 18px calc(20px + var(--sb))}.inicio h1{font-size:50px}
 }
+@media(max-width:760px){.largo{display:none}.caja span{font-size:13px}.tiempo button{min-width:40px}}
 @media(max-width:380px){.tiempo button{min-width:38px}}
 
 /* Equipo y organigrama */
@@ -101,3 +102,10 @@ aside{grid-column:1;width:auto;border:0;grid-row:2;z-index:2;align-self:end;max-
 .cands>div{display:flex;gap:10px;align-items:center;padding:10px 0;border-bottom:1px solid var(--raya)}.cands>div>div{flex:1}.cands small{display:block;font-size:14px;color:var(--gris)}.cands{margin-bottom:12px}
 .barra.ancha{width:100%;margin-top:5px}.bloque{display:block;color:var(--gris)}.der{text-align:right;flex:none}
 @media(max-width:760px){.organigrama{margin-inline:-16px}.yo-foto{width:46px;height:46px}nav button{letter-spacing:-.1px}}
+
+.reqs{list-style:none;padding:0;margin:8px 0 12px}.reqs li{padding:7px 0 7px 30px;position:relative;border-bottom:1px solid var(--raya)}.reqs li::before{content:"";position:absolute;left:2px;top:9px;width:18px;height:18px;border-radius:50%;border:2px solid var(--gris)}
+.reqs .si{color:var(--bien);font-weight:600}.reqs .si::before{background:var(--bien);border-color:var(--bien)}.reqs .si::after{content:"";position:absolute;left:8px;top:12px;width:5px;height:9px;border:solid #fff;border-width:0 2.5px 2.5px 0;transform:rotate(45deg)}
+.reg{display:flex;align-items:center;gap:10px;padding:10px 6px;border-bottom:1px solid var(--raya)}.reg span{flex:1}.reg .inic{flex:none}.ficha{padding:0 6px 14px;border-bottom:1px solid var(--raya)}
+.borrar{color:var(--mal);border-color:var(--mal)}select{font:inherit;color:inherit}
+.suave{width:100%;background:transparent!important;color:#fff;border-color:#ffffff80;margin-top:8px}.enlace{min-height:0;padding:0;border:0;background:none!important;color:#fff;text-decoration:underline}
+.velo .fila button{flex:1 1 auto}

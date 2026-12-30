@@ -1,41 +1,49 @@
 import { describe, expect, it } from 'vitest'
 import * as M from '../src/motor/motor'
 import * as R from '../src/motor/rh'
+import * as S from '../src/motor/socios'
+import { administrar, jugar } from './bot'
 import { CIUDADES, CONSUMO, P } from '../src/motor/datos'
 
 const cuadra = (g: M.Estado) => { for (const c of g.co) { const b = M.balance(g, c.id); expect(Math.abs(b.activos - b.deuda - b.capital - b.retenidas)).toBeLessThan(1) } }
 const lote = (g: M.Estado, t: any) => { let r: any, best = 1e9; for (let y = 0; y < M.N; y++) for (let x = 0; x < M.N; x++) if (M.permitido(g, t, x, y) && M.dist({ x, y }, M.CENTRO) < best) { best = M.dist({ x, y }, M.CENTRO); r = { x, y } } return r }
-const abrir = (g: M.Estado, t: any, ps: string[]) => { const s = lote(g, t); return M.construir(g, 0, t, s.x, s.y, ps)! }
+/** Abre sin importar dinero ni requisitos, con el personal necesario. */
+const abrir = (g: M.Estado, t: any, ps: string[]) => {
+  const s = lote(g, t), c = g.co[0], antes = c.caja; c.caja = 1e9
+  const falsas = t === 'tienda' ? [] : Array.from({ length: 10 }, () => ({ co: 0, tipo: 'tienda', hist: [1, 1, 1], u: [], x: -1, y: -1 }) as any); if (t === 'granja') falsas.push({ co: 0, tipo: 'fabrica', hist: [], u: [], x: -1, y: -1 })
+  g.emp.push(...falsas); const e = M.construir(g, 0, t, s.x, s.y, ps)!; g.emp = g.emp.filter(q => !falsas.includes(q))
+  R.contratarVarios(g, e, t === 'tienda' ? 2 : R.necesita(g, e)); const puesto = 1e9 - c.caja; c.caja = antes; c.capital += puesto; return e
+}
 const correr = (g: M.Estado, n: number) => { for (let i = 0; i < n; i++) M.dia(g) }
 
 describe('contabilidad', () => {
   it('el balance cuadra durante 10 años en todas las ciudades, con ambos jugando', () => {
     for (const c of CIUDADES) {
       const g = M.nuevaPartida(c.id, 'X', 7)
-      for (let m = 0; m < 120; m++) { correr(g, 30); cuadra(g); M.rival(g, 0); cuadra(g) }
+      for (let m = 0; m < 120; m++) { correr(g, 30); cuadra(g); administrar(g, true); cuadra(g) }
       for (const e of g.emp) for (const u of e.u) if (u) { expect(Number.isFinite(u.precio + u.s.q + u.s.c)).toBe(true); expect(u.s.q).toBeGreaterThanOrEqual(0) }
     }
   })
   it('el flujo de caja explica el cambio en caja', () => {
-    const g = M.nuevaPartida('merida', 'X', 3); abrir(g, 'tienda', ['pan', 'jeans']); M.prestamo(g, 0, 200000); correr(g, 90)
+    const g = M.nuevaPartida('merida', 'X', 3); abrir(g, 'tienda', ['pan', 'jeans']); M.prestamo(g, 0, 200000); g.co[0].cajaIni = g.co[0].caja + g.co[0].l.personal; g.co[0].capexMes = 0; g.co[0].invIni = 0; correr(g, 90)
     M.venderEmpresa(g, g.emp.find(e => e.co === 0)!); correr(g, 30)
     for (const h of g.co[0].hist) {
       const op = h.neta + h.l.depreciacion - h.dInv
-      if (h.mes < 4) expect(op - h.capex + h.dDeuda).toBeCloseTo(h.dCaja, 0)
+      if (h.mes < 4) expect(op - h.capex + h.dDeuda + h.dSocio).toBeCloseTo(h.dCaja, 0)
     }
     cuadra(g)
   })
 })
 describe('cadena de suministro', () => {
   it('granja → fábrica → tienda usa mercancía propia y baja el costo', () => {
-    const g = M.nuevaPartida('campeche', 'X', 5); g.co[0].caja = g.co[0].capital = 9e6; g.co[0].cajaIni = 9e6
+    const g = M.nuevaPartida('campeche', 'X', 5); g.co[0].caja = g.co[0].capital = 9e7
     const t = abrir(g, 'tienda', ['queso']); correr(g, 60); const antes = t.u[1]!.s.c
     const f = abrir(g, 'fabrica', ['queso']); const gr = abrir(g, 'granja', ['leche']); correr(g, 120)
     expect(f.u[7]!.sal).toBeGreaterThan(0); expect(gr.u[3]!.sal).toBeGreaterThan(0)
     expect(t.u[1]!.s.c).toBeLessThan(antes * 0.8); expect(t.u[1]!.s.ql).toBeGreaterThan(45); cuadra(g)
   })
   it('todas las plantillas quedan bien conectadas', () => {
-    const g = M.nuevaPartida('campeche', 'X', 5); g.co[0].caja = 1e9
+    const g = M.nuevaPartida('campeche', 'X', 5); g.co[0].caja = g.co[0].capital = 1e9
     for (const p of CONSUMO) { const f = abrir(g, 'fabrica', [p.id]); f.u.forEach((_, i) => expect(M.problema(f, i)).toBeNull()) }
     const t = abrir(g, 'tienda', ['pan', 'cafe', 'bolso']); t.u.forEach((_, i) => expect(M.problema(t, i)).toBeNull())
     const c = abrir(g, 'granja', ['trigo', 'leche']); c.u.forEach((_, i) => expect(M.problema(c, i)).toBeNull())
@@ -43,7 +51,7 @@ describe('cadena de suministro', () => {
 })
 describe('mercado', () => {
   it('subir el precio reduce las ventas', () => {
-    const v = (k: number) => { const g = M.nuevaPartida('campeche', 'X', 5); const t = abrir(g, 'tienda', ['cafe']); t.u[1]!.precio *= k; correr(g, 25); return t.u[1]!.sal }
+    const v = (k: number) => { const g = M.nuevaPartida('campeche', 'X', 5); const t = abrir(g, 'tienda', ['cafe']); t.u[1]!.precio *= k; t.u[1]!.modo = 'manual'; correr(g, 60); return t.u[1]!.sal }
     expect(v(1.3)).toBeLessThan(v(1) * 0.7)
   })
   it('una partida guardada continúa igual', () => {
@@ -52,21 +60,35 @@ describe('mercado', () => {
   })
 })
 describe('recursos humanos', () => {
-  const crecer = () => { const g = M.nuevaPartida('merida', 'X', 5, 'Ana', 2); g.co[0].caja = g.co[0].capital = 9e6; g.co[0].cajaIni = 9e6; for (let i = 0; i < 6; i++) abrir(g, 'tienda', ['pan', 'cafe', 'jeans']); return g }
-  it('los puestos y los sueldos crecen con el negocio, y el balance cuadra', () => {
-    const g = M.nuevaPartida('merida', 'X', 5); g.co[0].caja = g.co[0].capital = 9e6
-    abrir(g, 'tienda', ['pan']); expect(g.rh.abiertos).toHaveLength(0); const s1 = R.sueldoDirector(g)
-    for (let i = 0; i < 5; i++) abrir(g, 'tienda', ['cafe']); expect(g.rh.abiertos).toHaveLength(4); expect(R.sueldoDirector(g)).toBeGreaterThan(s1)
-    for (const p of R.PUESTOS) expect(R.contratar(g, p.id, 1)).toBe(true)
-    expect(new Set([g.rh.dir.foto, ...Object.values(g.rh.ej).map(e => e.foto)]).size).toBe(5)
-    R.capacitar(g, 'rh'); R.despedir(g, 'finanzas'); correr(g, 200); cuadra(g)
+  it('empiezas con medio millón y sin empleados; alcanza para rentar y contratar a dos', () => {
+    const g = M.nuevaPartida('merida', 'X', 5); expect(g.co[0].caja).toBe(500_000); expect(g.rh.gente).toHaveLength(0)
+    const l = lote(g, 'tienda'); expect(M.permitido(g, 'tienda', l.x, l.y)).toBe(true)
+    const s = M.sitio(g, 'tienda')!, e = M.construir(g, 0, 'tienda', s.x, s.y, ['pan', 'cafe', 'jeans'])!
+    expect(e.rentado).toBe(true); expect(R.contratarVarios(g, e, 2)).toBe(2); expect(g.co[0].caja).toBeGreaterThan(80_000)
+    for (let y = 0; y < M.N; y++) for (let x = 0; x < M.N; x++) if (!M.seRenta(g, x, y)) expect(M.construir(g, 0, 'tienda', x, y, ['pan'])).toBeNull()
   })
-  it('un buen equipo mejora los costos y retratos repetidos se intercambian', () => {
-    const g = crecer(), sin = R.efectos(g, 0); for (const p of R.PUESTOS) R.contratar(g, p.id, 2)
-    const con = R.efectos(g, 0); expect(con.op).toBeLessThan(sin.op); expect(con.atrae).toBeGreaterThan(sin.atrae)
-    const f = g.rh.ej.rh!.foto; R.ponerFoto(g, 'dir', f); expect(g.rh.dir.foto).toBe(f); expect(g.rh.ej.rh!.foto).toBe(2)
+  it('despedir cuesta mucho más que una renuncia, y todo cuadra', () => {
+    const g = M.nuevaPartida('merida', 'X', 5); const e = abrir(g, 'tienda', ['pan']); g.co[0].caja += 5e5; g.co[0].capital += 5e5; correr(g, 200)
+    const q = R.enEmpresa(g, e)[0] ?? (R.contratarVarios(g, e, 1), R.enEmpresa(g, e)[0]); expect(R.indemnizacion(g, q)).toBeGreaterThan(R.finiquito(g, q) * 3)
+    R.despedirEmpleado(g, q); expect(g.rh.bajas[0]).toMatchObject({ nombre: q.nombre, motivo: 'despido' }); cuadra(g)
   })
-  it('sin ajustes, un ejecutivo mal pagado renuncia', () => {
-    const g = crecer(); R.contratar(g, 'rh', 1); g.rh.auto = false; g.rh.ej.rh!.sueldo = 1000; correr(g, 150); expect(g.rh.ej.rh).toBeUndefined()
+  it('con mal clima renuncia más gente', () => {
+    const g = M.nuevaPartida('merida', 'X', 5); abrir(g, 'tienda', ['pan']); const q = g.rh.gente[0]
+    g.rh.clima = 85; const bien = R.riesgo(g, q); g.rh.clima = 25; expect(R.riesgo(g, q)).toBeGreaterThan(bien * 5)
   })
+  it('la fábrica exige 10 tiendas rentables y 10 millones', () => {
+    const g = M.nuevaPartida('merida', 'X', 5); g.co[0].caja = 2e7; const s = M.sitio(g, 'fabrica', false)!
+    expect(M.construir(g, 0, 'fabrica', s.x, s.y, ['pan'])).toBeNull()
+    for (let i = 0; i < 10; i++) abrir(g, 'tienda', ['cafe']).hist = [5, 5, 5]
+    g.co[0].caja = 9.9e6; expect(M.construir(g, 0, 'fabrica', s.x, s.y, ['pan'])).toBeNull()
+    g.co[0].caja = 1e7; expect(M.construir(g, 0, 'fabrica', s.x, s.y, ['pan'])).not.toBeNull()
+  })
+})
+describe('ritmo de crecimiento en Mérida', () => {
+  const mediana = (socio: boolean) => { const r = Array.from({ length: 12 }, (_, i) => jugar('merida', (i + 1) * 77, socio).hitos[10] ?? 99).sort((a, b) => a - b); return (r[5] + r[6]) / 2 }
+  it('un gran administrador llega a 10 tiendas en unos 10 años', () => { const m = mediana(false); expect(m).toBeGreaterThan(8.5); expect(m).toBeLessThan(11.5) }, 40000)
+  it('con socio, en unos 6; y nunca antes de 3 años de operar', () => {
+    const m = mediana(true); expect(m).toBeGreaterThan(5); expect(m).toBeLessThan(7)
+    const { g } = jugar('merida', 77, true); expect(g.soc.socio!.desde).toBeGreaterThanOrEqual(36 * 30); expect(S.listo(g)).toBe(false)
+  }, 40000)
 })

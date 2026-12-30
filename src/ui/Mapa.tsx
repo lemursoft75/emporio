@@ -34,13 +34,18 @@ function arbol(c: C, x: number, y: number, s: number) {
   c.fillStyle = '#2f8a57'; c.beginPath(); c.arc(x, y - 13 * s, 7 * s, 0, 7); c.fill()
   c.fillStyle = '#58b06f'; c.beginPath(); c.arc(x - 2 * s, y - 15 * s, 4.2 * s, 0, 7); c.fill()
 }
+/** Toldo a rayas sobre las dos caras de la planta baja. */
+function toldo(c: C, x: number, y: number, k: number, alto: number, color: string) {
+  const a = A * k, b = B * k
+  for (const s of [-1, 1]) for (let i = 0; i < 6; i++) {
+    const u = i / 6, v = (i + 1) / 6, px = (t: number) => x + s * a * (1 - t), py = (t: number) => y + b * t
+    poli(c, i % 2 ? '#fff' : s < 0 ? color : tono(color, -0.2), px(u), py(u) - alto, px(v), py(v) - alto, px(v) + s * 5, py(v) - alto + 11, px(u) + s * 5, py(u) - alto + 11)
+  }
+}
 function empresa(c: C, x: number, y: number, e: Empresa, color: string) {
   if (e.tipo === 'tienda') {
     caja(c, x, y, 0.82, 26, '#fff7e8', '#f4e3c4'); const a = A * 0.82, b = B * 0.82
-    for (const s of [-1, 1]) for (let i = 0; i < 6; i++) { // toldo a rayas
-      const u = i / 6, v = (i + 1) / 6, px = (t: number, o = 0) => x + s * (-(a + o) * -1) * (1 - t) * 1, py = (t: number) => y + b * t
-      poli(c, i % 2 ? '#fff' : s < 0 ? color : tono(color, -0.2), px(u), py(u) - 20, px(v), py(v) - 20, px(v) + s * 5, py(v) - 9, px(u) + s * 5, py(u) - 9)
-    }
+    toldo(c, x, y, 0.82, 20, color)
     poli(c, '#2b2f55', x - a * 0.62, y + b * 0.38, x - a * 0.4, y + b * 0.6, x - a * 0.4, y + b * 0.6 - 11, x - a * 0.62, y + b * 0.38 - 11)
   } else if (e.tipo === 'fabrica') {
     caja(c, x, y, 0.88, 22, '#c9cfdd', '#aab2c6'); const a = A * 0.88, b = B * 0.88
@@ -80,10 +85,12 @@ export function dibujar(c: C, g: Estado, sel: { x: number; y: number } | null, z
     if (t.t === 'edificio') { const p = t.h, col = FACHADAS[t.c]; poli(c, 'rgba(28,31,58,.16)', X, Y + B * 0.8, X + A * 1.250, Y + 4, X + A * 0.8, Y - 4)
       caja(c, X, Y, 0.78, p * 13 + 5, col, p < 3 ? '#cf6a43' : tono(col, 0.45)); ventanas(c, X, Y, 0.78, p, 13)
       if (p >= 4) caja(c, X + 6, Y - p * 13 - 5, 0.2, 7, '#dfe5ee') }
+    if (t.t === 'edificio' && !e && M.seRenta(g, x, y)) { const xx = X - A * 0.39, yy = Y + B * 0.39 - 5; poli(c, '#fff', xx - 13, yy - 13, xx + 13, yy, xx + 13, yy + 11, xx - 13, yy - 2); poli(c, '#d81b63', xx - 9, yy - 7, xx + 9, yy + 2, xx + 9, yy + 6, xx - 9, yy - 3) ; const zz = Y - t.h * 13 - 14; poli(c, '#d81b63', X - 6, zz, X + 6, zz, X, zz + 11); c.fillStyle = '#d81b63'; c.beginPath(); c.roundRect(X - 17, zz - 16, 34, 17, 5); c.fill(); c.fillStyle = '#fff'; c.font = '700 11px "Figtree Variable",sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('Renta', X, zz - 7) }
     if (t.t === 'puerto') { caja(c, X, Y, 0.9, 6, '#8a94ad'); caja(c, X - 12, Y - 6, 0.3, 12, '#e5246f'); caja(c, X + 10, Y - 8, 0.3, 12, '#2436a8'); caja(c, X, Y, 0.3, 12, '#f7c948') }
     if (t.t === 'lote' && !e) { rombo(c, X, Y, 0.86, '#cfe3a5'); c.strokeStyle = '#7ea04e'; c.lineWidth = 1.5; c.setLineDash([5, 4]); c.beginPath(); c.moveTo(X, Y - B * 0.8); c.lineTo(X + A * 0.8, Y); c.lineTo(X, Y + B * 0.8); c.lineTo(X - A * 0.8, Y); c.closePath(); c.stroke(); c.setLineDash([])
       c.fillStyle = '#7b4a2c'; c.fillRect(X - 1, Y - 14, 2, 14); c.fillStyle = '#fff'; c.fillRect(X - 9, Y - 23, 18, 11); c.fillStyle = '#2436a8'; c.fillRect(X - 6, Y - 19, 12, 2.5) }
-    if (e) { rombo(c, X, Y, 0.98, tono(g.co[e.co].color, 0.62)); empresa(c, X, Y, e, g.co[e.co].color) }
+    if (e && t.t === 'edificio') toldo(c, X, Y, 0.78, 17, g.co[e.co].color)
+    else if (e) { rombo(c, X, Y, 0.98, tono(g.co[e.co].color, 0.62)); empresa(c, X, Y, e, g.co[e.co].color) }
     if (sel && sel.x === x && sel.y === y) { c.strokeStyle = '#e5246f'; c.lineWidth = 4; c.beginPath(); c.moveTo(X, Y - B); c.lineTo(X + A, Y); c.lineTo(X, Y + B); c.lineTo(X - A, Y); c.closePath(); c.stroke() }
   }
   // Rótulos de las empresas, siempre legibles
@@ -99,7 +106,7 @@ export function dibujar(c: C, g: Estado, sel: { x: number; y: number } | null, z
 }
 
 export function Mapa({ g, tic, sel, tocar }: { g: Estado; tic: number; sel: { x: number; y: number } | null; tocar: (x: number, y: number) => void }) {
-  const ref = useRef<HTMLCanvasElement>(null), v = useRef({ x: mx(8, 7), y: my(8, 7), z: 0, w: 0, h: 0 }), pide = useRef(() => {}), datos = useRef({ g, sel, tocar })
+  const ref = useRef<HTMLCanvasElement>(null), v = useRef({ x: mx(8, 7), y: my(8, 7), z: 0, w: 0, h: 0 }), pide = useRef(() => {}), antes = useRef<{ x: number; y: number } | null>(null), datos = useRef({ g, sel, tocar })
   datos.current = { g, sel, tocar }
   useEffect(() => {
     const cv = ref.current!, c = cv.getContext('2d')!; let cuadro = 0
@@ -130,6 +137,9 @@ export function Mapa({ g, tic, sel, tocar }: { g: Estado; tic: number; sel: { x:
         let x = Math.round((X / A + Y / B) / 2), y = Math.round((Y / B - X / A) / 2)
         // Si tocan la fachada de una empresa, cuenta como tocar la empresa.
         for (const e2 of datos.current.g.emp) { const dx = Math.abs(X - mx(e2.x, e2.y)), dy = my(e2.x, e2.y) - Y; if (dx < A * 0.6 && dy > 0 && dy < 34) { x = e2.x; y = e2.y } }
+        // Los edificios altos tapan lo que hay detrás: gana el que está al frente.
+        const m = datos.current.g.mapa
+        for (let i = 5; i > 0; i--) { const a = x + i, b2 = y + i; if (a >= M.N || b2 >= M.N) continue; const q = m[M.idx(a, b2)]; if (q.t === 'edificio' && Math.abs(X - mx(a, b2)) < A * 0.76 && my(a, b2) - Y < q.h * 13 + 5) { x = a; y = b2; break } }
         if (x >= 0 && y >= 0 && x < M.N && y < M.N) datos.current.tocar(x, y)
       }
     }
@@ -139,7 +149,9 @@ export function Mapa({ g, tic, sel, tocar }: { g: Estado; tic: number; sel: { x:
   }, [])
   // En móvil la hoja tapa el 70 % inferior: centra la casilla elegida en la parte visible.
   useEffect(() => {
-    const s = v.current; if (!sel || !s.z || s.w > 760) return
+    const s = v.current; if (!s.z || s.w > 760) return
+    if (!sel) { if (antes.current) { Object.assign(s, antes.current); antes.current = null; pide.current() } return }
+    antes.current ??= { x: s.x, y: s.y }
     s.x = mx(sel.x, sel.y); s.y = my(sel.x, sel.y) + (s.h * 0.32) / s.z; pide.current()
   }, [sel?.x, sel?.y])
   useEffect(() => { pide.current() }, [g, g.emp.length, sel, tic])

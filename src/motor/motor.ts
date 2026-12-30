@@ -40,7 +40,7 @@ type Mercados = Record<string, { d: number; v: number[]; pm: number }>
 /** Lo que es propio de cada ciudad. */
 export interface Plaza { mapa: Casilla[]; ev: Evento[]; mkt: Mercados }
 /** Logo de la compañía: uno prediseñado (`n`) o una imagen propia, y el día en que se eligió. */
-export interface Logo { n: number; img?: string; dia: number; /** sustituyó a uno anterior */ cambio?: boolean }
+export interface Logo { n: number; img?: string; dia: number; /** sustituyó a uno anterior */ cambio?: boolean; /** había tiendas suficientes para que renovara la imagen */ impulso?: boolean }
 /** Crédito con el que empezó la compañía. `cuota` es el pago fijo mensual al terminar la gracia. */
 export interface Credito { monto: number; saldo: number; tasa: number; cuota: number; gracia: number; /** pagos que hay que tener guardados */ reserva?: number }
 /** `ciudad` es la plaza en uso: su mapa, eventos y mercado están en `mapa`, `ev` y `mkt`; los de las demás esperan en `plazas`. */
@@ -480,7 +480,7 @@ export const sensible = (p: string) => Math.min(6, 1 / P[p].margen)
 export function atractivo(g: Estado, e: Empresa, p: string, precio: number, ql: number) {
   const d = P[p], marca = marcaDe(g, e.co, p)
   const nivel = e.u.find(u => u?.t === 'venta' && u.p === p)?.nv ?? 1
-  return (1 - D.CAMBIO_LOGO.clientes * extraneza(g, e.co)) * RH.efectos(g, e.co).atrae * RH.mando(g, e) * (1 + 0.12 * (nivel - 1)) * transito(e.x, e.y) * (!d.gancho && e.u.some(u => u?.t === 'venta' && u.p && P[u.p].gancho && u.s.q > 0) ? D.EFECTO_GANCHO : 1) * Math.pow(refPublico(g, p) / Math.max(precio, refPublico(g, p) * 0.05), sensible(p)) * Math.exp(d.calidad * (ql - 45) / 100 + d.marca * marca / 100)
+  return efectoLogo(g, e.co, 'clientes') * RH.efectos(g, e.co).atrae * RH.mando(g, e) * (1 + 0.12 * (nivel - 1)) * transito(e.x, e.y) * (!d.gancho && e.u.some(u => u?.t === 'venta' && u.p && P[u.p].gancho && u.s.q > 0) ? D.EFECTO_GANCHO : 1) * Math.pow(refPublico(g, p) / Math.max(precio, refPublico(g, p) * 0.05), sensible(p)) * Math.exp(d.calidad * (ql - 45) / 100 + d.marca * marca / 100)
 }
 function mercado(g: Estado) {
   const aqui = locales(g)
@@ -580,6 +580,7 @@ export function dia(g: Estado) {
   if (g.dia % 10 === 0) enTodas(g, () => gerentes(g))
   enTodas(g, () => { g.ev = g.ev.filter(e => e.fin > g.dia) })
   if (g.dia % 30 === 0) cierreMes(g)
+  if (g.logo?.impulso && g.dia === g.logo.dia + D.CAMBIO_LOGO.dias) avisar(g, 'La gente ya reconoce tu logo nuevo y le gusta: durante un año tus tiendas atraen más clientes.', 'bien')
   misiones(g)
   for (const c of g.co) {
     c.rojo = c.caja < 0 ? c.rojo + 1 : 0
@@ -612,14 +613,21 @@ export const esperaLogo = (g: Estado) => (g.logo ? Math.max(0, g.logo.dia + D.DI
 export function ponerLogo(g: Estado, n: number, img?: string) {
   const k = costoLogo(g), c = g.co[0]; if (esperaLogo(g) > 0 || (k > 0 && c.caja < k)) return false
   c.caja -= k; c.l.publicidad += k
-  g.logo = { n, dia: g.dia, ...(img ? { img } : {}), ...(g.logo ? { cambio: true } : {}) }; return true
+  g.logo = { n, dia: g.dia, ...(img ? { img } : {}), ...(g.logo ? { cambio: true, ...(tiendasDe(g, 0).length >= D.IMPULSO_LOGO.tiendas ? { impulso: true } : {}) } : {}) }; return true
 }
 /** El primer logo es gratis; cambiarlo obliga a rehacer letreros y bolsas. */
 export const costoLogo = (g: Estado) => !g.logo ? 0 : Math.round((D.CAMBIO_LOGO.diseno + g.emp.reduce((a, e) => a + (e.co ? 0 : e.tipo === 'tienda' ? D.CAMBIO_LOGO.tienda : D.CAMBIO_LOGO.otra), 0)) * g.pl / 100) * 100
 /** De 1 a 0: cuánto falta para que la gente reconozca el logo nuevo. */
 export const extraneza = (g: Estado, co = 0) => (co === 0 && g.logo?.cambio ? Math.max(0, 1 - (g.dia - g.logo.dia) / D.CAMBIO_LOGO.dias) : 0)
+/** Días que le quedan al impulso del logo nuevo; 0 si no hay o todavía no empieza. */
+export const impulsoLogo = (g: Estado, co = 0) => {
+  if (co !== 0 || !g.logo?.impulso) return 0
+  const d = g.dia - g.logo.dia - D.CAMBIO_LOGO.dias; return d < 0 ? 0 : Math.max(0, D.IMPULSO_LOGO.dias - d)
+}
+/** Cuánto multiplica el logo a la clientela y al peso de la marca. */
+const efectoLogo = (g: Estado, co: number, k: 'clientes' | 'marca') => 1 - D.CAMBIO_LOGO[k] * extraneza(g, co) + (impulsoLogo(g, co) > 0 ? D.IMPULSO_LOGO[k] : 0)
 /** Marca que de verdad pesa hoy en los clientes. */
-export const marcaDe = (g: Estado, co: number, p: string) => (g.co[co].marca[p] ?? 0) * (1 - D.CAMBIO_LOGO.marca * extraneza(g, co))
+export const marcaDe = (g: Estado, co: number, p: string) => Math.min(100, (g.co[co].marca[p] ?? 0) * efectoLogo(g, co, 'marca'))
 const impuesto = (g: Estado, base: number) => { const chico = Math.min(base, D.IMPUESTO_CHICO.hasta * g.pl); return chico * D.IMPUESTO_CHICO.tasa + (base - chico) * D.IMPUESTO }
 /** Utilidad neta del mes en curso, con la parte de depreciación, intereses e impuestos que se carga al cierre. */
 export function netaEstimada(g: Estado) {

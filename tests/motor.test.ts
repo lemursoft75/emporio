@@ -246,4 +246,10 @@ describe('logo', () => {
     correr(g, 30); correr(igual, 30); const v = (x: M.Estado) => x.co[0].hist.at(-1)!.l.ventas; expect(v(g)).toBeLessThan(v(igual)); expect(v(g)).toBeGreaterThan(v(igual) * 0.8); correr(g, 150); expect(M.extraneza(g)).toBe(0); cuadra(g); expect(e.hist.length).toBeGreaterThan(0)
   })
   it('sin dinero no se puede cambiar', () => { const g = M.nuevaPartida('merida', 'X', 5); M.ponerLogo(g, 0); g.dia = 1080; g.co[0].caja = 100; expect(M.ponerLogo(g, 1)).toBe(false); expect(g.logo!.n).toBe(0) })
+  it('con cinco tiendas o más da un impulso de un año tras la recuperación', () => {
+    for (const n of [4, 5]) {
+      const g = M.nuevaPartida('merida', 'X', 5); M.ponerLogo(g, 0); g.co[0].caja += 8e6; g.co[0].capital += 8e6; for (let i = 0; i < n; i++) abrir(g, 'tienda', ['pan', 'cafe']); g.dia = 1080; expect(M.ponerLogo(g, 2)).toBe(true); g.co[0].marca.cafe = 40
+      g.dia += 179; expect(M.impulsoLogo(g)).toBe(0); g.dia += 1; expect(M.impulsoLogo(g)).toBe(n === 5 ? 360 : 0); expect(M.marcaDe(g, 0, 'cafe')).toBeCloseTo(n === 5 ? 46 : 40); g.dia += 359; expect(M.impulsoLogo(g)).toBe(n === 5 ? 1 : 0); g.dia += 1; expect(M.impulsoLogo(g)).toBe(0); expect(M.marcaDe(g, 0, 'cafe')).toBeCloseTo(40); cuadra(g)
+    }
+  })
 })

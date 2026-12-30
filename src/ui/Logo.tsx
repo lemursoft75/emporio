@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { CAMBIO_LOGO } from '../motor/datos'
+import { CAMBIO_LOGO, IMPULSO_LOGO } from '../motor/datos'
 import * as M from '../motor/motor'
 import type { Estado, Logo } from '../motor/motor'
 import { pct, plata } from './util'
@@ -30,9 +30,11 @@ export function ElegirLogo({ id, valor, elegir }: { id: string; valor: Eleccion 
     {mal && <p role="alert">{mal}</p>}</fieldset>
 }
 export function MiLogo({ g, cambio, aviso }: { g: Estado; cambio: () => void; aviso: (t: string) => void }) {
-  const [v, setV] = useState<Eleccion | null>(null), falta = M.esperaLogo(g), k = M.costoLogo(g), caja = g.co[0].caja, raro = M.extraneza(g), otro = v && srcLogo(v) !== srcLogo(g.logo)
+  const [v, setV] = useState<Eleccion | null>(null), falta = M.esperaLogo(g), k = M.costoLogo(g), caja = g.co[0].caja, raro = M.extraneza(g), queda = Math.ceil(M.impulsoLogo(g) / 30), n = M.tiendasDe(g, 0).length, otro = v && srcLogo(v) !== srcLogo(g.logo)
   return <><h3>Logo</h3>{falta > 0 ? <><div className="fila izq con-logo"><VerLogo l={g.logo} s={64} /><p>Podrás cambiarlo el {M.fecha(g.dia + falta)}.</p></div>
-    {raro > 0 && <p className="nota">La gente todavía se acostumbra al logo nuevo: tus tiendas atraen {pct(raro * CAMBIO_LOGO.clientes)} menos y tu marca pesa {pct(raro * CAMBIO_LOGO.marca)} menos. Se recupera en {Math.ceil((raro * CAMBIO_LOGO.dias) / 30)} {Math.ceil((raro * CAMBIO_LOGO.dias) / 30) === 1 ? 'mes' : 'meses'}.</p>}</>
+    {raro > 0 && <p className="nota">La gente todavía se acostumbra al logo nuevo: tus tiendas atraen {pct(raro * CAMBIO_LOGO.clientes)} menos y tu marca pesa {pct(raro * CAMBIO_LOGO.marca)} menos. Se recupera en {Math.ceil((raro * CAMBIO_LOGO.dias) / 30)} {Math.ceil((raro * CAMBIO_LOGO.dias) / 30) === 1 ? 'mes' : 'meses'}.{g.logo?.impulso && ' Después tendrás un año de impulso.'}</p>}
+    {queda > 0 && <p className="nota">Tu imagen renovada gusta: tus tiendas atraen {pct(IMPULSO_LOGO.clientes)} más y tu marca pesa {pct(IMPULSO_LOGO.marca)} más. {queda === 1 ? 'Queda 1 mes' : `Quedan ${queda} meses`}.</p>}</>
     : <><p>{g.logo ? `Cambiarlo cuesta ${plata(k)}: diseño, letreros y bolsas nuevas en todas tus empresas. Al principio la gente no te reconoce: tus tiendas atraen ${pct(CAMBIO_LOGO.clientes)} menos y tu marca pesa ${pct(CAMBIO_LOGO.marca)} menos. Se recupera poco a poco en seis meses.` : 'Todavía no tienes logo. El primero es gratis.'} Después tendrás que esperar tres años.</p>
+      {g.logo && <p className="nota">{n >= IMPULSO_LOGO.tiendas ? `Como tienes ${n} tiendas, renovar tu imagen se nota: pasados esos seis meses, durante un año atraerás ${pct(IMPULSO_LOGO.clientes)} más y tu marca pesará ${pct(IMPULSO_LOGO.marca)} más.${n < 10 ? ' Con diez tiendas o más suele pagarse solo.' : ''}` : `Con ${IMPULSO_LOGO.tiendas} tiendas o más, el cambio también daría un impulso después de esos seis meses. Tienes ${n}.`}</p>}
       <ElegirLogo id="metas" valor={v ?? g.logo} elegir={setV} /><button disabled={!otro || (k > 0 && caja < k)} onClick={() => { if (v && M.ponerLogo(g, v.n, v.img)) { setV(null); cambio(); aviso('Tu compañía estrena logo.') } }}>{k ? `Cambiar logo por ${plata(k)}` : 'Usar este logo'}</button>{otro && k > 0 && caja < k && <p className="mal">Te faltan {plata(k - caja)}.</p>}</>}</>
 }

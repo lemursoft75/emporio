@@ -54,7 +54,7 @@ const LECCIONES: [string, string][] = [
   ['Es más barato conservar a la gente', 'Cada renuncia cuesta finiquito y reclutamiento, y despedir cuesta todavía más. En Equipo cuida el clima laboral.'],
   ['La publicidad trabaja despacio', 'Un departamento de Publicidad junto a Ventas construye tu marca poco a poco. Rinde más cuando tienes varias tiendas con el mismo producto.'],
   ['Mejora lo que ya vende bien', 'Si una casilla de Ventas trabaja casi a tope, subirla de nivel puede costar mucho menos que abrir otra tienda.'],
-  ['Primero tiendas, después taller', 'Un taller necesita volumen: con una sola tienda pierde dinero, salvo que también venda a vecinos. Con tres tiendas ya conviene.'],
+  ['Un taller necesita a quién venderle', 'Con una sola tienda pierde dinero, salvo que también venda a los negocios de la zona. Con tres tiendas propias ya tiene volumen seguro.'],
   ['Deja constancia de los problemas', 'Si alguien se insubordina o falta seguido, levanta un acta. Con tres en un año puedes despedir pagando solo el finiquito. Pero escucha antes: castigar a quien tiene una buena razón enoja a todos.'],
   ['Prepárate para un socio', 'Desde el tercer año puedes buscar uno. Revisa en Finanzas qué números le van a importar.'],
 ]
@@ -63,7 +63,13 @@ export function consejos(g: Estado, max = 3): Consejo[] {
   const h = c.hist.slice(-3), prom = (f: (m: M.Mes) => number) => (h.length ? h.reduce((a, m) => a + f(m), 0) / h.length : 0)
   const neto = prom(m => m.neta), pago = M.pagoCredito(g), libre = neto + prom(m => m.l.depreciacion) - pago.capital
   const fijos = h.length ? prom(m => m.l.nomina + m.l.renta + m.l.operacion + m.l.central + m.l.ejecutivos) + pago.capital + pago.interes : 45_000 * g.pl
-  if (!ts.length) {
+  const tl = es.filter(e => e.tipo === 'taller')
+  if (g.inicio === 'taller' && !es.length) {
+    const p = M.sede(g).riesgo === 'Alto' ? 'tortilla' : 'botanas', s = M.en(g, g.sede, () => sinAzar(g, () => M.sitio(g, 'taller')))
+    if (s) r.push({ id: 'primera', titulo: 'Abre tu taller', texto: `Busqué un local y te propongo este giro: ${D.TALLER[p].nombre.toLowerCase()}: cuesta poco para lo que deja en esta ciudad. Tú trabajas ahí, así que solo te falta contratar a una persona. Guarda dinero para materia prima.`, accion: 'Te llevo al local para que decidas', urgente: true, ir: { t: 'terreno', ci: g.sede, ...s, tipo: 'taller', ps: [p] } })
+    return r
+  }
+  if (!ts.length && !tl.length) {
     const ir = abrirTienda(g, g.sede)
     if (ir) r.push({ id: 'primera', titulo: 'Abre tu primera tienda', texto: `Busqué un local con buen paso de clientes. Te propongo ${ir.t === 'terreno' ? ir.ps.map(nombre).join(', ') : ''}: uno atrae gente y los otros dejan más ganancia. Guarda dinero para mercancía.`, accion: 'Te llevo al local para que decidas', urgente: true, ir })
     return r
@@ -109,12 +115,13 @@ export function consejos(g: Estado, max = 3): Consejo[] {
   const mes = Math.floor(g.dia / 30) % 12, viene = [1, 2].map(k => M.en(g, g.sede, () => M.temporada(g, (mes + k) % 12))), baja = Math.min(...viene) < 0.92
   // Crecer
   const ci = [...g.abiertas].sort((a, b) => ts.filter(e => e.ci === a).length - ts.filter(e => e.ci === b).length)[0], [cuesta, colchon] = M.en(g, ci, () => [M.costoSucursal(g) + M.reservaBanco(g), 110_000 * M.ciudad(g).inversion * g.pl])
-  const sanas = ts.filter(M.rentable).length, listo = libre > 0 && sanas >= ts.length * 0.7 && sanas > 0 && !n && ts.filter(e => e.hist.length < 2).length === 0
+  // Quien empezó con taller se mide por su taller hasta que abre tiendas.
+  const base = ts.length ? ts : tl, sanas = base.filter(M.rentable).length, listo = libre > 0 && sanas >= base.length * 0.7 && sanas > 0 && !n && base.filter(e => e.hist.length < 2).length === 0
   const otra = D.CIUDADES.filter(x => !g.abiertas.includes(x.id)).sort((a, b) => D.km(g.sede, a.id) - D.km(g.sede, b.id))[0]
   if (listo && c.caja > cuesta + colchon) {
     if (baja && c.caja < cuesta + colchon * 2.2) r.push({ id: 'espera', titulo: 'Tienes para otra tienda, pero espera', texto: `Vienen meses en que se vende hasta ${Math.round((1 - Math.min(...viene)) * 100)} % menos. Quedarte sin caja justo antes es la forma más común de quebrar.`, accion: 'Guardas el dinero por ahora', hacer: () => 'Bien: abre cuando pase la temporada baja.' })
     else if (otra && g.abiertas.every(id => ts.filter(e => e.ci === id).length >= 5) && M.requisitosPlaza(g, otra.id).every(q => q.ok) && c.caja > M.en(g, otra.id, () => M.costoSucursal(g)) + M.costoPlaza(g, otra.id) + colchon) r.push({ id: 'plaza', titulo: `Es momento de llegar a ${otra.nombre}`, texto: 'Tus ciudades ya tienen varias tiendas tuyas y cada una nueva vende menos. Otra plaza trae clientes nuevos.', accion: 'Te llevo a ver qué necesitas', ir: { t: 'panel', panel: 'plaza', ci: otra.id } })
-    else { const ir = abrirTienda(g, ci); if (ir) r.push({ id: 'crecer', titulo: 'Ya puedes abrir otra tienda', texto: `Tienes ${pesos(c.caja)} y abrir cuesta cerca de ${pesos(cuesta)}. Te quedaría un colchón para mercancía y sueldos.`, accion: 'Te llevo a un buen local', ir }) }
+    else { const ir = abrirTienda(g, ci); if (ir?.t === 'terreno' && !ts.length) { const p = tl[0].u.find(u => u?.t === 'venta' && u.p)?.p; if (p && !D.P[p].soloSuper && !ir.ps.includes(p)) ir.ps[ir.ps.length - 1] = p } if (ir) r.push({ id: 'crecer', titulo: ts.length ? 'Ya puedes abrir otra tienda' : 'Ya puedes abrir tu primera tienda', texto: `${ts.length ? '' : 'Un taller solo tiene tope; una tienda propia vende lo que produces y suma otra ganancia. '}Tienes ${pesos(c.caja)} y abrir cuesta cerca de ${pesos(cuesta)}. Te quedaría un colchón para mercancía y sueldos.`, accion: 'Te llevo a un buen local', ir }) }
   } else if (baja) r.push({ id: 'baja', titulo: 'Se acerca la temporada baja', texto: `Vienen meses con ventas hasta ${Math.round((1 - Math.min(...viene)) * 100)} % menores. Guarda al menos ${pesos(fijos * 2)} y no abras nada todavía.`, accion: '', hacer: () => 'Anotado.' })
   const riesgo = ts.filter(e => !e.seguro && D.CIUDADES.find(x => x.id === e.ci)!.robo > 1.5), seg = D.SEGURIDAD.costo * g.pl
   if (riesgo.length && c.caja > seg + fijos * 1.5) r.push({ id: 'seguridad', titulo: `Protege ${riesgo[0].nombre}`, texto: `Pierde ${(R.merma(g, riesgo[0]) * 100).toFixed(1)} % de la venta en merma y robo. Con cámaras y conteo bajaría a ${(R.merma(g, { ...riesgo[0], seguro: true }) * 100).toFixed(1)} %.`, accion: `Instalas seguridad por ${pesos(seg)}`, hacer: () => (M.asegurar(g, riesgo[0]) ? 'Seguridad instalada.' : null) })

@@ -93,14 +93,14 @@ export const BOLSA = {
   clasica: { nombre: 'Oferta pública clásica', figura: 'S.A.B. de C.V.', legal: 900_000, meses: 24, gobierno: 110_000, merma: 0.7, limpios: 4, udis: 20_000_000, minimo: 0.15, tope: 0.49, multiplo: 1.15, fijo: 1_500_000, comision: 0.05, aguanta: 3, consejo: 'al menos una cuarta parte de consejeros independientes, comités de auditoría y de prácticas societarias, y auditor externo' },
 }
 /** Talleres que caben en un local rentado: inversión total en equipo y personas por nivel. */
-export const TALLER: Record<string, { nombre: string; inversion: number; gente: number }> = {
+export const TALLER: Record<string, { nombre: string; inversion: number; gente: number; /** cuánto le compra la zona frente a un taller normal */ zona?: number }> = {
   granos: { nombre: 'Empacadora', inversion: 105_000, gente: 2 },
   botanas: { nombre: 'Taller de botanas', inversion: 220_000, gente: 2 },
   pan: { nombre: 'Panadería', inversion: 320_000, gente: 2 },
-  tortilla: { nombre: 'Tortillería', inversion: 260_000, gente: 2 },
+  tortilla: { nombre: 'Tortillería', inversion: 260_000, gente: 2, zona: 1.45 },
   queso: { nombre: 'Quesería', inversion: 300_000, gente: 2 },
-  salsa: { nombre: 'Taller de salsas', inversion: 210_000, gente: 2 },
-  camiseta: { nombre: 'Taller de costura', inversion: 250_000, gente: 2 },
+  salsa: { nombre: 'Taller de salsas', inversion: 210_000, gente: 2, zona: 1.3 },
+  camiseta: { nombre: 'Taller de costura', inversion: 250_000, gente: 2, zona: 1.4 },
 }
 /** De taller a fábrica: el taller demuestra que dominas el giro y se convierte en la fábrica. */
 export const MUDANZA = {

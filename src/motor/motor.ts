@@ -64,6 +64,7 @@ export interface Estado {
   ev: Evento[]; avisos: Aviso[]; hechas: string[]
   mkt: Mercados
   credito: Credito | null
+  /** con qué quiso empezar; sin valor, una tienda */ inicio?: 'taller'
   /** créditos para construir supermercados y fábricas */ obras?: (Credito & { de: string })[]
   logo: Logo | null
   /** cada cuánto recibe consejos */ modo: Modo
@@ -329,7 +330,8 @@ export const sanas = (g: Estado, co: number) => tiendasDe(g, co).reduce((a, e) =
 export function requisitos(g: Estado, co: number, tipo: Tipo, rentado: boolean): { txt: string; ok: boolean }[] {
   const c = g.co[co], mias = g.emp.filter(e => e.co === co)
   if (tipo === 'tienda') return rentado ? [] : [{ txt: 'Tener 1.5 millones de pesos en caja', ok: c.caja >= D.CAJA_COMPRAR }]
-  if (tipo === 'taller') return [{ txt: 'Tener una tienda con ganancias en los últimos 3 meses', ok: mias.some(e => e.tipo === 'tienda' && rentable(e)) }]
+  // Quien eligió empezar con un taller abre el primero sin más requisito que el dinero.
+  if (tipo === 'taller') return co === 0 && g.inicio === 'taller' && !mias.length ? [] : [{ txt: 'Tener una tienda o un taller con ganancias en los últimos 3 meses', ok: mias.some(e => (e.tipo === 'tienda' || e.tipo === 'taller') && rentable(e)) }]
   if (tipo === 'granja') return [{ txt: 'Tener una tienda o un supermercado con ganancias', ok: sanas(g, co) > 0 }]
   if (tipo === 'cedis' || tipo === 'oficina') {
     const k = cuantas(g, co), l = [{ txt: `Tener ${D.GRANDE} tiendas (llevas ${k})`, ok: k >= D.GRANDE }]
@@ -672,7 +674,7 @@ function mercado(g: Estado) {
 }
 const demandaMayoreo = (g: Estado, p: string) => P[p].receta ? D.MAYOREO.consumo / (P[p].ref * (1 - P[p].margen)) : D.MAYOREO.materia / P[p].ref
 const atractivoMayoreo = (g: Estado, p: string, precio: number, ql: number) => Math.pow(precioImportacion(g, p) / Math.max(precio, 0.01), 5) * Math.exp((ql - 45) / 60)
-const demandaVecinos = (g: Estado, p: string) => (D.VECINOS.demanda * ciudad(g).mercado * 40 / ciudad(g).comercio) / (P[p].ref * (1 - P[p].margen))
+const demandaVecinos = (g: Estado, p: string) => (D.VECINOS.demanda * (D.TALLER[p]?.zona ?? 1) * ciudad(g).mercado * 40 / ciudad(g).comercio) / (P[p].ref * (1 - P[p].margen))
 function vender(g: Estado, e: Empresa, u: Unidad, q: number) {
   const c = g.co[e.co]
   c.caja += q * u.precio; c.l.ventas += q * u.precio; c.l.costo += q * u.s.c; e.mes.rev += q * u.precio; e.mes.cogs += q * u.s.b; salida(u, q); sacar(u.s, q)
@@ -896,6 +898,10 @@ export function rival(g: Estado, co: number) {
 
 // ---------- Misiones ----------
 const tiendas = (g: Estado) => g.emp.filter(e => e.co === 0 && e.tipo === 'tienda')
+/** Elige empezar con un taller en vez de una tienda. */
+export function empezarTaller(g: Estado) { g.inicio = 'taller'; g.avisos = []; avisar(g, `Bienvenido a ${ciudad(g).nombre}. Vas a empezar con un taller: renta un local (edificios con letrero) y elige qué producir. Tú trabajas en él.`, 'info') }
+/** Objetivo que sigue: quien empieza con taller abre primero el taller. */
+export const siguiente = (g: Estado) => (g.inicio && !g.hechas.includes('taller') ? { id: 'taller', txt: 'Renta un local y abre tu taller' } : MISIONES.find(m => !g.hechas.includes(m.id)))
 export const MISIONES: { id: string; txt: string; ok: (g: Estado) => boolean }[] = [
   { id: 'tienda', txt: 'Renta un local y abre tu primera tienda', ok: g => tiendas(g).length > 0 },
   { id: 'empleado', txt: 'Contrata a tu primer empleado', ok: g => g.rh.gente.length > 0 },

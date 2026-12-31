@@ -5,7 +5,7 @@ import * as R from '../motor/rh'
 import type { Empleado } from '../motor/rh'
 import { Escenario, type Persona } from './Escenario'
 import { Icono } from './iconos'
-import { compradores, sexo } from './Interior'
+import { compradores, sexo, tu } from './Interior'
 import { AMASA, CEDIS, COBRA_TALLER, EMPACA, ENTREGA, FABRICA, GRANJA, MAQUINA, OPERA, RECIBE, SIN_ENTRADA, TALLER, TRAMOS, type Lugar } from './lugares'
 
 const GIRO: Record<string, string> = { pan: 'pan', galletas: 'pan', botanas: 'botanas', tortilla: 'masa', queso: 'lacteos', helado: 'lacteos', salsa: 'salsas', camiseta: 'ropa', jeans: 'ropa' }
@@ -68,19 +68,20 @@ function Banda({ l, p, insumo, sola, paso }: { l: Lugar; p: string; insumo?: str
 export const seVe = (e: Empresa) => !['masa', 'lacteos', 'salsas', 'ropa'].includes(GIRO[e.u.find(u => u?.t === 'produccion' && u.p)?.p ?? ''])
 /** Fábrica, taller, granja o centro de distribución por dentro, con quienes trabajan hoy. */
 export function Planta({ g, e }: { g: Estado; e: Empresa }) {
-  const [ver, setVer] = useState<string | null>(null), todos = R.enEmpresa(g, e), hoy = todos.filter(q => !R.ausente(g, q)), faltan = todos.filter(q => R.ausente(g, q)), fab = e.tipo === 'fabrica'
+  const [ver, setVer] = useState<string | null>(null), todos = R.enEmpresa(g, e), hoy = todos.filter(q => !R.ausente(g, q)), faltan = todos.filter(q => R.ausente(g, q)), fab = e.tipo === 'fabrica', soy = e.tipo === 'taller' && g.rh.dueno === e.id
   const m = marcha(g, e), tal = e.tipo === 'taller', gra = e.tipo === 'granja', cuarto = m.giro === 'pan' ? 'pan' : 'botanas'
   const { gente: equipo, fuera } = fab ? reparteFabrica(hoy, m.falla) : tal ? reparteTaller(hoy, cuarto === 'pan', m.falla) : gra ? reparteGranja(hoy) : reparteCedis(hoy), l = fab ? FABRICA[m.giro] : tal ? TALLER[cuarto] : gra ? GRANJA : CEDIS
   // Los abarrotes vecinos vienen a comprar si el taller les vende.
-  const vende = tal && hoy.length > 0 && e.u.some(u => u?.t === 'venta' && u.p && !u.interno && u.hoy > 0), gente = vende ? [...compradores(e, 16).filter(p => p.papel === 'cliente' && p.talla === 1).slice(0, 3), ...equipo] : equipo, q = todos.find(p => `t${p.id}` === ver), anda = m.anda && hoy.length > 0
+  const vende = tal && (soy || hoy.length > 0) && e.u.some(u => u?.t === 'venta' && u.p && !u.interno && u.hoy > 0), gente = vende ? [...compradores(e, 16).filter(p => p.papel === 'cliente' && p.talla === 1).slice(0, 3), ...equipo] : equipo, q = todos.find(p => `t${p.id}` === ver), anda = m.anda && hoy.length > 0
+  if (soy) equipo.push(tu(g, ENTREGA, -1))
   const estado = gra ? (!hoy.length ? 'La granja está sola: nadie siembra ni cosecha.' : !m.p ? 'Falta elegir qué cultivar.' : m.falla ? 'Hay un equipo descompuesto: se cosecha menos hasta que lo resuelvas.' : `Producción de la granja: ${D.P[m.p].nombre.toLowerCase()}.`)
-    : tal ? (!hoy.length ? 'El taller está solo: nadie produce.' : !m.p ? 'Falta elegir qué producir.' : m.falla ? 'Hay un equipo descompuesto: se produce menos hasta que lo resuelvas.' : !m.anda ? m.sobra ? 'Ayer no se produjo: ya hay producto de sobra sin vender.' : 'Ayer no se produjo. Revisa que haya materia prima y dinero.' : '')
+    : tal ? (!hoy.length && !soy ? 'El taller está solo: nadie produce.' : !m.p ? 'Falta elegir qué producir.' : m.falla ? 'Hay un equipo descompuesto: se produce menos hasta que lo resuelvas.' : !m.anda ? m.sobra ? 'Ayer no se produjo: ya hay producto de sobra sin vender.' : 'Ayer no se produjo. Revisa que haya materia prima y dinero.' : '')
     : !fab ? (hoy.length ? '' : 'El centro está solo: nadie recibe ni reparte.') : !hoy.length ? 'La fábrica está sola: nadie produce.' : m.falla ? (anda ? 'Hay una máquina descompuesta: la banda avanza despacio hasta que lo resuelvas.' : 'Hay una máquina descompuesta y la banda está parada.') : !m.p ? 'La banda está parada: falta elegir qué producir.' : !anda ? m.sobra ? 'La banda está parada: ya hay producto de sobra sin vender.' : 'La banda está parada: ayer no se produjo. Revisa que haya materia prima y dinero.' : ''
   return <div className="interior">
     <Escenario key={m.giro} lugar={l} fondo={fab ? 'f-' + m.giro : tal ? 't-' + cuarto : gra ? 'granja' : 'cedis'} gente={gente} ver={ver} tocar={id => setVer(ver === id ? null : id)} alt={`Interior de ${e.nombre}: ${hoy.length} ${hoy.length === 1 ? 'persona trabajando' : 'personas trabajando'}.`}>
       {fab && m.p && <Banda l={l} p={m.p} insumo={m.insumo} sola={SIN_ENTRADA.includes(m.giro)} paso={!anda ? 'parada' : m.falla ? 'lenta' : 'anda'} />}
     </Escenario>
-    <p aria-live="polite">{q ? <><b>{q.nombre}</b>, {D.OFICIOS[q.oficio].nombre.toLowerCase()}. Habilidad {Math.round(q.hab)} de 100{(q.tenso ?? 0) > g.dia ? '. Sigue de malas' : ''}.</> : <>{estado}{hoy.length > 0 && ' Toca a alguien de tu personal para ver quién es.'}
+    <p aria-live="polite">{ver === 'tu' && soy ? <>Aquí trabajas tú: ahorras un sueldo.</> : q ? <><b>{q.nombre}</b>, {D.OFICIOS[q.oficio].nombre.toLowerCase()}. Habilidad {Math.round(q.hab)} de 100{(q.tenso ?? 0) > g.dia ? '. Sigue de malas' : ''}.</> : <>{estado}{hoy.length > 0 && ' Toca a alguien de tu personal para ver quién es.'}
       {fuera > 0 && ` Hay ${fuera} más que no se ven aquí.`}{faltan.length > 0 && ` No vino hoy: ${faltan.map(p => p.nombre.split(' ')[0]).join(', ')}.`}</>}</p>
   </div>
 }

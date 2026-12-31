@@ -123,11 +123,12 @@ const manos = (g: Estado, e: Empresa) => enEmpresa(g, e).reduce((a, q) => a + (a
 /** Venta diaria que atiende bien una persona; en un supermercado rinde más. */
 const porPersona = (e: Empresa) => D.VENTA_PERSONA * (e.sup ? D.SUPER.persona : 1)
 /** Personas que hacen falta para no perder ventas ni producción (sin contar al dueño). */
+const puestosTaller = (e: Empresa) => e.u.reduce((a, u) => a + (u?.t === 'produccion' && u.p ? (D.TALLER[u.p]?.gente ?? 2) * u.nv : 0), 0)
 export function necesita(g: Estado, e: Empresa) {
   if (esApoyo(e)) return gente(g, e.tipo)
   if (e.sup) return Math.max(6, Math.ceil(e.pot / (porPersona(e) * g.pl) - (g.rh.dueno === e.id ? rindeDueno(g) : 0) - 0.08))
   if (e.tipo === 'tienda') return Math.max(g.rh.dueno === e.id && e.co === 0 ? 0 : 1, Math.ceil(e.pot / (D.VENTA_PERSONA * g.pl) - (g.rh.dueno === e.id && e.co === 0 ? rindeDueno(g) : 0) - 0.08))
-  if (e.tipo === 'taller') return e.u.reduce((a, u) => a + (u?.t === 'produccion' && u.p ? (D.TALLER[u.p]?.gente ?? 2) * u.nv : 0), 0)
+  if (e.tipo === 'taller') return Math.max(0, puestosTaller(e) - (g.rh.dueno === e.id ? 1 : 0))
   return e.u.reduce((a, u) => a + (u ? (u.t === 'produccion' ? (e.tipo === 'fabrica' ? 6 : 3) * u.nv : 1) : 0), 0)
 }
 /** Venta diaria máxima que atiende el personal de una tienda. */
@@ -138,8 +139,9 @@ export function atiende(g: Estado, e: Empresa) {
 }
 export function rendimiento(g: Estado, e: Empresa) {
   if (e.co !== 0) return 1
-  const n = manos(g, e)
-  return Math.min(1, (n / Math.max(1, necesita(g, e))) * efectos(g, 0).prod) * factor(g, e, 'produccion')
+  // En su taller, el dueño es un par de manos más.
+  const tuyo = e.tipo === 'taller' && g.rh.dueno === e.id, n = manos(g, e) + (tuyo ? rindeDueno(g) : 0)
+  return Math.min(1, (n / Math.max(1, tuyo ? puestosTaller(e) : necesita(g, e))) * efectos(g, 0).prod) * factor(g, e, 'produccion')
 }
 /** Una tienda sin dueño ni encargado atiende peor. */
 export const conMando = (g: Estado, e: Empresa) => e.co !== 0 || g.rh.dueno === e.id || g.rh.gente.some(q => q.emp === e.id && q.oficio === 'encargado')
@@ -263,7 +265,7 @@ export function pasar(g: Estado, de: Empresa, a: Empresa) {
 /** Al cerrar una empresa se liquida a quien siga ahí. */
 export function cerrar(g: Estado, e: Empresa) {
   for (const q of enEmpresa(g, e)) salir(g, q, 'despido')
-  if (g.rh.dueno === e.id) { const t = mias(g).filter(f => f !== e && f.tipo === 'tienda'); g.rh.dueno = (t.find(f => f.ci === e.ci) ?? t[0])?.id ?? 0 }
+  if (g.rh.dueno === e.id) { const o = mias(g).filter(f => f !== e), t = o.some(f => f.tipo === 'tienda') ? o.filter(f => f.tipo === 'tienda') : o.filter(f => f.tipo === 'taller'); g.rh.dueno = (t.find(f => f.ci === e.ci) ?? t[0])?.id ?? 0 }
 }
 /** Subir la política iguala a quien gana menos; bajarla solo afecta a los nuevos. */
 export function ponerPolitica(g: Estado, v: number) {

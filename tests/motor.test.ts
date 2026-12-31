@@ -134,6 +134,23 @@ describe('de taller a fábrica', () => {
     const { g } = con(); const z = M.sitio(g, 'taller')!; expect(M.construir(g, 0, 'taller', z.x, z.y, ['pan'])).toBeNull(); expect(M.construir(g, 0, 'taller', z.x, z.y, ['queso'])).not.toBeNull(); expect(M.requisitos(g, 1, 'fabrica', false)).toHaveLength(2)
   })
 })
+describe('empezar con un taller', () => {
+  const abre = (ci: string, p: string, propio = 1, z = 7) => { const g = M.nuevaPartida(ci, 'X', z, 'X', 0, propio); M.empezarTaller(g); const s = M.sitio(g, 'taller')!; return { g, t: M.construir(g, 0, 'taller', s.x, s.y, [p])! } }
+  it('se puede solo si lo eliges, y el dueño cuenta como una persona', () => {
+    const n = M.nuevaPartida('merida', 'X', 7), s = M.sitio(n, 'taller')!; expect(M.construir(n, 0, 'taller', s.x, s.y, ['pan'])).toBeNull(); expect(M.siguiente(n)!.id).toBe('tienda')
+    for (const c of CIUDADES) for (const p of EN_TALLER) { const { g, t } = abre(c.id, p.id); expect(t, c.id + p.id).toBeTruthy(); expect(g.rh.dueno).toBe(t.id); expect(R.necesita(g, t)).toBe(1); expect(M.siguiente(g)!.id).toBe('taller'); expect(M.requisitos(g, 0, 'taller', true)).toHaveLength(1) }
+    const { g, t } = abre('merida', 'pan'); const solo = R.rendimiento(g, t); expect(solo).toBeGreaterThan(0.3); R.contratarVarios(g, t, 1); expect(R.rendimiento(g, t)).toBeGreaterThan(solo); g.rh.dueno = 0; expect(R.necesita(g, t)).toBe(2)
+  })
+  it('bien llevado aguanta tres años fuera de Cancún, con la mitad prestada', () => {
+    for (const c of ['merida', 'campeche', 'villahermosa']) for (const p of EN_TALLER) { const { g, t } = abre(c, p.id, 0.5); R.contratarVarios(g, t, 1); for (const u of t.u) if (u?.t === 'venta') u.modo = 'gerente'; g.rh.reponer = true; for (let d = 0; d < 1080; d++) { if (d % 5 === 0) E.atender(g); C.atender(g); M.dia(g) } expect(g.fin, c + ' ' + p.id).toBeNull(); expect(g.co[0].caja, c + ' ' + p.id).toBeGreaterThan(0); cuadra(g) }
+  }, 20000)
+  it('siguiendo los consejos abre el taller y después su primera tienda', () => {
+    const g = M.nuevaPartida('merida', 'x', 7, 'X', 0, 0.5); M.empezarTaller(g); g.modo = 'aprendiz'
+    const atiende = () => { for (const c of A.consejos(g)) { if (c.hacer) { if (c.hacer()) A.omitir(g, c.id); continue } const d = c.ir!; if (d.t === 'terreno') M.en(g, d.ci, () => M.construir(g, 0, d.tipo, d.x, d.y, d.ps)) } }
+    atiende(); expect(g.emp.filter(e => e.co === 0).map(e => e.tipo)).toEqual(['taller']); for (let d = 0; d < 1800 && !g.fin; d++) { M.dia(g); C.atender(g); if (A.tocaConsejo(g)) atiende() }
+    expect(g.fin).toBeNull(); expect(M.tiendasDe(g, 0).length).toBeGreaterThan(0)
+  }, 20000)
+})
 describe('sueldo del dueño', () => {
   const con = (sueldo: number | null) => { const g = M.nuevaPartida('merida', 'X', 5); abrir(g, 'tienda', ['pan', 'cafe', 'jeans']); g.co[0].caja += 1e6; g.co[0].capital += 1e6; if (sueldo !== null) { g.rh.dir.auto = false; g.rh.dir.sueldo = sueldo } correr(g, 360); cuadra(g); return g }
   it('sin sueldo te desgastas y rindes menos; con el sugerido no', () => {

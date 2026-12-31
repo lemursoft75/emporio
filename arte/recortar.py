@@ -1,5 +1,5 @@
 """Recorta las hojas de edificios a sprites con fondo transparente.
-Uso: python3 arte/recortar.py CARPETA_CON_HOJAS  (hoja1, hoja2, casas-campeche, casas-cancun, casas-villahermosa, campeche, cancun, villahermosa, portada .jpg)"""
+Uso: python3 arte/recortar.py CARPETA_CON_HOJAS  (hoja1, hoja2, casas-campeche, casas-cancun, casas-villahermosa, campeche, cancun, villahermosa, portada, super, fabrica-nueva .jpg)"""
 import sys, cv2, numpy as np
 from PIL import Image
 D, OUT = sys.argv[1], 'src/arte/'
@@ -26,7 +26,7 @@ def tono(im, desde, hasta, a, sat=1.0, zona=None):
     v = cv2.cvtColor(im, cv2.COLOR_BGR2HSV).astype(float); m = (v[..., 0] >= desde) & (v[..., 0] <= hasta) & (v[..., 1] > 45)
     if zona is not None: m &= zona
     v[..., 0][m] = a; v[..., 1][m] = np.clip(v[..., 1][m] * sat, 0, 255); return cv2.cvtColor(v.astype(np.uint8), cv2.COLOR_HSV2BGR)
-A = [['tienda', 'colonial', 'azotea'], ['torre', 'panaderia', 'botanas'], ['empacadora', 'fabrica', 'granja']]
+A = [['tienda', 'colonial', 'azotea'], ['torre', 'panaderia', 'botanas'], ['empacadora', 'taller', 'granja']]
 h1 = abre('hoja1'); k = 2048 / 1932
 # El refrigerador imitaba una marca real: costado liso.
 q = (np.array([[485.2, 408.5], [508.6, 416.6], [508.6, 505], [485.2, 494.5]]) * k).astype(np.int32)
@@ -55,3 +55,6 @@ p = Image.open(f'{D}/portada.jpg').convert('RGB'); p.resize((1500, round(1500 * 
 # El supermercado: sus muros claros se rellenan para no perderlos con el fondo.
 im = abre('super'); a = alfa(im, 3); e = im.shape[1] / 1932
 cv2.fillPoly(a, [(np.array([(373, 680), (966, 342), (1629, 716), (1629, 1052), (1790, 1140), (1790, 1172), (966, 1637), (142, 1172), (142, 1140), (373, 1015)]) * e).astype(np.int32)], 255); guarda(im, a, 'super', 320)
+# La fábrica nueva: contorno a mano, sin el humo, que lo pone el juego.
+im = abre('fabrica-nueva'); e = im.shape[1] / 1932; a = np.zeros(im.shape[:2], np.uint8)
+cv2.fillPoly(a, [(np.array([(102, 1115), (250, 1036), (250, 935), (415, 848), (408, 732), (395, 722), (855, 466), (855, 330), (880, 321), (905, 332), (905, 438), (965, 403), (1128, 408), (1128, 494), (1278, 496), (1280, 580), (1325, 582), (1330, 590), (1345, 565), (1380, 558), (1425, 580), (1428, 592), (1555, 692), (1546, 712), (1546, 945), (1600, 932), (1696, 985), (1696, 1045), (1830, 1118), (1830, 1152), (966, 1641), (102, 1150)]) * e).astype(np.int32)], 255); guarda(im, a, 'fabrica', 320)

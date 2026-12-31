@@ -69,9 +69,11 @@ export function Planta({ g, e }: { g: Estado; e: Empresa }) {
   const [ver, setVer] = useState<string | null>(null), todos = R.enEmpresa(g, e), hoy = todos.filter(q => !R.ausente(g, q)), faltan = todos.filter(q => R.ausente(g, q)), fab = e.tipo === 'fabrica', soy = e.tipo === 'taller' && g.rh.dueno === e.id
   const m = marcha(g, e), tal = e.tipo === 'taller', gra = e.tipo === 'granja', cuarto = TALLER[m.giro] ? m.giro : 'botanas'
   const { gente: equipo, fuera } = fab ? reparteFabrica(hoy, m.falla) : tal ? reparteTaller(hoy, cuarto, m.falla) : gra ? reparteGranja(hoy) : reparteCedis(hoy), l = fab ? FABRICA[m.giro] : tal ? TALLER[cuarto] : gra ? GRANJA : CEDIS
+  // En el taller cada quien lleva su nombre: son pocos y la mesa los tapa a medias.
+  if (tal) for (const p of equipo) p.cara = <b className="nombre">{p.nombre!.split(' ')[0]}</b>
+  if (soy) equipo.push(tu(g, ENTREGA, -1))
   // Los abarrotes vecinos vienen a comprar si el taller les vende.
   const vende = tal && (soy || hoy.length > 0) && e.u.some(u => u?.t === 'venta' && u.p && !u.interno && u.hoy > 0), gente = vende ? [...compradores(e, 16).filter(p => p.papel === 'cliente' && p.talla === 1).slice(0, 3), ...equipo] : equipo, q = todos.find(p => `t${p.id}` === ver), anda = m.anda && hoy.length > 0
-  if (soy) equipo.push(tu(g, ENTREGA, -1))
   const estado = gra ? (!hoy.length ? 'La granja está sola: nadie siembra ni cosecha.' : !m.p ? 'Falta elegir qué cultivar.' : m.falla ? 'Hay un equipo descompuesto: se cosecha menos hasta que lo resuelvas.' : `Producción de la granja: ${D.P[m.p].nombre.toLowerCase()}.`)
     : tal ? (!hoy.length && !soy ? 'El taller está solo: nadie produce.' : !m.p ? 'Falta elegir qué producir.' : m.falla ? 'Hay un equipo descompuesto: se produce menos hasta que lo resuelvas.' : !m.anda ? m.sobra ? 'Ayer no se produjo: ya hay producto de sobra sin vender.' : 'Ayer no se produjo. Revisa que haya materia prima y dinero.' : '')
     : !fab ? (hoy.length ? '' : 'El centro está solo: nadie recibe ni reparte.') : !hoy.length ? 'La fábrica está sola: nadie produce.' : m.falla ? (anda ? 'Hay una máquina descompuesta: la banda avanza despacio hasta que lo resuelvas.' : 'Hay una máquina descompuesta y la banda está parada.') : !m.p ? 'La banda está parada: falta elegir qué producir.' : !anda ? m.sobra ? 'La banda está parada: ya hay producto de sobra sin vender.' : 'La banda está parada: ayer no se produjo. Revisa que haya materia prima y dinero.' : ''

@@ -2,7 +2,9 @@ import { camino, Escena, type Quien } from '../src/ui/andar'
 import * as LU from '../src/ui/lugares'
 import { pisos, reparteOficina } from '../src/ui/Oficina'
 import { compradores, reparte, reparteSuper } from '../src/ui/Interior'
-import { marcha, reparteCedis, reparteFabrica, reparteGranja, reparteTaller } from '../src/ui/Planta'
+import { createElement } from 'react'
+import { renderToStaticMarkup } from 'react-dom/server'
+import { marcha, Planta, reparteCedis, reparteFabrica, reparteGranja, reparteTaller } from '../src/ui/Planta'
 import { guia } from '../src/ui/guia'
 import * as IND from '../src/motor/industrial'
 import * as CL from '../src/motor/clase'
@@ -874,4 +876,8 @@ describe('ingeniería industrial', () => {
     const v = CL.resultado(CL.empezar(a, 'X', 'Y', 0, 1, 'z'), 'Ana'); expect(v.talleres).toBeUndefined(); expect(CL.leerResultados(CL.codigoResultado(v)).bien[0]).toEqual(v); for (const f of CL.tabla([r, v], ',').split('\r\n')) expect(f.split(',')).toHaveLength(20)
   })
   it('el reporte incluye la planta', () => { const { g } = planta('taller', 'pan'); expect(reporte(g, { nombre: '', grupo: '', materia: '', texto: '' }, new Date()).length).toBeGreaterThan(5000) })
+})
+it('en el taller se ven el dueño y su personal, haya o no clientes', () => {
+  const g = M.nuevaPartida('merida', 'X', 7); M.empezarTaller(g); const s = M.sitio(g, 'taller')!, e = M.construir(g, 0, 'taller', s.x, s.y, ['pan'])!; g.rh.dueno = e.id; R.contratarVarios(g, e, 1); const v = e.u.find(u => u?.t === 'venta')!, q = R.enEmpresa(g, e)[0]
+  for (const hoy of [0, 50]) { v.hoy = hoy; const h = renderToStaticMarkup(createElement(Planta, { g, e })); expect(h).toContain('data-id="tu"'); expect(h).toContain(`data-id="t${q.id}"`); expect(h).toContain(`>${q.nombre.split(' ')[0]}</b>`) }
 })

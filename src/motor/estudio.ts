@@ -79,7 +79,7 @@ export function porque(g: Estado): Cambio | null {
 }
 
 // ---------- Glosario ----------
-export type Termino = 'ventas' | 'costo' | 'bruta' | 'bruto' | 'contribucion' | 'operacion' | 'neta' | 'neto' | 'fijos' | 'nomina' | 'renta' | 'direccion' | 'liquidacion' | 'publicidad' | 'depreciacion' | 'interes' | 'impuesto' | 'merma' | 'proyeccion' | 'vacantes' | 'equilibrio' | 'activo' | 'inventario' | 'pasivo' | 'capital' | 'acumuladas' | 'flujo' | 'inversion' | 'reserva' | 'liquidez' | 'endeudamiento' | 'rotacion' | 'roe' | 'dupont' | 'inflacion' | 'elasticidad' | 'clima' | 'personal' | 'otros'
+export type Termino = 'ventas' | 'costo' | 'bruta' | 'bruto' | 'contribucion' | 'operacion' | 'neta' | 'neto' | 'fijos' | 'nomina' | 'renta' | 'direccion' | 'liquidacion' | 'publicidad' | 'depreciacion' | 'interes' | 'impuesto' | 'merma' | 'proyeccion' | 'vacantes' | 'equilibrio' | 'activo' | 'inventario' | 'pasivo' | 'capital' | 'acumuladas' | 'flujo' | 'inversion' | 'reserva' | 'liquidez' | 'endeudamiento' | 'rotacion' | 'roe' | 'dupont' | 'inflacion' | 'elasticidad' | 'clima' | 'personal' | 'otros' | 'rotacionPersonal'
 interface Ficha { nombre: string; def: string; /** con los números del jugador; vacío si aún no hay */ ej?: (g: Estado) => string | false | undefined }
 const ult = (g: Estado) => { const h = g.co[0].hist.at(-1); return h && h.l.ventas > 0 ? h : undefined }
 const linea = (k: keyof M.Libro, t: (v: string, parte: string) => string) => (g: Estado) => { const h = ult(g); return !!h && h.l[k] > 0.5 && t(pesos(h.l[k]), pc(h.l[k] / h.l.ventas)) }
@@ -99,6 +99,7 @@ export const GLOSARIO: Record<Termino, Ficha> = {
   direccion: { nombre: 'Sueldos de dirección', def: 'Tu sueldo y el de tus directivos. Tu sueldo es un gasto del negocio; la utilidad es aparte.', ej: linea('ejecutivos', v => `El mes pasado fueron ${v}.`) },
   personal: { nombre: 'Reclutamiento', def: 'Lo que cuesta anunciar una vacante y dar de alta a alguien. Con mucha rotación se paga una y otra vez.' },
   liquidacion: { nombre: 'Finiquito y liquidación', def: 'El finiquito paga aguinaldo y vacaciones pendientes a quien se va. La liquidación agrega una indemnización si lo despides sin causa, y por eso cuesta más.', ej: linea('personal', v => `Entre contratar y liquidar gastaste ${v} el mes pasado.`) },
+  rotacionPersonal: { nombre: 'Rotación de personal', def: 'Qué parte de tu gente se va en un año. Cada salida cuesta finiquito, reclutamiento y semanas de aprendizaje. Suele bajar con mejor sueldo y buen trato.', ej: g => { const n = g.rh.bajas.filter(b => b.dia > g.dia - 360).length; return g.rh.gente.length > 0 && `En el último año se ${n === 1 ? 'fue 1 persona' : `fueron ${n} personas`}, y hoy son ${g.rh.gente.length}.` } },
   publicidad: { nombre: 'Publicidad', def: 'Lo que inviertes en que te conozcan. Se paga hoy, pero su efecto llega poco a poco.' },
   depreciacion: { nombre: 'Depreciación', def: 'El desgaste de tu equipo y edificios, repartido mes a mes. Baja tu utilidad, pero no sale dinero de la caja: ya lo pagaste al comprarlos.', ej: linea('depreciacion', v => `El mes pasado fue de ${v}.`) },
   interes: { nombre: 'Intereses', def: 'El costo de un crédito: lo que cobra el banco por prestarte. Es distinto del abono a capital, que baja tu deuda y no es un gasto.', ej: linea('interes', v => `El mes pasado pagaste ${v} de intereses.`) },

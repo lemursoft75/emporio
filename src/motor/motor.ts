@@ -731,6 +731,8 @@ export function sitio(g: Estado, tipo: Tipo, rentado = true) {
   }
   return mejor
 }
+/** Llena los estantes de las empresas de la ciudad en pantalla, como si ya llevaran tiempo abiertas. */
+export function llenar(g: Estado) { for (let k = 0; k < 3; k++) for (const e of locales(g)) { for (const u of e.u) if (u?.p && u.t === 'compra') comprar(g, e, u); for (let i = 0; i < 9; i++) { const u = e.u[i]; if (u?.p && u.t === 'venta') surtir(e, i) } } }
 /** Productos con más dinero por ganar según cuántas tiendas ya los venden. */
 export const surtido = (g: Estado, n = 3) => D.CONSUMO.map(p => ({ p: p.id, v: P[p.id].demanda * p.margen / (12 + g.emp.filter(e => e.ci === g.ciudad && e.tipo === 'tienda' && e.u.some(u => u?.t === 'venta' && u.p === p.id)).length) * (0.85 + azar(g) * 0.3) })).sort((a, b) => b.v - a.v).slice(0, n).map(o => o.p)
 export function rival(g: Estado, co: number) {
@@ -746,7 +748,7 @@ export function rival(g: Estado, co: number) {
   }
   const hace = new Set(mias.filter(e => e.tipo === 'fabrica').map(e => e.u[4]?.p))
   if (requisitos(g, co, 'fabrica', false).every(r => r.ok) && hace.size < 3) poner('fabrica', [D.CONSUMO.filter(p => !hace.has(p.id)).sort((a, b) => b.demanda - a.demanda)[0].id], 1_500_000)
-  else if (mias.length < ciudad(g).rival.max) poner('tienda', surtido(g), 200_000)
+  else if (mias.length < (g.mision?.tope ?? ciudad(g).rival.max)) poner('tienda', surtido(g), 200_000)
 }
 
 // ---------- Misiones ----------

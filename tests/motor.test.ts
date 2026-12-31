@@ -536,9 +536,9 @@ describe('campaña', () => {
     } cuadra(g); return g
   }
   it('las tres misiones se pueden cumplir, la mayoría con tres estrellas', () => {
-    for (const m of CA.CAMPANA) { const r = [1, 2, 3, 4, 5].map(s => jugarMision(m.id, s * 77, true).mision!); expect(r.filter(x => x.fin === 'bien').length, m.id).toBeGreaterThanOrEqual(4); expect(r.filter(x => CA.contar(x.estrellas) === 3).length, m.id).toBeGreaterThanOrEqual(3) }
+    for (const m of CA.CAMPANA.filter(q => q.cap === 1)) { const r = [1, 2, 3, 4, 5].map(s => jugarMision(m.id, s * 77, true).mision!); expect(r.filter(x => x.fin === 'bien').length, m.id).toBeGreaterThanOrEqual(4); expect(r.filter(x => CA.contar(x.estrellas) === 3).length, m.id).toBeGreaterThanOrEqual(3) }
   }, 30000)
-  it('sin hacer nada se pierden', () => { for (const m of CA.CAMPANA) for (const s of [77, 154]) { const x = jugarMision(m.id, s, false).mision!; expect(x.fin, m.id).toBe('mal'); expect(x.motivo).toBeTruthy() } }, 30000)
+  it('sin hacer nada se pierden', () => { for (const m of CA.CAMPANA.filter(q => q.cap === 1)) for (const s of [77, 154]) { const x = jugarMision(m.id, s, false).mision!; expect(x.fin, m.id).toBe('mal'); expect(x.motivo).toBeTruthy() } }, 30000)
   it('la herencia empieza cuadrada, abierta y perdiendo dinero', () => { const g = CA.empezar('herencia', 'X', 77); cuadra(g); expect(g.emp.filter(e => e.co === 0).length).toBe(1); correr(g, 30); expect(g.co[0].hist[0].neta).toBeLessThan(0); const h = g.co[0].hist[0]; expect(Math.abs(h.dCaja)).toBeLessThan(180_000); cuadra(g) })
   it('pagar todo el crédito el primer día no la cumple', () => { const g = CA.empezar('fiado', 'X', 77); M.adelantar(g, 1e9); expect(g.credito).toBeNull(); correr(g, 40); expect(g.mision!.fin).toBeUndefined() })
   it('más de 15 días en rojo pierde «Todo fiado»', () => { const g = CA.empezar('fiado', 'X', 77); const q = g.co[0]; q.capital -= 9e6; q.caja -= 9e6; correr(g, 15); expect(g.mision!.fin).toBeUndefined(); correr(g, 1); expect(g.mision!.fin).toBe('mal') })
@@ -563,4 +563,28 @@ describe('estudio', () => {
   })
   it('lo que vence en un año respeta la gracia y no pasa del saldo', () => { const g = M.nuevaPartida('merida', 'X', 5, 'X', 0, 0.5), k = g.credito!; const a = EST.porVencer(g); expect(a).toBeGreaterThan(0); expect(a).toBeLessThan(k.cuota * 6); g.dia = 1200; expect(EST.porVencer(g)).toBeGreaterThan(a); k.saldo = 5000; expect(EST.porVencer(g)).toBeCloseTo(5000); g.credito = null; g.co[0].deuda = 700; expect(EST.porVencer(g)).toBe(700) })
   it('sin ventas no truena y cada ficha se puede leer en cualquier momento', () => { const n = M.nuevaPartida('cancun', 'X', 5); expect(EST.razones(n)).toBeNull(); expect(EST.porque(n)).toBeNull(); for (const g of [n, con(1), con(6)]) for (const f of Object.values(EST.GLOSARIO)) { const t = f.ej?.(g); if (t) expect(t).not.toMatch(/NaN|undefined|Infinity/) } })
+})
+describe('segundo capítulo', () => {
+  const juega = (id: string, s: number, bien: boolean) => {
+    const g = CA.empezar(id, 'X', s); cuadra(g)
+    for (let d = 0; d < 1801 && !g.mision!.fin; d++) {
+      if (bien && d % 15 === 0) {
+        if (id === 'gente') { if (!d) R.ponerPolitica(g, 1.12); administrar(g, false, false, false); for (const p of g.rh.abiertos) if (!g.rh.ej[p] && g.co[0].caja > 150_000) R.contratar(g, p, 0) }
+        else if (id === 'pan') {
+          const ts = M.tiendasDe(g, 0), hay = g.emp.some(e => e.co === 0 && e.tipo === 'taller'); administrar(g, false, false, ts.length < 3)
+          if (ts.length >= 3 && !hay) {
+            for (const e of ts) if (!e.u.some(u => u?.t === 'venta' && u.p === 'pan')) { const v = e.u.findIndex(u => u?.t === 'venta'), c = e.u.findIndex(u => u?.t === 'compra' && u.p === e.u[v]!.p); M.cambiarProducto(g, e, c, 'pan'); M.cambiarProducto(g, e, v, 'pan') }
+            const q = M.sitio(g, 'taller'); if (q && g.co[0].caja > M.costoTotal(g, 'taller', q.x, q.y, ['pan']) + 60_000) for (const u of M.construir(g, 0, 'taller', q.x, q.y, ['pan'])?.u ?? []) if (u?.t === 'venta') u.modo = 'gerente'
+          }
+          for (const e of g.emp) if (e.co === 0 && e.tipo === 'taller') R.contratarVarios(g, e, Math.max(0, R.necesita(g, e) - R.enEmpresa(g, e).length))
+        } else administrar(g, false, true)
+      }
+      M.dia(g); C.atender(g)
+    } cuadra(g); return g
+  }
+  for (const m of CA.CAMPANA.filter(q => q.cap === 2)) it(`campaña: «${m.nombre}» se gana jugando bien y se pierde sin hacer nada`, () => {
+    const r = [77, 154, 231].map(s => juega(m.id, s, true)), ok = r.filter(g => g.mision!.fin === 'bien'); expect(ok.length).toBeGreaterThanOrEqual(2); expect(ok.some(g => CA.contar(g.mision!.estrellas) === 3)).toBe(true)
+    for (const g of ok) expect(m.leccion(g)).not.toMatch(/NaN|undefined|Infinity/); expect(juega(m.id, 77, false).mision!.fin).toBe('mal')
+  }, 40000)
+  it('Altamar no pasa de su tope y las tiendas empiezan surtidas', () => { const g = CA.empezar('altamar', 'X', 7); for (const c of [0, 1]) for (const e of M.tiendasDe(g, c)) expect(e.u.some(u => u?.t === 'venta' && u.s.q > 0)).toBe(true); correr(g, 900); expect(M.tiendasDe(g, 1).length).toBeLessThanOrEqual(7) })
 })

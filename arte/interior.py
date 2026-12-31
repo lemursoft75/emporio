@@ -12,7 +12,7 @@ def guarda(im, a, nombre, alto=None, ancho=None, q=84):
 LOCALES = {'tienda': [(99, 768), (966, 248), (1833, 768), (1833, 1149), (966, 1691), (99, 1149)], 'gerencias': [(101, 848), (966, 323), (1831, 848), (1831, 1097), (966, 1631), (101, 1099)], 'direccion': [(98, 850), (966, 355), (1834, 850), (1834, 1086), (966, 1600), (98, 1088)],
   'cedis': [(141, 748), (966, 302), (1791, 746), (1791, 1174), (966, 1639), (141, 1174)]}
 # Las fábricas comparten el mismo cuarto; sin imagen propia se usa la base.
-for n in ('base', 'pan', 'botanas', 'masa', 'lacteos', 'salsas'): LOCALES['f-' + n] = [(141, 801), (966, 339), (1791, 801), (1791, 1174), (966, 1639), (141, 1174)]
+for n in ('base', 'pan', 'botanas', 'masa', 'lacteos', 'salsas', 'ropa'): LOCALES['f-' + n] = [(141, 801), (966, 339), (1791, 801), (1791, 1174), (966, 1639), (141, 1174)]
 for n, p in LOCALES.items():
     im = cv2.imread(f'{D}/{n}.jpg'); e = im.shape[1] / 1932; a = np.zeros(im.shape[:2], np.uint8)
     cv2.fillPoly(a, [(np.array(p) * e).astype(np.int32)], 255); guarda(im, a, n, ancho=1300, q=78)
@@ -64,3 +64,7 @@ for hoja, N, W, k, b in [('fabrica-gente', FA, SEIS, 'f', ''), ('fabrica-espalda
         for c, n in enumerate(N[f]):
             if not n or (hoja == 'fabrica-gente' and n[1:] in ('opera', 'empaca', 'manto')): continue
             q = im[int(500 * f * e):int(500 * (f + 1) * e), int(W[c] * e):int(W[c + 1] * e)].copy(); guarda(q, persona(q), n[0] + k + n[1:] + b, alto=230)
+# Más clientes. Los que están de pie, los de bolsas llenas y los carritos esperan al interior del supermercado.
+im = cv2.imread(f'{D}/super-clientes.jpg'); e = im.shape[1] / 2000; W = [0, 340, 690, 1030, 1330, 1690, 2000]
+for f, N in enumerate([['canastam', 'canastah', 'abuela', 'abuelo', 'mama', 'papa'], ['deporte', 'musica']]):
+    for c, n in enumerate(N): q = im[int(510 * f * e):int((510 + 490 * f) * e), int(W[c] * e):int(W[c + 1] * e)].copy(); guarda(q, persona(q), n, alto=230)

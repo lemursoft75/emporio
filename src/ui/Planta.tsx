@@ -6,9 +6,9 @@ import type { Empleado } from '../motor/rh'
 import { Escenario, type Persona } from './Escenario'
 import { Icono } from './iconos'
 import { sexo } from './Interior'
-import { CEDIS, EMPACA, FABRICA, OPERA, RECIBE, TRAMOS, type Lugar } from './lugares'
+import { CEDIS, EMPACA, FABRICA, OPERA, RECIBE, SIN_ENTRADA, TRAMOS, type Lugar } from './lugares'
 
-const GIRO: Record<string, string> = { pan: 'pan', galletas: 'pan', botanas: 'botanas', tortilla: 'masa', queso: 'lacteos', helado: 'lacteos', salsa: 'salsas' }
+const GIRO: Record<string, string> = { pan: 'pan', galletas: 'pan', botanas: 'botanas', tortilla: 'masa', queso: 'lacteos', helado: 'lacteos', salsa: 'salsas', camiseta: 'ropa', jeans: 'ropa' }
 /** Qué hace la fábrica: su producto, si ayer usó materia prima y si tiene una máquina descompuesta. */
 export function marcha(g: Estado, e: Empresa) {
   const p = e.u.find(u => u?.t === 'produccion' && u.p)?.p ?? null, receta = p ? Object.keys(D.P[p].receta ?? {}) : []
@@ -53,7 +53,7 @@ export function Planta({ g, e }: { g: Estado; e: Empresa }) {
   const estado = !fab ? (hoy.length ? '' : 'El centro está solo: nadie recibe ni reparte.') : !hoy.length ? 'La fábrica está sola: nadie produce.' : m.falla ? (anda ? 'Hay una máquina descompuesta: la banda avanza despacio hasta que lo resuelvas.' : 'Hay una máquina descompuesta y la banda está parada.') : !m.p ? 'La banda está parada: falta elegir qué producir.' : !anda ? m.sobra ? 'La banda está parada: ya hay producto de sobra sin vender.' : 'La banda está parada: ayer no se produjo. Revisa que haya materia prima y dinero.' : ''
   return <div className="interior">
     <Escenario key={m.giro} lugar={l} fondo={fab ? 'f-' + m.giro : 'cedis'} gente={gente} ver={ver} tocar={id => setVer(ver === id ? null : id)} alt={`Interior de ${e.nombre}: ${hoy.length} ${hoy.length === 1 ? 'persona trabajando' : 'personas trabajando'}.`}>
-      {fab && m.p && <Banda l={l} p={m.p} insumo={m.insumo} sola={m.giro === 'masa'} paso={!anda ? 'parada' : m.falla ? 'lenta' : 'anda'} />}
+      {fab && m.p && <Banda l={l} p={m.p} insumo={m.insumo} sola={SIN_ENTRADA.includes(m.giro)} paso={!anda ? 'parada' : m.falla ? 'lenta' : 'anda'} />}
     </Escenario>
     <p aria-live="polite">{q ? <><b>{q.nombre}</b>, {D.OFICIOS[q.oficio].nombre.toLowerCase()}. Habilidad {Math.round(q.hab)} de 100{(q.tenso ?? 0) > g.dia ? '. Sigue de malas' : ''}.</> : <>{estado}{hoy.length > 0 && ' Toca a alguien de tu personal para ver quién es.'}
       {fuera > 0 && ` Hay ${fuera} más que no se ven aquí.`}{faltan.length > 0 && ` No vino hoy: ${faltan.map(p => p.nombre.split(' ')[0]).join(', ')}.`}</>}</p>

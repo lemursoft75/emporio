@@ -708,7 +708,7 @@ describe('la tienda por dentro', () => {
     }
   })
   it('la fábrica muestra lo que pasa: produce, se descompone o se queda sin materia prima', () => {
-    for (const [p, giro] of [['pan', 'pan'], ['botanas', 'botanas'], ['tortilla', 'masa'], ['queso', 'lacteos'], ['salsa', 'salsas'], ['camiseta', 'base']]) {
+    for (const [p, giro] of [['pan', 'pan'], ['botanas', 'botanas'], ['tortilla', 'masa'], ['queso', 'lacteos'], ['salsa', 'salsas'], ['camiseta', 'ropa'], ['jeans', 'ropa']]) {
       const g = M.nuevaPartida('merida', 'X', 5); g.co[0].caja = 5e7; const e = abrir(g, 'fabrica', [p]); expect(marcha(g, e)).toMatchObject({ p, giro, falla: false, anda: false })
       let hizo = false; for (let i = 0; i < 8; i++) { M.dia(g); hizo ||= marcha(g, e).anda } e.mal = []; expect(hizo, p).toBe(true)
       I.golpe(g, e, { ...I.crear(g, e, 'equipo')!, id: 99, dia: g.dia } as any); expect(marcha(g, e).falla).toBe(true)

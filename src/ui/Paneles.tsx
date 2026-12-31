@@ -121,7 +121,7 @@ export function VistaEmpresa({ e, ...c }: Ctx & { e: Empresa }) {
   return <>
     <h2>{e.nombre}</h2>{donde(g, e) && <p className="nota">{donde(g, e)}{mia && RH.descuidada(g, e.ci) ? '. Sin ti y sin dirección regional vende 12 % menos.' : ''}</p>}
     <p>{mia ? `Mes en curso: ` : `De ${g.co[e.co].nombre}. Mes en curso: `}<b className={signo(M.resultado(e.mes))}>{plata(M.resultado(e.mes))}</b>{ult !== undefined && <> · Mes pasado: <b className={signo(ult)}>{plata(ult)}</b></>}</p>
-    {mia && e.mal && <p className="nota">Ahora: {[...new Set(e.mal.filter(x => x.hasta >= g.dia).map(x => x.txt))].join('; ')}.</p>}
+    {mia && e.mal?.some(x => x.hasta >= g.dia) && <p className="nota">Ahora: {[...new Set(e.mal.filter(x => x.hasta >= g.dia).map(x => x.txt))].join('; ')}.</p>}
     {mia && e.tipo === 'oficina' && <Oficina g={g} />}
     {mia && (e.tipo === 'fabrica' || e.tipo === 'cedis') && <Planta key={e.id} g={g} e={e} />}
     {esApoyo(e) && <Apoyo g={g} e={e} />}

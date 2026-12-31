@@ -57,7 +57,7 @@ Antes de publicar, actualiza `src/novedades.json` (cambia `id` para que se muest
 
 ## Fábrica y centro por dentro
 
-`src/ui/Planta.tsx` reparte al personal y mueve la banda según `marcha` (produce, avería o parada). Los planos están en `src/ui/lugares.ts`; las seis fábricas comparten cuarto y solo cambian las máquinas. La maquiladora usa la base mientras no tenga imagen propia. Los dibujos salen de `arte/interior.py`.
+`src/ui/Planta.tsx` reparte al personal y mueve la banda según `marcha` (produce, avería o parada). Los planos están en `src/ui/lugares.ts`; las seis fábricas comparten cuarto y solo cambian las máquinas. Lo que ya no se ofrece (zapatos, bolsos) usa la base. Los dibujos salen de `arte/interior.py`.
 
 ## Supermercado y giros
 

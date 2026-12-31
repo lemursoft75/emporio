@@ -8,9 +8,9 @@ import { COBRA, DE_PIE, JEFE, JUNTO, RECLAMA, TIENDA } from './lugares'
 import { Iniciales } from './Personas'
 
 const POSES = ['caja', 'surte', 'barre', 'surte', 'surte', 'barre', 'surte'] as const
-const GENTE = ['senora', 'estudiante', 'joven', 'senor', 'oficina', 'obrero', 'enfermera']
+const GENTE = ['senora', 'abuelo', 'estudiante', 'mama', 'joven', 'canastah', 'senor', 'deporte', 'oficina', 'papa', 'obrero', 'abuela', 'enfermera', 'musica', 'canastam'], CABEN = 7
 /** Clientes a la vista: más si la tienda tiene más demanda. */
-export const clientela = (g: Estado, e: Empresa) => (e.u.some(u => u?.t === 'venta' && u.p) && e.pot > 0 ? Math.max(1, Math.min(GENTE.length, Math.round((e.pot / (D.VENTA_PERSONA * g.pl)) * 2.2))) : 0)
+export const clientela = (g: Estado, e: Empresa) => (e.u.some(u => u?.t === 'venta' && u.p) && e.pot > 0 ? Math.max(1, Math.min(CABEN, Math.round((e.pot / (D.VENTA_PERSONA * g.pl)) * 2.2))) : 0)
 export const sexo = (q: Parameters<typeof R.esMujer>[0]) => (R.esMujer(q) ? 'm' : 'h')
 /** Reparte las tareas sin repetir dibujo mientras se pueda. La primera persona cobra. */
 export function reparte(l: Empleado[]) {
@@ -31,7 +31,7 @@ export const jefeEn = (g: Estado, e: Empresa) => { const j = g.rh.ej['jef:comerc
 export function Interior({ g, e }: { g: Estado; e: Empresa }) {
   const [ver, setVer] = useState<string | null>(null), todos = R.enEmpresa(g, e), hoy = todos.filter(q => !R.ausente(g, q)), faltan = todos.filter(q => R.ausente(g, q))
   const l = reparte(hoy), soy = g.rh.dueno === e.id, jefe = jefeEn(g, e), queja = g.rh.casos.some(c => c.tipo === 'cliente' && c.emp === e.id), hay = todos.length || soy ? Math.max(clientela(g, e), queja ? 1 : 0) : 0, q = todos.find(p => `t${p.id}` === ver)
-  const sale = [...(queja ? ['molesto'] : []), ...GENTE.map((_, i) => GENTE[(i + e.id) % GENTE.length])].slice(0, hay), cobra = l.some(p => p.papel === 'quieto')
+  const sale = [...(queja ? ['molesto'] : []), ...GENTE.map((_, i) => GENTE[(i + e.id * 4) % GENTE.length])].slice(0, hay), cobra = l.some(p => p.papel === 'quieto')
   const gente: Persona[] = [
     ...sale.map((n): Persona => ({ id: n, papel: n === 'molesto' ? 'quieto' : 'cliente', mira: -1, en: n === 'molesto' ? RECLAMA : undefined, img: n })),
     ...l.map(({ q, img, papel }): Persona => ({ id: `t${q.id}`, papel, mira: papel === 'manda' ? -1 : 1, en: papel === 'quieto' ? COBRA : undefined, img, nombre: q.nombre })),

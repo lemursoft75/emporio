@@ -1,15 +1,17 @@
 // Campaña: misiones con inicio, meta y límite propios.
 import * as M from './motor'
 import type { Estado } from './motor'
+import * as B from './bolsa'
 import * as D from './datos'
 import * as E from './estres'
 import { razones, type Termino } from './estudio'
+import { patrimonioReal } from './rangos'
 import * as R from './rh'
 
 export interface EnMision { id: string; /** cómo terminó */ fin?: 'bien' | 'mal'; /** por qué se perdió */ motivo?: string; /** hasta cuántas tiendas llega Altamar */ tope?: number; /** pidió otro préstamo */ pidio?: boolean; /** estuvo en números rojos */ rojo?: boolean; /** cumplida, a tiempo, reto */ estrellas?: [boolean, boolean, boolean] }
 export interface Meta { txt: string; va: string; ok: boolean }
 export interface Mision {
-  /** capítulo */ cap: 1 | 2; /** concepto que se practica */ tema: Termino; /** qué dejó, con los números de la partida */ leccion: (g: Estado) => string
+  /** capítulo */ cap: 1 | 2 | 3; /** concepto que se practica */ tema: Termino; /** qué dejó, con los números de la partida */ leccion: (g: Estado) => string
   id: string; nombre: string; ciudad: string; /** qué pasa al empezar */ historia: string; meta: string; final: string
   /** meses para cumplirla y para la segunda estrella */ limite: number; pronto: number
   /** ayuda si se atora */ pista: string
@@ -26,6 +28,11 @@ const esPanaderia = (e: M.Empresa) => e.co === 0 && e.tipo === 'taller' && e.u.s
 const margenDe = (g: Estado) => { const h = g.co[0].hist.slice(-6), v = h.reduce((a, m) => a + m.l.ventas, 0); return v > 0 ? 1 - h.reduce((a, m) => a + m.l.costo, 0) / v : 0 }
 /** Altamar en su misión: tiendas con las que empieza, hasta dónde crece y tu caja. */
 export const RIVAL = { n: 6, tope: 7, caja: 900_000 }
+/** Caja con la que empiezan las misiones del último capítulo. */
+export const GRANDES = { ciudades: 900_000, campana: 6_000_000, milpa: 10_500_000 }
+const cuantas = (n: number, q: string) => `${n} ${q}${n === 1 ? '' : 's'}`
+/** Utilidad de las tiendas de cada ciudad en los últimos 3 meses. */
+const porCiudad = (g: Estado) => D.CIUDADES.map(c => [c.nombre, M.tiendasDe(g, 0).filter(e => e.ci === c.id).reduce((a, e) => a + e.hist.slice(-3).reduce((s, v) => s + v, 0), 0)] as const)
 export const BAJAS_MAX = 3
 export const SUELDO_MIN = 10_000
 export const ROJOS = 15
@@ -109,8 +116,43 @@ export const CAMPANA: Mision[] = [
     metas: g => { const a = g.co[0].hist, b = g.co[1].hist; let n = 0; while (n < Math.min(a.length, b.length) && a[a.length - 1 - n].l.ventas > b[b.length - 1 - n].l.ventas) n++
       const x = a.at(-1)?.l.ventas, y = b.at(-1)?.l.ventas; return [{ txt: 'Meses seguidos vendiendo más que Altamar', va: `${Math.min(6, n)} de 6${x && y ? ` (vendes el ${Math.round((x / y) * 100)} % de lo que vende)` : ''}`, ok: n >= 6 }] },
   },
+  {
+    cap: 3, tema: 'diversificacion', leccion: g => { const m = porCiudad(g), v = [...m].sort((a, b) => b[1] - a[1]); return `Con ventas en cuatro ciudades, un mal mes en una ya no te tumba. En los últimos 3 meses, la que más dejó fue ${v[0][0]}, y la que menos, ${v[v.length - 1][0]}. El costo de crecer lejos es vigilar menos: por eso hacen falta direcciones regionales.` },
+    id: 'ciudades', nombre: 'Cuatro ciudades', ciudad: 'merida', propio: 1, limite: 48, pronto: 30,
+    historia: 'En Mérida ya te saludan por tu nombre en seis tiendas. Pero todos tus huevos están en la misma canasta, y la canasta está en la misma calle.',
+    meta: 'Ten al menos una tienda con ganancias en cada una de las cuatro ciudades.',
+    final: 'Desayunas en Campeche, comes en Villahermosa y cenas en Cancún. En el camino descubriste que el negocio de las casetas también era bueno.',
+    pista: 'Abre una ciudad a la vez y espera a que gane antes de seguir. Cada ciudad nueva necesita una dirección regional: sin ella vende menos y pierde más mercancía.',
+    reto: 'Termina con una dirección regional en cada ciudad donde tú no estás.', logrado: g => g.abiertas.every(id => !R.descuidada(g, id)),
+    prepara: g => montar(g, { tiendas: Array.from({ length: 6 }, () => M.surtido(g)), gente: 2, caja: GRANDES.ciudades, mandos: true }),
+    metas: g => D.CIUDADES.map(c => { const t = M.tiendasDe(g, 0).filter(e => e.ci === c.id), ok = t.some(M.rentable); return { txt: `Ganar en ${c.nombre}`, va: ok ? 'sí' : t.length ? 'la tienda aún no gana' : g.abiertas.includes(c.id) ? 'falta una tienda' : 'falta abrir la plaza', ok } }),
+  },
+  {
+    cap: 3, tema: 'bursatil', leccion: g => { const c = g.bolsa?.cotiza; return c ? `Juntaste ${pesos(c.levantado)} sin pedir prestado, a cambio del ${Math.round(B.partePublico(g) * 100)} % de tu compañía. Ese dinero no paga intereses, pero ahora compartes utilidades y rindes cuentas cada trimestre.` : '' },
+    id: 'campana', nombre: 'La campana', ciudad: 'merida', propio: 1, limite: 48, pronto: 30,
+    historia: 'Diez tiendas, una libreta y un contador que suspira. Un señor de corbata te dijo que podrías cotizar en Bolsa, si primero ordenas el cajón de los recibos.',
+    meta: 'Cotiza en la Bolsa, cumple un año ahí y ten 4 reportes trimestrales limpios seguidos.',
+    final: 'Tocaste la campana. Tu mamá preguntó si eso significa que ya eres rico, y le explicaste durante dos horas qué es una acción.',
+    pista: 'Todo está en Finanzas. Empieza por la oficina corporativa, el gobierno corporativo y alguien en Finanzas o Control Interno. La auditoría tarda un año, así que no la dejes para después.',
+    reto: 'Conserva al menos el 75 % de la compañía.', logrado: g => B.parteTuya(g) >= 0.75 - 1e-9,
+    prepara: g => montar(g, { tiendas: Array.from({ length: 10 }, () => M.surtido(g)), gente: 2, caja: GRANDES.campana, mandos: true }),
+    metas: g => { const b = g.bolsa, c = b?.cotiza, m = c ? Math.floor((g.dia - c.dia) / 30) : 0; return [
+      { txt: 'Un año cotizando', va: c ? `${Math.min(12, m)} de 12 meses` : 'todavía no cotizas', ok: !!c && g.dia - c.dia >= 360 }, { txt: 'Reportes limpios seguidos', va: `${Math.min(4, b?.limpios ?? 0)} de 4`, ok: (b?.limpios ?? 0) >= 4 && !c?.suspendida }] },
+  },
+  {
+    cap: 3, tema: 'integracion', leccion: g => { const n = (t: D.Tipo) => g.emp.filter(e => e.co === 0 && e.tipo === t).length; return `Controlas toda la cadena: ${cuantas(n('granja'), 'granja')}, ${cuantas(n('fabrica'), 'fábrica')} y ${cuantas(n('tienda'), 'tienda')}. Cada eslabón se queda con el margen que antes pagabas a otros, pero también con sus gastos fijos: solo conviene con volumen.` },
+    id: 'milpa', nombre: 'De la milpa al mostrador', ciudad: 'merida', propio: 1, limite: 96, pronto: 72,
+    historia: 'Diez tiendas, diez millones y una idea que no te deja dormir: que nada de lo que vendes pase por manos ajenas. Ni la milpa.',
+    meta: 'Ten granja, fábrica, centro de distribución y tiendas propias trabajando, y llega a 100 millones de patrimonio.',
+    final: 'Empezaste levantando una cortina en Mérida. Hoy, desde la semilla hasta el ticket, todo lleva tu nombre. Y todavía pasas a la primera tienda a revisar que no falte cambio.',
+    pista: 'La fábrica pide 10 tiendas con ganancias y 10 millones en caja, así que no gastes antes de construirla. Después la granja y el centro de distribución. Las tiendas en otras ciudades son las que más suben tu patrimonio.',
+    reto: 'Nunca caigas en números rojos.', logrado: g => !g.mision?.rojo,
+    prepara: g => montar(g, { tiendas: Array.from({ length: 10 }, () => M.surtido(g)), gente: 2, caja: GRANDES.milpa, mandos: true }),
+    metas: g => { const hay = (t: D.Tipo) => g.emp.some(e => e.co === 0 && e.tipo === t && (t === 'cedis' ? R.rendimiento(g, e) > 0 : e.u.some(u => u?.t === 'venta' && u.sal > 0))), v = patrimonioReal(g), q = (t: D.Tipo, txt: string) => ({ txt, va: hay(t) ? 'sí' : 'todavía no', ok: hay(t) }); return [
+      q('fabrica', 'Fábrica trabajando'), q('granja', 'Granja trabajando'), q('cedis', 'Centro de distribución con personal'), { txt: 'Patrimonio de 100 millones, sin inflación', va: `va en ${(v / 1e6).toLocaleString('es-MX', { maximumFractionDigits: 1 })}`, ok: v >= D.META }] },
+  },
 ]
-export const CAPITULOS = { 1: 'El changarro', 2: 'La cadena' } as const
+export const CAPITULOS = { 1: 'El changarro', 2: 'La cadena', 3: 'El emporio' } as const
 export const misionDe = (g: Estado) => CAMPANA.find(m => m.id === g.mision?.id)
 
 /** Cómo la dejó el tío: precios sobre lo normal, personal de más y deudas. */
@@ -133,13 +175,14 @@ function limpiar(g: Estado) {
   }
   g.avisos = []
 }
-interface Arranque { tiendas: string[][]; /** empleados por tienda */ gente: number; caja: number; /** parte del capital de la ciudad que se debe */ credito?: number; /** tiendas de Altamar */ rival?: number }
+interface Arranque { tiendas: string[][]; /** empleados por tienda */ gente: number; caja: number; /** parte del capital de la ciudad que se debe */ credito?: number; /** tiendas de Altamar */ rival?: number; /** cada tienda ya tiene supervisor */ mandos?: boolean }
 /** Compañía que ya opera: tiendas abiertas con su gente, y a veces un rival grande. */
 function montar(g: Estado, a: Arranque) {
   const c = g.co[0], v = g.co[1], suyo = v.caja; c.caja = v.caja = 5e7
   for (const ps of a.tiendas) { const s = M.sitio(g, 'tienda')!, e = M.construir(g, 0, 'tienda', s.x, s.y, ps)!; R.contratarVarios(g, e, a.gente); e.dep = e.obra * 0.2 }
   for (let i = 0; i < (a.rival ?? 0); i++) { const s = M.sitio(g, 'tienda')!, e = M.construir(g, 1, 'tienda', s.x, s.y, M.surtido(g))!; for (const u of e.u) if (u?.t === 'venta') u.modo = 'gerente' }
   for (const q of g.rh.gente) q.desde = -400
+  if (a.mandos) for (const e of M.tiendasDe(g, 0)) { const q = R.enEmpresa(g, e)[0]; if (q) R.ascender(g, q) }
   M.llenar(g)
   c.caja = a.caja; v.caja = suyo; if (a.credito) g.credito = M.creditoInicial(M.ciudad(g), 1 - a.credito)
   limpiar(g)

@@ -588,3 +588,28 @@ describe('segundo capítulo', () => {
   }, 40000)
   it('Altamar no pasa de su tope y las tiendas empiezan surtidas', () => { const g = CA.empezar('altamar', 'X', 7); for (const c of [0, 1]) for (const e of M.tiendasDe(g, c)) expect(e.u.some(u => u?.t === 'venta' && u.s.q > 0)).toBe(true); correr(g, 900); expect(M.tiendasDe(g, 1).length).toBeLessThanOrEqual(7) })
 })
+describe('tercer capítulo', () => {
+  const juega = (id: string, s: number, bien: boolean) => {
+    const g = CA.empezar(id, 'X', s), lim = CA.misionDe(g)!.limite * 30 + 1; cuadra(g)
+    const hay = (t: string) => g.emp.some(e => e.co === 0 && e.tipo === t), c = g.co[0]
+    const pon = (t: 'oficina' | 'cedis' | 'fabrica' | 'granja', ps: string[], col: number) => { const q = M.sitio(g, t, t === 'oficina'); if (hay(t) || !q || c.caja < M.costoTotal(g, t, q.x, q.y, ps) + col) return; const e = M.construir(g, 0, t, q.x, q.y, ps); if (e) for (const u of e.u) if (u?.t === 'venta') u.modo = 'gerente' }
+    for (let d = 0; d < lim && !g.mision!.fin; d++) {
+      if (bien && d % 15 === 0) {
+        for (const e of g.emp) if (e.co === 0 && e.tipo !== 'tienda') { const f = R.necesita(g, e) - R.enEmpresa(g, e).length; if (f > 0) R.contratarVarios(g, e, f) }
+        if (id === 'ciudades') {
+          const falta = ['campeche', 'villahermosa', 'cancun'].find(q => !g.abiertas.includes(q)), vac = g.abiertas.find(q => !M.tiendasDe(g, 0).some(e => e.ci === q))
+          for (const p of g.rh.abiertos) if (p.startsWith('reg:') && !g.rh.ej[p] && c.caja > 1e5) R.contratar(g, p, 1)
+          M.ir(g, vac ?? g.sede); administrar(g, false, true, !!vac); if (!vac && falta && c.caja > M.costoPlaza(g, falta) + 620_000 * M.ciudadId(falta).inversion * g.pl) M.abrirPlaza(g, falta)
+        } else if (id === 'campana') {
+          administrar(g, false, false, false); pon('oficina', [], 3e5); B.gobernar(g, true); if (!g.rh.ej.finanzas && c.caja > 3e5) { if (!g.rh.abiertos.includes('finanzas')) R.crearPuesto(g, 'finanzas'); R.contratar(g, 'finanzas', 1) }
+          if (!B.de(g).ruta) B.transformar(g, 'simple'); if (!B.de(g).cotiza && B.de(g).ruta) B.ofrecer(g, 0.2)
+        } else { M.ir(g, 'merida'); pon('fabrica', ['pan'], 3e5); if (hay('fabrica')) { pon('granja', ['trigo', 'azucar'], 6e5); pon('cedis', [], 6e5) } if (hay('fabrica') || d > 360) administrarRed(g, true); else administrar(g, false, false, false) }
+      }
+      M.dia(g); C.atender(g)
+    } cuadra(g); return g
+  }
+  for (const m of CA.CAMPANA.filter(q => q.cap === 3)) it(`final: «${m.nombre}» se gana con tres estrellas y se pierde sin hacer nada`, () => {
+    const g = juega(m.id, 77, true); expect(g.mision!.fin).toBe('bien'); expect(CA.contar(g.mision!.estrellas)).toBe(3); expect(m.leccion(g)).not.toMatch(/NaN|undefined|Infinity/); expect(m.leccion(g)).toBeTruthy(); expect(juega(m.id, 77, false).mision!.fin).toBe('mal')
+  }, 58000)
+  it('final: son diez misiones con ids y temas válidos, y no se cumplen solas', () => { expect(CA.CAMPANA).toHaveLength(10); expect(new Set(CA.CAMPANA.map(m => m.id)).size).toBe(10); for (const m of CA.CAMPANA) { const g = CA.empezar(m.id, 'X', 3); expect(m.metas(g).every(q => q.ok)).toBe(false); expect(m.leccion(g)).not.toMatch(/NaN|undefined|Infinity/) } })
+})

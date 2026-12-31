@@ -168,7 +168,7 @@ function Juego({ g, salir, cerrar, otra }: { g: Estado; salir: () => void; cerra
     {conf && !acabo && !quitar && <Conflicto g={g} cambio={cambio} seguir={() => { setConf(false); setVel(previo.current); previo.current = 0; cambio() }} />}
     {copia && <Exportar g={g} cerrar={() => setCopia(false)} />}
     {quitar && <Confirmar g={g} boton={g.mision ? 'Abandonar misión' : 'Eliminar y empezar de cero'} no={() => setQuitar(false)} si={() => { eliminada.current = true; borrar(g); salir() }} />}
-    {termino && <Resultado g={g} otra={otra} menu={salir} />}
+    {termino && <Resultado g={g} avance={cargarAvance()} otra={otra} menu={salir} />}
     {!g.mision && (g.fin || g.gano) && <div className="velo"><div role="dialog" aria-modal="true"><h2>{g.fin ? 'Tu compañía quebró' : '¡Construiste un emporio!'}</h2><p>{g.fin ? 'Pasaste 60 días con la caja en negativo. Prueba con menos deuda, mejor ubicación y solo el personal que haga falta. Tus récords se conservan.' : `Llegaste a 100 millones de patrimonio en ${Math.floor(g.dia / 360)} años y ${Math.floor((g.dia % 360) / 30)} meses. Ya eres Magnate del sureste, y arriba todavía quedan Titán y Leyenda.`}</p>{g.fin ? <button className="principal" onClick={() => { eliminada.current = true; borrar(); salir() }}>Empezar de cero</button> : <button className="principal" onClick={() => { g.gano = false; cambio() }}>Seguir jugando</button>}</div></div>}
   </div></Partida.Provider>
 }

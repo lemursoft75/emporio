@@ -79,7 +79,7 @@ export function porque(g: Estado): Cambio | null {
 }
 
 // ---------- Glosario ----------
-export type Termino = 'ventas' | 'costo' | 'bruta' | 'bruto' | 'contribucion' | 'operacion' | 'neta' | 'neto' | 'fijos' | 'nomina' | 'renta' | 'direccion' | 'liquidacion' | 'publicidad' | 'depreciacion' | 'interes' | 'impuesto' | 'merma' | 'proyeccion' | 'vacantes' | 'equilibrio' | 'activo' | 'inventario' | 'pasivo' | 'capital' | 'acumuladas' | 'flujo' | 'inversion' | 'reserva' | 'liquidez' | 'endeudamiento' | 'rotacion' | 'roe' | 'dupont' | 'inflacion' | 'elasticidad' | 'clima' | 'personal' | 'otros' | 'rotacionPersonal'
+export type Termino = 'ventas' | 'costo' | 'bruta' | 'bruto' | 'contribucion' | 'operacion' | 'neta' | 'neto' | 'fijos' | 'nomina' | 'renta' | 'direccion' | 'liquidacion' | 'publicidad' | 'depreciacion' | 'interes' | 'impuesto' | 'merma' | 'proyeccion' | 'vacantes' | 'equilibrio' | 'activo' | 'inventario' | 'pasivo' | 'capital' | 'acumuladas' | 'flujo' | 'inversion' | 'reserva' | 'liquidez' | 'endeudamiento' | 'rotacion' | 'roe' | 'dupont' | 'inflacion' | 'elasticidad' | 'clima' | 'personal' | 'otros' | 'rotacionPersonal' | 'diversificacion' | 'bursatil' | 'integracion'
 interface Ficha { nombre: string; def: string; /** con los números del jugador; vacío si aún no hay */ ej?: (g: Estado) => string | false | undefined }
 const ult = (g: Estado) => { const h = g.co[0].hist.at(-1); return h && h.l.ventas > 0 ? h : undefined }
 const linea = (k: keyof M.Libro, t: (v: string, parte: string) => string) => (g: Estado) => { const h = ult(g); return !!h && h.l[k] > 0.5 && t(pesos(h.l[k]), pc(h.l[k] / h.l.ventas)) }
@@ -124,5 +124,8 @@ export const GLOSARIO: Record<Termino, Ficha> = {
   dupont: { nombre: 'Análisis DuPont', def: 'Separa el ROE en tres partes: cuánto ganas por venta, cuánto vendes con lo que tienes y cuánta deuda usas. Así ves de dónde viene el rendimiento.' },
   inflacion: { nombre: 'Inflación', def: 'La subida general de precios. Con el mismo dinero compras menos, y por eso los rangos descuentan su efecto.', ej: g => `Desde que empezaste, los precios han subido ${pc(g.pl - 1)}.` },
   elasticidad: { nombre: 'Elasticidad del precio', def: 'Qué tanto cambian tus ventas cuando mueves el precio. En productos básicos, que hay en todos lados, la gente se va pronto a otra tienda.' },
+  diversificacion: { nombre: 'Diversificación', def: 'Repartir el negocio entre varias ciudades o productos para que un problema en uno no lo tumbe todo. A cambio, cuesta más coordinarlo.', ej: g => { const n = g.abiertas.length; return `Hoy operas en ${n === 1 ? '1 ciudad' : `${n} ciudades`}.` } },
+  bursatil: { nombre: 'Oferta pública y gobierno corporativo', def: 'La oferta pública vende una parte de la compañía a inversionistas en la Bolsa. El gobierno corporativo son los consejeros, auditores y reportes que protegen a esos nuevos dueños.' },
+  integracion: { nombre: 'Integración vertical', def: 'Ser dueño de varios pasos de la cadena, desde la materia prima hasta la venta. Ganas el margen de cada paso y dependes menos de otros, pero cargas con más gastos fijos.' },
   clima: { nombre: 'Clima laboral', def: 'Cómo se siente la gente en su trabajo. Con mal clima hay más faltas, conflictos y renuncias, y todo eso cuesta.', ej: g => `El tuyo está en ${Math.round(g.rh.clima)} de 100.` },
 }

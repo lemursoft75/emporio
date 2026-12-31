@@ -199,3 +199,4 @@ header{position:relative}header .logo{margin-left:-10px}
 .nivel{font-weight:750}.nivel.bien{color:var(--bien)}.nivel.mal{color:var(--mal)}.nivel.regular{color:#8a5a00}
 .campo.borde{border:1.5px solid var(--raya)}.terminos{display:flex;flex-direction:column;margin:10px 0}.terminos .que{padding:11px 0;border-bottom:1px solid var(--raya);border-radius:0;width:100%}.terminos .que::after{content:none}
 .consejos .resumen{background:var(--claro);border:0;border-radius:12px;padding:12px;margin-bottom:10px}
+.copia .final{display:block;width:100%;aspect-ratio:4/3;object-fit:cover;border-radius:12px;margin-bottom:14px}

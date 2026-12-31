@@ -120,6 +120,14 @@ export const central = (tiendas: number) => (tiendas < 4 ? 0 : tiendas < 7 ? 14_
 export const OBRA_TIENDA_PROPIA = 640_000
 export const NOMBRE_DEPTO: Record<Depto, string> = { compra: 'Compras', produccion: 'Producción', venta: 'Ventas', publicidad: 'Publicidad' }
 export const NIVEL_MAX = 5
+/** Ingeniería de planta. `defecto`: piezas malas en una planta normal, ya contadas en el costo; `falla`: descomposturas al mes. */
+export const INGENIERIA = { defecto: 0.04, calidad: 0.5, falla: 0.05, previene: 0.35, metodos: 0.1 }
+/** Proyectos de mejora por tipo de planta. */
+export const MEJORAS = {
+  calidad: { nombre: 'Control estadístico de calidad', mensual: true, costo: { taller: 1800, fabrica: 16000 }, texto: 'Mides muestras durante el turno y corriges antes de que salgan piezas malas. Baja los defectos a la mitad.' },
+  preventivo: { nombre: 'Mantenimiento preventivo', mensual: true, costo: { taller: 200, fabrica: 2500, granja: 700 }, texto: 'Limpias, lubricas y cambias refacciones según un calendario. Las descomposturas bajan a un tercio.' },
+  metodos: { nombre: 'Estudio de métodos, 5S y SMED', mensual: false, costo: { taller: 30000, fabrica: 280000, granja: 90000 }, texto: 'Ordenas el área, quitas movimientos inútiles y acortas los cambios de producto. Sube 10 % la capacidad.' },
+} as const
 
 /** Capacidad diaria por departamento de nivel 1, en pesos a precio de referencia. */
 export const CAP = { compraConsumo: 9000, compraMateria: 40000, fabrica: 54000, taller: 10000, granja: 15000, ventaTienda: 7000, ventaMayor: 100000, ventaGranja: 40000 }

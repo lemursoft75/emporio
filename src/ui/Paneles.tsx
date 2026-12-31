@@ -18,6 +18,8 @@ import { MiLogo } from './Logo'
 import { corta, num, pct, plata, precio } from './util'
 import { Interior } from './Interior'
 import { Planta } from './Planta'
+import { Ingenieria, Proyecto } from './Ingenieria'
+import { esPlanta } from '../motor/industrial'
 import { Oficina } from './Oficina'
 import { Aspira } from './Personas'
 import { Apoyo, Bolsa } from './Bolsa'
@@ -117,6 +119,7 @@ function Nave({ g, x, y, ini, cambio, abrir, aviso }: Ctx & { x: number; y: numb
     {q.credito > 0 && <p className="nota">Los primeros {D.MUDANZA.gracia} meses pagas {plata(q.interes)} de intereses. Después, {plata(q.cuota)} al mes hasta completar {D.MUDANZA.plazo / 12} años.</p>}
     <h3>Lo que gastará cada mes, venda o no</h3><dl><dt>Sueldos de {f.gente} personas</dt><dd>{plata(f.nomina)}</dd><dt>Luz, agua y servicios</dt><dd>{plata(f.luz)}</dd><dt>Desgaste de nave y máquinas</dt><dd>{plata(f.desgaste)}</dd>{q.credito > 0 && <><dt>Pago del préstamo, tras la gracia</dt><dd>{plata(q.cuota)}</dd></>}<dt><b>Total</b></dt><dd><b>{plata(f.nomina + f.luz + f.desgaste + q.cuota)}</b></dd></dl>
     <p className="nota">{t && n > 0 && `${t.nombre} te deja hoy ${plata(deja)} al mes. `}La fábrica puede producir unas diez veces más que un taller, pero solo conviene si vende ese volumen: a tus negocios y a mayoristas.</p>
+    <Proyecto g={g} p={p} q={q} />
     {!q.presta && <p className="mal">El banco no te presta tanto: deberías más de {pct(D.MUDANZA.tope)} de lo que tienes. Pide menos o paga otras deudas.</p>}
     <div className="pie"><button className="principal" disabled={!ok || corto > 0 || !q.presta} onClick={() => { const e = M.abrirFabrica(g, x, y, p, parte); if (e) { cambio(); abrir(e); aviso(`${e.nombre} lista. Contrata al personal que falta.`) } }}>{t ? 'Mudar el taller' : 'Construir'} y pagar {corta(q.contado)}</button>{!ok ? <p className="mal">Todavía no cumples los requisitos de este giro.</p> : corto > 0 && <p className="mal">Te faltan {corta(corto)}.</p>}</div></>
 }
@@ -147,6 +150,7 @@ export function VistaEmpresa({ e, ...c }: Ctx & { e: Empresa }) {
       {!e.sup && <svg viewBox="0 0 300 300" preserveAspectRatio="none" aria-hidden="true">{ls.map(([a, b]) => <line key={a + '-' + b} x1={(a % 3) * 100 + 50} y1={((a / 3) | 0) * 100 + 50} x2={(b % 3) * 100 + 50} y2={((b / 3) | 0) * 100 + 50} />)}</svg>}
       {e.u.map((v, k) => <Celda key={k} e={e} u={v} k={k} on={i === k} mia={mia} tocar={() => { setI(i === k ? null : k); if (i === null) plano.current?.scrollIntoView({ block: 'start' }) }} />)}
     </div>}
+    {i === null && esPlanta(e) && <Ingenieria {...c} e={e} />}
     {mia && i === null && <Personal {...c} e={e} />}
     {i === null && mia && !esApoyo(e) && <p className="nota">{e.sup ? 'Toca un pasillo para cambiar su precio, su proveedor o su producto.' : 'Toca una casilla para configurarla. Las casillas vecinas, también en diagonal, se pasan la mercancía solas.'}</p>}
     {i !== null && !u && mia && <><h3>Añadir departamento, {corta(M.costoDepto(g, e.tipo, !!e.sup))}</h3><div className="seg">{(e.sup ? ['venta', 'publicidad'] as const : D.TIPOS[e.tipo].deptos).map(t => <button key={t} disabled={g.co[0].caja < M.costoDepto(g, e.tipo, !!e.sup)} onClick={() => { M.ponerDepto(g, e, i, t); c.cambio() }}><Glifo n={t} /> {D.NOMBRE_DEPTO[t]}</button>)}</div></>}

@@ -1,4 +1,5 @@
 // Consejos según la situación del negocio e indicadores del mes.
+import * as IND from './industrial'
 import * as COR from './corporativo'
 import * as B from './bolsa'
 import * as D from './datos'
@@ -57,6 +58,7 @@ const LECCIONES: [string, string][] = [
   ['Un taller necesita a quién venderle', 'Con una sola tienda pierde dinero, salvo que también venda a los negocios de la zona. Con tres tiendas propias ya tiene volumen seguro.'],
   ['Deja constancia de los problemas', 'Si alguien se insubordina o falta seguido, levanta un acta. Con tres en un año puedes despedir pagando solo el finiquito. Pero escucha antes: castigar a quien tiene una buena razón enoja a todos.'],
   ['Prepárate para un socio', 'Desde el tercer año puedes buscar uno. Revisa en Finanzas qué números le van a importar.'],
+  ['Mide tu planta', 'Si tienes un taller o una fábrica, tócalo y abre «Ingeniería de la planta»: ahí ves su cuello de botella, su OEE y lo que cuesta cada unidad.'],
 ]
 export function consejos(g: Estado, max = 3): Consejo[] {
   const r: Consejo[] = [], c = g.co[0], es = mias(g), ts = es.filter(e => e.tipo === 'tienda'), d = g.rh.dir
@@ -148,6 +150,10 @@ export function consejos(g: Estado, max = 3): Consejo[] {
   const k = g.credito
   // Abrir otra tienda rinde más que ahorrar intereses: solo conviene adelantar si sobra dinero.
   if (k && c.caja > Math.max(fijos * 3 + 25_000, cuesta + colchon) && !r.some(x => x.id === 'crecer' || x.id === 'plaza')) { const m = Math.min(k.saldo, Math.max(25_000, Math.floor((c.caja - fijos * 3) / 2 / 5000) * 5000)); r.push({ id: 'adelantar', titulo: 'Adelanta parte de tu crédito', texto: `Pagas ${Math.round(k.tasa * 100)} % de interés al año. Te sobra caja y cada peso adelantado deja de generar intereses.`, accion: `Adelantas ${pesos(m)}`, hacer: () => { const v = M.adelantar(g, m); return v > 0 ? `Adelantaste ${pesos(v)}.` : null } }) }
+  for (const e of IND.plantas(g)) for (const m of IND.mejorasDe(e)) {
+    const b = e.mej?.[m] === undefined ? IND.beneficio(g, e, m) : null, k = IND.costoMejora(g, e, m), q = D.MEJORAS[m]
+    if (b !== null && (q.mensual ? b > k * 1.4 : b * 14 > k) && c.caja > k + fijos * 1.5) r.push({ id: `mejora${m}${e.id}`, titulo: `Mejora ${e.nombre}`, texto: `${q.nombre}. ${q.texto} Estimo ${pesos(b)} al mes de beneficio.`, accion: `Lo aplicas por ${pesos(k)}${q.mensual ? ' al mes' : ''}`, hacer: () => (IND.mejorar(g, e, m) ? 'Mejora en marcha. Compara el resultado en unos cuatro meses.' : null) })
+  }
   const util = r.filter(x => x.urgente || g.dia - (g.omitidos[x.id] ?? -999) >= 90).sort((a, b) => +!!b.urgente - +!!a.urgente).slice(0, max)
   const lec = g.modo === 'aprendiz' ? LECCIONES.findIndex((_, i) => g.omitidos[`leccion${i}`] === undefined) : -1
   if (!util.length && lec >= 0) util.push({ id: `leccion${lec}`, titulo: LECCIONES[lec][0], texto: LECCIONES[lec][1], accion: '', hacer: () => 'Anotado.' })

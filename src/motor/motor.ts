@@ -4,6 +4,7 @@ import type { Modo } from './asesor'
 import * as RH from './rh'
 import * as CON from './conflictos'
 import * as INC from './incidentes'
+import * as IND from './industrial'
 import * as EST from './estres'
 import * as CAM from './campana'
 import * as RAN from './rangos'
@@ -34,6 +35,7 @@ export interface Empresa {
   /** empaca granos y botanas en la trastienda */ empaca?: boolean
   /** venta diaria que se lograría con personal de sobra */ pot: number
   mes: Cuentas; hist: number[]
+  /** producción del mes en curso y meses cerrados */ ind?: IND.Planta; indH?: IND.MesPlanta[]; /** mejoras aplicadas y desde qué día */ mej?: Partial<Record<IND.Mejora, number>>
   /** lo que hoy la ayuda o la estorba */ mal?: INC.Efecto[]; /** día en que estrenó equipo */ nuevo?: number
 }
 export interface Libro { ventas: number; costo: number; nomina: number; renta: number; operacion: number; central: number; ejecutivos: number; personal: number; publicidad: number; depreciacion: number; interes: number; impuesto: number; otros: number }
@@ -183,13 +185,13 @@ export function precioImportacion(g: Estado, p: string) {
 }
 export const flete = (g: Estado, p: string, d: number) => refHoy(g, p) * D.FLETE * d
 export const factorNivel = (nv: number) => 1 + 0.6 * (nv - 1)
-export function capacidad({ tipo, sup }: { tipo: Tipo; sup?: object }, u: Unidad) {
+export function capacidad({ tipo, sup, mej }: { tipo: Tipo; sup?: object; mej?: Empresa['mej'] }, u: Unidad) {
   if (!u.p) return 0
   if (sup) return u.t === 'venta' ? (D.CAP.ventaTienda * D.SUPER.cap / P[u.p].ref) * factorNivel(u.nv) : 0
   const c = u.t === 'compra' ? (P[u.p].receta ? D.CAP.compraConsumo : D.CAP.compraMateria)
     : u.t === 'produccion' ? (tipo === 'granja' ? D.CAP.granja : tipo === 'taller' ? D.CAP.taller : D.CAP.fabrica)
     : u.t === 'venta' ? (tipo === 'tienda' ? D.CAP.ventaTienda : tipo === 'fabrica' || tipo === 'taller' ? D.CAP.ventaMayor : D.CAP.ventaGranja) : 0
-  return (c / P[u.p].ref) * factorNivel(u.nv)
+  return (c / P[u.p].ref) * factorNivel(u.nv) * (u.t === 'produccion' && mej?.metodos !== undefined ? 1 + D.INGENIERIA.metodos : 1)
 }
 export const transito = (x: number, y: number) => Math.max(0.45, 1.35 - dist({ x, y }, CENTRO) * 0.075)
 export function precioSuelo(g: Estado, x: number, y: number) {
@@ -272,7 +274,7 @@ export function gastar(g: Estado, co: number, k: 'operacion' | 'publicidad' | 'n
   const c = g.co[co]; c.caja -= m; c.l[k] += m
   if (e) { if (k === 'publicidad') e.mes.adv += m; else e.mes.ops += m }
 }
-function invertir(g: Estado, e: Empresa, m: number) { const c = g.co[e.co]; c.caja -= m; c.capexMes += m; e.obra += m }
+export function invertir(g: Estado, e: Empresa, m: number) { const c = g.co[e.co]; c.caja -= m; c.capexMes += m; e.obra += m }
 
 // ---------- Construcción ----------
 export function permitido(g: Estado, tipo: Tipo, x: number, y: number) {
@@ -592,22 +594,25 @@ function comprar(g: Estado, e: Empresa, u: Unidad) {
 }
 function producir(g: Estado, e: Empresa, i: number) {
   const u = e.u[i]!, p = P[u.p!]
-  let q = Math.min(capacidad(e, u) * RH.rendimiento(g, e), objetivo(e, u) - u.s.q); if (q <= 0) return
+  const cap = capacidad(e, u), hace = RH.rendimiento(g, e), falta = Math.max(0, Math.min(cap, objetivo(e, u) - u.s.q)), sirve = INC.factor(g, e, 'produccion'), mia = e.co === 0, d = IND.defectos(g, e), mas = IND.desperdicio(d)
+  let q = Math.min(cap * hace, falta); const queda = { demanda: falta, maquina: cap * sirve, gente: q, materia: q, caja: q }
+  const anota = () => { if (mia) IND.registrar(e, p.ref, cap, queda, e.tipo === 'granja' ? 0 : d) }
+  if (q <= 0) { anota(); return }
   const c = g.co[e.co]
   if (e.tipo === 'granja') {
     const k = p.ref * (1 - p.margen) * g.pl * D.COSTO_CULTIVO * ciudad(g).salarios
-    q = Math.min(q, Math.max(0, c.caja) / k); if (q <= 0) return
+    q = Math.min(q, Math.max(0, c.caja) / k); queda.caja = q; anota(); if (q <= 0) return
     c.caja -= q * k; meter(u.s, q, k, k, 45 + 7 * u.nv + RH.efectos(g, e.co).calidad); return
   }
   const rec = Object.entries(p.receta!)
   const fuentes = rec.map(([m]) => VEC[i].map(j => e.u[j]).filter((v): v is Unidad => !!v && v.t === 'compra' && v.p === m && v.s.q > 0))
-  rec.forEach(([, n], k) => { q = Math.min(q, fuentes[k].reduce((a, v) => a + v.s.q, 0) / n) })
-  const k = D.proceso(p, e.tipo === 'taller' ? D.COSTO_TALLER : D.COSTO_PRODUCIR) * g.pl * ciudad(g).salarios
-  q = Math.min(q, Math.max(0, c.caja) / k)
+  rec.forEach(([, n], k) => { q = Math.min(q, fuentes[k].reduce((a, v) => a + v.s.q, 0) / (n * mas)) }); queda.materia = q
+  const k = D.proceso(p, e.tipo === 'taller' ? D.COSTO_TALLER : D.COSTO_PRODUCIR) * g.pl * ciudad(g).salarios * mas
+  q = Math.min(q, Math.max(0, c.caja) / k); queda.caja = q; anota()
   if (q <= 1e-9) return
   let cc = 0, bb = 0, ql = 0, peso = 0
   rec.forEach(([m, n], j) => {
-    let r = q * n
+    let r = q * n * mas
     for (const v of fuentes[j]) {
       const t = Math.min(r, v.s.q); if (t <= 0) continue
       cc += t * v.s.c; bb += t * v.s.b; ql += t * v.s.ql * P[m].ref; peso += t * P[m].ref
@@ -615,7 +620,7 @@ function producir(g: Estado, e: Empresa, i: number) {
     }
   })
   c.caja -= q * k
-  meter(u.s, q, cc / q + k, bb / q + k, 0.5 * (ql / peso) + 0.5 * (40 + 10 * u.nv) + RH.efectos(g, e.co).calidad)
+  meter(u.s, q, cc / q + k, bb / q + k, 0.5 * (ql / peso) + 0.5 * (40 + 10 * u.nv) + RH.efectos(g, e.co).calidad + (e.mej?.calidad !== undefined ? 3 : 0))
 }
 function surtir(e: Empresa, i: number) {
   if (e.sup) return
@@ -696,6 +701,12 @@ function mayoreo(g: Estado) {
     }
   }
 }
+/** Mejor precio de mayoreo, y cuánto vende al día, de una fábrica que puede hacer `cap` unidades al día con costo `c`. */
+export function precioMayor(g: Estado, p: string, c: number, cap: number) {
+  const imp = precioImportacion(g, p), dem = demandaMayoreo(g, p); let mejor = { precio: imp * 0.9, q: 0 }, gm = -Infinity
+  for (let k = 0.5; k <= 0.95; k += 0.01) { const a = atractivoMayoreo(g, p, imp * k, 50), q = Math.min(cap, (dem * a) / (a + D.MAYOREO.otros)), gan = (imp * k - c) * q; if (gan > gm) { gm = gan; mejor = { precio: imp * k, q } } }
+  return mejor
+}
 /** Precio que maximiza la ganancia diaria estimada de un departamento de ventas. */
 export function precioSugerido(g: Estado, e: Empresa, u: Unidad): number {
   if (e.ci !== g.ciudad) return en(g, e.ci, () => precioSugerido(g, e, u))
@@ -764,6 +775,7 @@ function operar(g: Estado) {
     gastar(g, e.co, 'operacion', gastoDiario(g, e), e)
     gastar(g, e.co, 'nomina', RH.nominaEmpresa(g, e) / 30, e)
     if (e.seguro) gastar(g, e.co, 'operacion', (D.SEGURIDAD.mes * g.pl) / 30, e)
+    if (IND.esPlanta(e)) { IND.pasarDia(g, e); const k = IND.gastoMejoras(g, e); if (k) gastar(g, 0, 'operacion', k, e) }
     if (e.rentado) gastar(g, e.co, 'renta', rentaMes(g, e.x, e.y) / 30, e)
   }
 }
@@ -803,7 +815,7 @@ function cierreMes(g: Estado) {
   const ci = sede(g)
   for (const e of g.emp) {
     const d = Math.min(e.obra / D.TIPOS[e.tipo].vida, e.obra - e.dep); e.dep += d; g.co[e.co].l.depreciacion += d; e.mes.ops += d
-    e.hist.push(resultado(e.mes)); if (e.hist.length > 24) e.hist.shift(); e.mes = cuentas0()
+    IND.cerrarMes(g, e); e.hist.push(resultado(e.mes)); if (e.hist.length > 24) e.hist.shift(); e.mes = cuentas0()
   }
   for (const c of g.co) {
     const i = (c.deuda * ci.interes * RH.efectos(g, c.id).interes) / 12; c.caja -= i; c.l.interes += i

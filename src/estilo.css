@@ -225,3 +225,6 @@ header{position:relative}header .logo{margin-left:-10px}
 @keyframes banda{0%{opacity:0}12%,88%{opacity:1}100%{transform:translate(var(--x),var(--y));opacity:0}}@media(prefers-reduced-motion:reduce){.bulto{animation-play-state:paused}}
 .auxs{margin:14px 0}.auxs ul{margin:4px 0 8px;padding-left:20px}
 .seve{border:0;padding:0;margin:8px 0;display:flex;gap:18px;flex-wrap:wrap;background:none}.seve legend{font-weight:600;padding:0}.seve label{display:flex;align-items:center;gap:6px;min-height:44px}
+.ing{margin:14px 0}.ing .abre{width:100%;text-align:left;display:block}.ing .abre span{display:block;font-weight:750}.ing .abre span::after{content:" +"}.ing .abre[aria-expanded=true] span::after{content:" −"}.ing .abre small{display:block;font-weight:500;font-size:14px}
+.datos,.pareto{width:100%;border-collapse:collapse;margin:8px 0}.datos th,.datos td,.pareto th,.pareto td{padding:8px 4px;border-bottom:1px solid var(--raya);text-align:right;font-size:14px;vertical-align:top}.datos th:first-child,.pareto th:first-child{text-align:left}.pareto th i{display:block;height:8px;border-radius:0 4px 4px 0;background:var(--azul);margin-top:5px}
+.mejoras{list-style:none;padding:0;margin:8px 0}.mejoras li{border-bottom:1px solid var(--raya);padding:12px 0}.mejoras p{margin:5px 0}

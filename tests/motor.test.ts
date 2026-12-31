@@ -4,6 +4,7 @@ import { pisos, reparteOficina } from '../src/ui/Oficina'
 import { compradores, reparte, reparteSuper } from '../src/ui/Interior'
 import { marcha, reparteCedis, reparteFabrica, reparteGranja, reparteTaller } from '../src/ui/Planta'
 import { guia } from '../src/ui/guia'
+import * as IND from '../src/motor/industrial'
 import * as CL from '../src/motor/clase'
 import { ancho, codigos, renglones } from '../src/ui/pdf'
 import { claveDe, hayReporte, reporte } from '../src/ui/hojas'
@@ -717,8 +718,8 @@ describe('modo de clase', () => {
     expect(CL.tabla([{ ...r, nombre: '=HYPERLINK("x")', empresa: 'A, "B"' }], ',').split('\r\n')[1].startsWith(`"'=HYPERLINK(""x"")","A, ""B"""`)).toBe(true)
   })
   it('las actividades listas caben en su código y la guía tiene dos hojas', () => {
-    for (const { concepto, preguntas, sigue, una, crece, ...p } of CL.LISTAS) { const a = { ...p, s: 5 }; expect(CL.leer(CL.codigo(a))).toEqual(a); expect(preguntas).toHaveLength(3) }
-    expect(guia().match(/\/Type \/Page\b/g)).toHaveLength(2)
+    for (const { concepto, preguntas, sigue, una, crece, mejora, ...p } of CL.LISTAS) { const a = { ...p, s: 5 }; expect(CL.leer(CL.codigo(a))).toEqual(a); expect(preguntas).toHaveLength(3) }
+    expect(guia().match(/\/Type \/Page\b/g)).toHaveLength(3)
   })
 })
 describe('frecuencia de los problemas', () => {
@@ -841,4 +842,36 @@ describe('giros', () => {
     const g = M.nuevaPartida('merida', 'X', 5); abrir(g, 'tienda', ['zapatos', 'camiseta', 'pan']); correr(g, 40); for (const m of [g.mkt, ...Object.values(g.plazas).map(p => p.mkt)]) { delete m.salsa; delete m.verdura }
     const h = arreglar(JSON.parse(JSON.stringify(g))); expect(h.mkt.salsa.pm).toBeGreaterThan(0); expect(h.plazas.cancun.mkt.verdura).toBeTruthy(); correr(h, 60); expect(h.emp[0].u.find(u => u?.t === 'venta' && u.p === 'zapatos')!.sal).toBeGreaterThan(0); cuadra(h)
   })
+})
+describe('ingeniería industrial', () => {
+  const planta = (tipo: 'taller' | 'fabrica' | 'granja', p: string, dias = 180) => { const g = M.nuevaPartida('merida', 'X', 7); g.co[0].caja = g.co[0].capital = 5e7; const e = abrir(g, tipo, [p]); for (const u of e.u) if (u?.t === 'venta') u.modo = 'gerente'; correr(g, dias); return { g, e } }
+  it('la capacidad se reparte completa entre lo producido y sus pérdidas', () => {
+    for (const [t, p] of [['taller', 'pan'], ['fabrica', 'queso'], ['granja', 'maiz']] as const) {
+      const { g, e } = planta(t, p, 90); if (t === 'granja') abrir(g, 'taller', ['botanas']); correr(g, 90); const x = IND.lectura(e, 6)!; expect(e.indH).toHaveLength(6)
+      expect(x.q + Object.values(x.perdida).reduce((a, v) => a + v, 0)).toBeCloseTo(x.cap, 0); for (const v of [x.uso, x.disp, x.rend, x.cal, x.oee]) { expect(v).toBeGreaterThan(0); expect(v).toBeLessThanOrEqual(1.0001) }
+      const u = IND.unitario(g, e)!; expect(u.total).toBeCloseTo(u.materia + u.proceso + u.fijo, 6); expect(IND.indicadores(e).length).toBeGreaterThan(3); expect(IND.pareto(x).at(-1)?.acumulado ?? 1).toBeCloseTo(1, 1); cuadra(g)
+      expect(IND.tabla(e, ',').split('\r\n')).toHaveLength(7)
+    }
+  })
+  it('sin personal, el cuello de botella es la gente; con la máquina parada, la máquina', () => {
+    const { g, e } = planta('taller', 'pan', 30); g.rh.gente = []; correr(g, 60); expect(IND.lectura(e, 1)!.limite).toBe('gente')
+    const b = planta('taller', 'pan', 30); b.e.mal = [{ k: 'produccion', m: 0.2, hasta: 999, txt: '' }]; correr(b.g, 90); expect(IND.lectura(b.e, 1)!.limite).toBe('maquina'); expect(IND.lectura(b.e, 1)!.disp).toBeLessThan(0.7)
+  })
+  it('cada mejora cambia lo que promete y se puede comparar', () => {
+    const { g, e } = planta('taller', 'pan'), d = IND.defectos(g, e), pr = e.u.find(u => u?.t === 'produccion')!, cap = M.capacidad(e, pr); for (const m of IND.mejorasDe(e)) expect(IND.mejorar(g, e, m)).toBe(true); expect(IND.mejorar(g, e, 'calidad')).toBe(false)
+    expect(IND.defectos(g, e)).toBeLessThan(d); expect(M.capacidad(e, pr)).toBeCloseTo(cap * 1.1); expect(IND.previene(e)).toBeLessThan(1); expect(IND.comparar(e, 'calidad')).toBeNull(); correr(g, 150); expect(IND.comparar(e, 'calidad')).toBeTruthy(); cuadra(g)
+    expect(IND.dejar(g, e, 'metodos')).toBe(false); expect(IND.dejar(g, e, 'calidad')).toBe(true); expect(IND.mejorasDe(abrir(g, 'granja', ['verdura']))).not.toContain('calidad')
+  })
+  it('el VPN es cero cuando la tasa es la TIR, y crece con las ventas', () => {
+    const g = M.nuevaPartida('merida', 'X', 7), s = M.sitio(g, 'fabrica', false)!, q = M.cotizarFabrica(g, s.x, s.y, 'pan', 0.5), v = [0.5, 0.7, 0.9].map(u => IND.evaluar(g, 'pan', q, u)); expect(v[0].vpn).toBeLessThan(v[1].vpn); expect(v[1].vpn).toBeLessThan(v[2].vpn)
+    const i = (1 + v[2].tir!) ** (1 / 12) - 1; expect((v[2].flujo * (1 - (1 + i) ** -IND.HORIZONTE)) / i / v[2].inversion).toBeCloseTo(1, 4); expect(Math.abs(IND.evaluar(g, 'pan', q, v[0].equilibrio).flujo)).toBeLessThan(1)
+  })
+  it('una partida anterior sigue y empieza a medirse', () => { const { g, e } = planta('taller', 'pan', 60); delete e.ind; delete e.indH; const h = arreglar(JSON.parse(JSON.stringify(g))), f = h.emp.find(q => q.id === e.id)!; expect(IND.lectura(f)).toBeNull(); correr(h, 30); expect(IND.lectura(f)).toBeTruthy() })
+  it('la clase puede empezar con taller y los códigos anteriores no cambian', () => {
+    const a: CL.Actividad = { s: 5, ci: 'merida', propio: 1, meses: 12, modo: 'aprendiz', titulo: 'T', nota: '' }, b = CL.gemela(a); expect(b.negocio).toBe('taller'); expect(CL.leer(CL.codigo(a))).toEqual(a); expect(CL.leer(CL.codigo(b))).toEqual(b); expect(CL.gemela(b)).toEqual(a); expect(CL.idDe(a)).not.toBe(CL.idDe(b))
+    const g = CL.empezar(b, 'X', 'Y', 0, 1, 'z'); expect(g.inicio).toBe('taller'); expect(g.clase!.id).toBe(CL.idDe(b)); const s = M.sitio(g, 'taller')!; const e = M.construir(g, 0, 'taller', s.x, s.y, ['pan'])!; R.contratarVarios(g, e, 1); correr(g, 90)
+    const r = CL.resultado(g, 'Ana'); expect(r.talleres).toBe(1); expect(r.oee).toBeGreaterThan(0); expect(CL.leerResultados(CL.codigoResultado(r)).bien[0]).toEqual(r)
+    const v = CL.resultado(CL.empezar(a, 'X', 'Y', 0, 1, 'z'), 'Ana'); expect(v.talleres).toBeUndefined(); expect(CL.leerResultados(CL.codigoResultado(v)).bien[0]).toEqual(v); for (const f of CL.tabla([r, v], ',').split('\r\n')) expect(f.split(',')).toHaveLength(20)
+  })
+  it('el reporte incluye la planta', () => { const { g } = planta('taller', 'pan'); expect(reporte(g, { nombre: '', grupo: '', materia: '', texto: '' }, new Date()).length).toBeGreaterThan(5000) })
 })

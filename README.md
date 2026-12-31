@@ -74,3 +74,9 @@ Una fábrica nace de un taller del mismo giro (`giroDe`). `requisitosFabrica` pi
 ## Supermercado y giros
 
 Un supermercado es una `tienda` con `sup`: pasillos que compran y venden solos, y cuenta como `SUPER.tiendas` en `cuantas` y `sanas`. `abrirSuper` recibe cinco tiendas de la ciudad, pasa gente y mercancía y crea el crédito de obra (`g.obras`). `estimarSuper` calcula lo que dejaría y lo que les quita a las demás tiendas. Si existe `src/arte/super.webp` el mapa lo usa; si no, dibuja una nave sencilla. Qué se ofrece en cada negocio está en `EN_TIENDA`, `EN_SUPER`, `EN_FABRICA`, `EN_TALLER` y `EN_GRANJA`.
+
+## Ingeniería industrial
+
+`src/motor/industrial.ts` registra cada día cuánto pudo producir una planta, cuánto produjo y qué se lo impidió (`e.ind`, y por mes en `e.indH`). De ahí salen OEE, takt, Pareto, costo unitario, MRP, las mejoras (`D.MEJORAS`) y la evaluación de una fábrica. Los defectos cambian el consumo de materia prima y proceso alrededor de `D.INGENIERIA.defecto`, que ya estaba en el costo. La pantalla es `src/ui/Ingenieria.tsx`; la sección del reporte está en `hojas.ts`.
+
+En las actividades de clase, `negocio: 'taller'` se agrega al código solo cuando hace falta: los códigos anteriores conservan su identificador. `gemela` crea la otra mitad del grupo.

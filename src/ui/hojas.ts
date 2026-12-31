@@ -1,4 +1,5 @@
 // Arma el reporte escolar en PDF con los datos de la partida.
+import * as D from '../motor/datos'
 import * as M from '../motor/motor'
 import type { Estado, Mes } from '../motor/motor'
 import { misionDe } from '../motor/campana'
@@ -6,6 +7,7 @@ import { modoDe } from '../motor/asesor'
 import { clave, efecto, pesos } from '../motor/bitacora'
 import { flujo, GLOSARIO, porque, razones, resultados, situacion, sumar, type Renglon } from '../motor/estudio'
 import * as B from '../motor/bolsa'
+import * as I from '../motor/industrial'
 import { claveAlumno, duracion } from '../motor/clase'
 import { ancho, CARTA, Pdf, renglones, type Color, type Letra } from './pdf'
 
@@ -93,7 +95,20 @@ export function reporte(g: Estado, a: Alumno, hoy: Date): string {
     tabla(['Del mes anterior al último mes cerrado', 'Efecto'], [{ t: 'Utilidad del mes anterior', v: [pesos(p.antes)], mal: [neg(p.antes)] }, ...p.causas.map(q => ({ t: q.txt, v: [mas(q.v)], mal: [q.v < 0] })), ...(Math.abs(p.resto) >= 1 ? [{ t: 'Otros cambios', v: [mas(p.resto)], mal: [p.resto < 0] }] : []), { t: `Utilidad de ${p.mes}`, v: [pesos(p.ahora)], mal: [neg(p.ahora)], fuerte: true }]); for (const q of p.causas) if (q.nota) parrafo(`${q.txt}: ${q.nota}`, { t: 9 }, 2) }
 
   // ---------- Decisiones ----------
-  const k0 = p ? 6 : 5, todas = g.bitacora?.d ?? [], ds = clave(g, TOPE_DECISIONES); seccion(`${k0}. Decisiones clave`, 130)
+  let k0 = p ? 6 : 5; const pl = I.plantas(g).map(e => ({ e, x: I.lectura(e, 12) })).filter(q => !!q.x).sort((q, r) => r.x!.cap - q.x!.cap)
+  if (pl.length) {
+    seccion(`${k0++}. Ingeniería de planta`, 200); if (pl.length > 3) parrafo(`Las 3 plantas de mayor capacidad, de ${pl.length}.`, { t: 9, c: GRIS })
+    const cent = (v: number) => '$' + v.toLocaleString('es-MX', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+    for (const { e, x: z } of pl.slice(0, 3)) {
+      const nm = z!.meses; sub(`${e.nombre}, ${nm === 1 ? 'un mes' : `últimos ${nm} meses`}`, 160); parrafo(I.cuello(e, z!), { t: 9.5 })
+      tabla(['Indicador', 'Valor'], I.indicadores(e, 12).map(r => ({ t: GLOSARIO[r.id].nombre, v: [`${r.valor} (${NIVEL[r.nivel].toLowerCase()})`], mal: [r.nivel === 'mal'] })))
+      for (const r of I.indicadores(e, 12)) parrafo(`${GLOSARIO[r.id].nombre}: ${r.formula} = ${r.cuenta}.`, { t: 8.5, c: GRIS }, 1); y += 8
+      const pa = I.pareto(z!); if (pa.length) tabla(['Capacidad que no se usó, por causa', 'Parte', 'Acumulado'], pa.map(q => ({ t: I.NOMBRE_CAUSA[q.causa], v: [pc(q.parte), pc(q.acumulado)] })))
+      const u = I.unitario(g, e); if (u) tabla(['Costo de una unidad, últimos 3 meses', 'Pesos'], [...(u.materia > 0 ? [{ t: 'Materia prima, con su desperdicio', v: [cent(u.materia)] }] : []), { t: 'Proceso', v: [cent(u.proceso)] }, { t: 'Parte de los gastos fijos', v: [cent(u.fijo)] }, { t: 'Total', v: [cent(u.total)], fuerte: true }, { t: 'Comprarla a un mayorista', v: [cent(u.comprar)] }])
+      for (const m of I.mejorasDe(e)) { const v = I.comparar(e, m); if (v) parrafo(`Mejora aplicada, ${D.MEJORAS[m].nombre.toLowerCase()}. ${v.que}: ${v.antes} antes, ${v.despues} después.`, { t: 9.5 }, 3) }
+    }
+  }
+  const todas = g.bitacora?.d ?? [], ds = clave(g, TOPE_DECISIONES); seccion(`${k0}. Decisiones clave`, 130)
   if (g.bitacora && g.bitacora.desde > 0) parrafo(`El registro de decisiones empezó el ${M.fecha(g.bitacora.desde)}. Lo anterior no quedó anotado.`, { t: 9, c: GRIS })
   if (!ds.length) parrafo('Todavía no hay decisiones registradas.')
   else {

@@ -1,7 +1,7 @@
 import { createContext, useContext, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import type { Estado } from '../motor/motor'
-import { GLOSARIO, porque, razones, type Nivel, type Termino } from '../motor/estudio'
+import { GLOSARIO, porque, razones, type Nivel, type Razon, type Termino } from '../motor/estudio'
 import { plata } from './util'
 
 /** Partida abierta, para que cada término ponga un ejemplo con sus números. */
@@ -25,11 +25,12 @@ export function PorQue({ g }: { g: Estado }) {
     <tr className="total"><th scope="row">Utilidad de {p.mes}</th><td className={p.ahora < -0.5 ? 'mal' : ''}>{plata(p.ahora)}</td></tr></tbody></table></>
 }
 const NIVEL: Record<Nivel, string> = { bien: 'Bien', regular: 'Cuidado', mal: 'Mal' }
+export const Razones = ({ l }: { l: Razon[] }) => <ul className="razones">{l.map(r => <li key={r.id}><div><Que id={r.id} /><b>{r.valor}</b></div><p><span className={'nivel ' + r.nivel}>{NIVEL[r.nivel]}</span> {r.lectura}</p><details><summary>Cómo se calcula</summary><p>{r.formula}</p><p>{r.cuenta}.</p></details></li>)}</ul>
 export function Analisis({ g }: { g: Estado }) {
   const x = razones(g)
   return <><h3>¿Por qué cambió tu utilidad?</h3><PorQue g={g} />
     <h3>Tus razones financieras</h3>{!x ? <p>Aparecen al cerrar tu primer mes con ventas.</p> : <><p className="nota">{x.meses === 1 ? 'Con un solo mes: tómalas como una primera idea.' : `Con tus últimos ${x.meses} meses cerrados.`} Son guías, no reglas: lo sano cambia según el giro.</p>
-      <ul className="razones">{x.r.map(r => <li key={r.id}><div><Que id={r.id} /><b>{r.valor}</b></div><p><span className={'nivel ' + r.nivel}>{NIVEL[r.nivel]}</span> {r.lectura}</p><details><summary>Cómo se calcula</summary><p>{r.formula}</p><p>{r.cuenta}.</p></details></li>)}</ul></>}
+      <Razones l={x.r} /></>}
     <Glosario /></>
 }
 const llano = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()

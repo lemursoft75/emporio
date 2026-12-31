@@ -51,8 +51,8 @@ export function administrarRed(g: M.Estado, deuda = false, regional = true) {
   if (regional) for (const p of g.rh.abiertos) if (p.startsWith('reg:') && c.caja > 60_000) R.contratar(g, p, 1)
 }
 /** Persona que solo hace lo que el asesor le dice, y acepta todo. */
-export function obedecer(ciudad: string, semilla: number, modo: A.Modo, anos: number, propio = 0.5, cuenta: Record<string, number> = {}) {
-  const g = M.nuevaPartida(ciudad, 'x', semilla, 'X', 0, propio); g.modo = modo
+export function obedecer(ciudad: string, semilla: number, modo: A.Modo, anos: number, propio = 0.5, cuenta: Record<string, number> = {}, taller = false) {
+  const g = M.nuevaPartida(ciudad, 'x', semilla, 'X', 0, propio); g.modo = modo; if (taller) M.empezarTaller(g)
   const atiende = () => { for (const c of A.consejos(g)) {
     cuenta[c.id] = (cuenta[c.id] ?? 0) + 1; if (c.hacer) { if (c.hacer()) A.omitir(g, c.id); continue }
     const d = c.ir!; if (d.t === 'terreno') M.en(g, d.ci, () => M.construir(g, 0, d.tipo, d.x, d.y, d.ps))

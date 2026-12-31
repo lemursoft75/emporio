@@ -1,6 +1,7 @@
 // Problemas que hay que resolver. Aquí están los del personal: pleitos, insubordinación, retardos, faltas y abandonos;
 // los de proveedores, equipo y clientes están en `incidentes.ts`.
 // Los atiende quien esté a cargo; si no hay nadie, llegan al dueño.
+import { previene } from './industrial'
 import { avisar, ciudadId, type Empresa, type Estado } from './motor'
 import * as I from './incidentes'
 import * as L from './romances'
@@ -264,7 +265,7 @@ function externos(g: Estado) {
   const r = g.rh
   for (const e of mias(g)) {
     const t = TASA_EXT[e.tipo === 'tienda' ? 'tienda' : 'otra'], corto = e.tipo === 'tienda' && R.enEmpresa(g, e).length < R.necesita(g, e)
-    const tasa = { proveedor: t.proveedor, equipo: t.equipo * (alta(g, e) ? 1.8 : 1) * (e.nuevo !== undefined && g.dia - e.nuevo < 720 ? 0.15 : 1), cliente: t.cliente * (corto ? 1.6 : 1) * (r.clima < 45 ? 1.4 : 1) }
+    const tasa = { proveedor: t.proveedor, equipo: t.equipo * (alta(g, e) ? 1.8 : 1) * (e.nuevo !== undefined && g.dia - e.nuevo < 720 ? 0.15 : 1) * previene(e), cliente: t.cliente * (corto ? 1.6 : 1) * (r.clima < 45 ? 1.4 : 1) }
     const z = R.dado(g) / Math.min(1.8, tropiezos(g)); let s = 0; const tipo = (['proveedor', 'equipo', 'cliente'] as const).find(k => z < (s += tasa[k] / 30)); if (!tipo) continue
     const x = I.crear(g, e, tipo); if (!x) continue
     if ((r.casos.length >= 2 || g.dia - r.ultimoCaso < RESPIRO) && !responsable(g, { ...x, id: 0, dia: 0 })) continue

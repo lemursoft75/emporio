@@ -81,7 +81,7 @@ export function porque(g: Estado): Cambio | null {
 }
 
 // ---------- Glosario ----------
-export type Termino = 'ventas' | 'costo' | 'bruta' | 'bruto' | 'contribucion' | 'operacion' | 'neta' | 'neto' | 'fijos' | 'nomina' | 'renta' | 'direccion' | 'liquidacion' | 'publicidad' | 'depreciacion' | 'interes' | 'impuesto' | 'merma' | 'proyeccion' | 'vacantes' | 'equilibrio' | 'activo' | 'inventario' | 'pasivo' | 'capital' | 'acumuladas' | 'flujo' | 'inversion' | 'reserva' | 'liquidez' | 'endeudamiento' | 'rotacion' | 'roe' | 'dupont' | 'inflacion' | 'elasticidad' | 'clima' | 'personal' | 'otros' | 'rotacionPersonal' | 'diversificacion' | 'bursatil' | 'integracion'
+export type Termino = 'ventas' | 'costo' | 'bruta' | 'bruto' | 'contribucion' | 'operacion' | 'neta' | 'neto' | 'fijos' | 'nomina' | 'renta' | 'direccion' | 'liquidacion' | 'publicidad' | 'depreciacion' | 'interes' | 'impuesto' | 'merma' | 'proyeccion' | 'vacantes' | 'equilibrio' | 'activo' | 'inventario' | 'pasivo' | 'capital' | 'acumuladas' | 'flujo' | 'inversion' | 'reserva' | 'liquidez' | 'endeudamiento' | 'rotacion' | 'roe' | 'dupont' | 'inflacion' | 'elasticidad' | 'clima' | 'personal' | 'otros' | 'rotacionPersonal' | 'diversificacion' | 'bursatil' | 'integracion' | 'capacidad' | 'oee' | 'takt' | 'productividad' | 'defectos' | 'flujoPlanta' | 'cuello' | 'pareto' | 'unitario' | 'hacerComprar' | 'mrp' | 'phva' | 'preventivo' | 'calidadControl' | 'smed' | 'economias' | 'vpn' | 'tir'
 interface Ficha { nombre: string; def: string; /** con los números del jugador; vacío si aún no hay */ ej?: (g: Estado) => string | false | undefined }
 const ult = (g: Estado) => { const h = g.co[0].hist.at(-1); return h && h.l.ventas > 0 ? h : undefined }
 const linea = (k: keyof M.Libro, t: (v: string, parte: string) => string) => (g: Estado) => { const h = ult(g); return !!h && h.l[k] > 0.5 && t(pesos(h.l[k]), pc(h.l[k] / h.l.ventas)) }
@@ -129,6 +129,25 @@ export const GLOSARIO: Record<Termino, Ficha> = {
   diversificacion: { nombre: 'Diversificación', def: 'Repartir el negocio entre varias ciudades o productos para que un problema en uno no lo tumbe todo. A cambio, cuesta más coordinarlo.', ej: g => { const n = g.abiertas.length; return `Hoy operas en ${n === 1 ? '1 ciudad' : `${n} ciudades`}.` } },
   bursatil: { nombre: 'Oferta pública y gobierno corporativo', def: 'La oferta pública vende una parte de la compañía a inversionistas en la Bolsa. El gobierno corporativo son los consejeros, auditores y reportes que protegen a esos nuevos dueños.' },
   integracion: { nombre: 'Integración vertical', def: 'Ser dueño de varios pasos de la cadena, desde la materia prima hasta la venta. Ganas el margen de cada paso y dependes menos de otros, pero cargas con más gastos fijos.' },
+  // Ingeniería industrial
+  capacidad: { nombre: 'Utilización de la capacidad', def: 'Qué parte de lo que la planta puede producir se produce de verdad. La capacidad instalada se paga completa aunque no se use.' },
+  oee: { nombre: 'OEE, eficiencia general del equipo', def: 'Multiplica tres cosas: disponibilidad (el equipo pudo trabajar), rendimiento (trabajó a buen ritmo) y calidad (las piezas salieron bien). Desde 85 % se considera de clase mundial.' },
+  takt: { nombre: 'Takt time y tiempo de ciclo', def: 'El takt es cada cuánto debe salir una unidad para cumplir con lo que se vende. El ciclo es cada cuánto puede salir. Si el ciclo es mayor que el takt, no alcanzas a cumplir.' },
+  productividad: { nombre: 'Productividad de la mano de obra', def: 'Unidades que se obtienen por cada hora de trabajo. Sube con mejor método, equipo y capacitación, no solo con más prisa.' },
+  defectos: { nombre: 'Tasa de defectos', def: 'Parte de lo producido que sale mal. Cada pieza mala ya gastó materia prima, tiempo y energía.' },
+  flujoPlanta: { nombre: 'Tiempo de flujo y ley de Little', def: 'Cuántos días tarda el material en cruzar la planta. La ley de Little dice que es el inventario dividido entre lo que sale cada día.' },
+  cuello: { nombre: 'Cuello de botella', def: 'El paso que limita a todo el sistema. La teoría de restricciones dice que mejorar cualquier otro paso no aumenta lo que vendes.' },
+  pareto: { nombre: 'Diagrama de Pareto', def: 'Ordena las causas de mayor a menor. Suele pasar que unas pocas explican casi todo el problema: empieza por ellas.' },
+  unitario: { nombre: 'Costo unitario', def: 'Lo que cuesta hacer una unidad: materia prima, proceso y la parte que le toca de los gastos fijos. Si produces más, los fijos se reparten entre más unidades y el costo baja.' },
+  hacerComprar: { nombre: 'Hacer o comprar', def: 'Comparar lo que cuesta producir algo con lo que cobra un proveedor. A corto plazo se usan solo los costos que evitarías; los fijos que seguirías pagando no cuentan.' },
+  mrp: { nombre: 'Explosión de materiales (MRP)', def: 'Calcular cuánta materia prima hace falta a partir de lo que vas a producir y de la receta, y compararla con lo que hay en almacén.' },
+  phva: { nombre: 'Mejora continua: ciclo PHVA', def: 'Planear, hacer, verificar y actuar. Mides, eliges una mejora, la aplicas, comparas antes y después, y la conservas o la corriges.' },
+  preventivo: { nombre: 'Mantenimiento preventivo', def: 'Dar servicio al equipo antes de que falle. Cuesta poco cada mes y evita paros y reparaciones de emergencia.' },
+  calidadControl: { nombre: 'Control estadístico de calidad', def: 'Medir muestras del proceso para notar cuándo se sale de lo normal y corregirlo a tiempo, en vez de revisar todo al final.' },
+  smed: { nombre: 'Estudio de métodos, 5S y SMED', def: 'Las 5S ordenan el lugar de trabajo; el estudio de métodos quita movimientos inútiles; SMED acorta los cambios de un producto a otro.' },
+  economias: { nombre: 'Economías de escala', def: 'Al producir más, cada unidad cuesta menos porque los gastos fijos se reparten. Por eso una fábrica solo conviene con mucho volumen.' },
+  vpn: { nombre: 'VPN, valor presente neto', def: 'Lo que gana un proyecto en pesos de hoy, después de recuperar la inversión y pagar el costo del dinero. Si es positivo, conviene.' },
+  tir: { nombre: 'TIR, tasa interna de retorno', def: 'El rendimiento anual que da el proyecto. Conviene si es mayor que lo que cuesta el dinero.' },
   clima: { nombre: 'Clima laboral', def: 'Cómo se siente la gente en su trabajo. Con mal clima hay más faltas, conflictos y renuncias, y todo eso cuesta.', ej: g => `El tuyo está en ${Math.round(g.rh.clima)} de 100.` },
 }
 

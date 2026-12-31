@@ -215,6 +215,7 @@ header{position:relative}header .logo{margin-left:-10px}
 @media(prefers-reduced-motion:reduce){.reanuda .disco,.tiempo button.llama{animation:none}.tiempo button.llama{box-shadow:0 0 0 3px #ffd54a66}}
 .interior{margin:10px 0 0}.lupa.cerca{overflow:auto;max-height:min(62vh,460px);border-radius:12px}.lupa.cerca .local{width:240%}.acerca{margin-top:6px}.interior>p{font-size:15px;min-height:2.8em;margin-top:4px}
 .local{position:relative;user-select:none;container-type:inline-size}.local .piso{display:block;width:100%;height:100%}.local>.mueble{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.local.espera>.gente,.local.espera>.mueble,.local.espera>.bulto,.local.espera>.piso{visibility:hidden}.local>.llega{position:absolute;inset:0;margin:0;display:grid;place-items:center;text-align:center;padding:0 12%;font-size:15px}
 .local>.gente{position:absolute;left:0;top:0;display:block;transform-origin:50% 100%;pointer-events:none;will-change:transform}.local>.gente:not(:last-child){margin:0}
 .local>button.gente{pointer-events:auto;overflow:visible;padding:0;border:0;background:none;min-height:0;min-width:0;width:auto;border-radius:10px;transition:none}.local>button.gente:hover{background:none}.local>button.gente::before{content:'';position:absolute;inset:0 -9px}
 .cuerpo,.cuerpo img{display:block;width:auto;max-width:none}.cuerpo img:not(.frente),.cuerpo[data-modo=atras]>.frente,.cuerpo[data-modo=silla]>.frente{display:none}.cuerpo[data-modo=atras]>.atras,.cuerpo[data-modo=silla]>.silla{display:block}

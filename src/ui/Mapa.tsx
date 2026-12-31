@@ -26,10 +26,12 @@ function arbol(c: C, x: number, y: number, s: number) {
 }
 // Edificios: sprites recortados con arte/recortar.py
 const SP: Record<string, HTMLImageElement> = {}, listas = new Set<() => void>()
-for (const [ruta, url] of Object.entries(import.meta.glob(['../arte/*.webp', '!../arte/portada.webp'], { eager: true, query: '?inline', import: 'default' }) as Record<string, string>)) {
+for (const [ruta, url] of Object.entries(import.meta.glob(['../arte/*.webp', '!../arte/portada.webp'], { eager: true, query: '?no-inline', import: 'default' }) as Record<string, string>)) {
   const n = ruta.split('/').pop()!.replace('.webp', ''); 
   const i = new Image(); i.onload = () => listas.forEach(f => f()); i.src = url; SP[n] = i
 }
+// Lo que no llegó por falta de internet se vuelve a pedir al regresar la conexión.
+if (typeof window !== 'undefined') addEventListener('online', () => { for (const i of Object.values(SP)) if (i.complete && !i.naturalWidth) i.src = i.src })
 const logos: Record<string, HTMLImageElement> = {}
 function dibujoLogo(g: Estado) {
   const u = srcLogo(g.logo); if (!u) return null

@@ -1,8 +1,8 @@
-import { useEffect, useLayoutEffect, useRef, type ReactNode } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { Escena, type Quien } from './andar'
 import type { Lugar, Punto } from './lugares'
 
-const DIBUJOS = Object.fromEntries(Object.entries(import.meta.glob<string>('../interior/*.webp', { eager: true, import: 'default' })).map(([k, v]) => [k.split('/').pop()!.replace('.webp', ''), v]))
+const DIBUJOS = Object.fromEntries(Object.entries(import.meta.glob<string>('../interior/*.webp', { eager: true, query: '?no-inline', import: 'default' })).map(([k, v]) => [k.split('/').pop()!.replace('.webp', ''), v]))
 export interface Persona extends Quien {
   /** dibujo de frente */ img: string; /** de espaldas, si hay */ atras?: string; /** en su escritorio, y hacia dónde mira ese dibujo */ silla?: string
   /** con nombre se puede tocar */ nombre?: string; /** letrero o retrato que lo acompaña */ cara?: ReactNode; sentado?: boolean; /** cuánto más alto es su dibujo, por ejemplo con carrito */ talla?: number
@@ -18,6 +18,9 @@ export function Escenario({ lugar: l, fondo, alt, gente, ver, tocar, children }:
     // Los dibujos de espaldas miran a la derecha; los de escritorio, a la izquierda.
     const c = n.firstElementChild as HTMLElement, m = p.silla && a.sentado ? 'silla' : p.atras && a.sube ? 'atras' : 'frente', mira = m === 'atras' ? 1 : m === 'silla' ? -1 : p.mira, v = a.dir !== mira ? '-1 1' : '1 1'
     if (c.dataset.modo !== m) c.dataset.modo = m; if (c.style.scale !== v) c.style.scale = v } }
+  // La gente aparece cuando ya llegó el dibujo del local.
+  const [llego, setLlego] = useState(''), [mal, setMal] = useState(''), [vez, setVez] = useState(0)
+  useEffect(() => { const f = () => { setMal(''); setVez(v => v + 1); for (const i of local.current?.querySelectorAll('img') ?? []) if (i.complete && !i.naturalWidth) i.src = i.src }; addEventListener('online', f); return () => removeEventListener('online', f) }, [])
   const quienes = gente.map(p => p.id + p.papel + p.en).join()
   useLayoutEffect(() => { escena.current!.pon(vivos.current); pinta() }, [quienes, l])
   useEffect(() => {
@@ -26,7 +29,7 @@ export function Escenario({ lugar: l, fondo, alt, gente, ver, tocar, children }:
     id = requestAnimationFrame(paso); return () => cancelAnimationFrame(id)
   }, [])
   const alto = (s?: boolean, t = 1) => ({ height: u(l.alto * t * (s ? 0.913 : 1)) })
-  return <div className="local" ref={local} style={{ aspectRatio: `${w}/${h}` }}><img className="piso" src={DIBUJOS[fondo]} alt={alt} draggable={false} />
+  return <div className={llego === fondo ? 'local' : 'local espera'} ref={local} style={{ aspectRatio: `${w}/${h}` }}><img key={mal ? 'mal' : vez} className="piso" src={DIBUJOS[fondo]} alt={alt} draggable={false} onLoad={() => setLlego(fondo)} onError={() => setMal(fondo)} />{llego !== fondo && <p className="llega" role="status">{mal === fondo ? 'Este dibujo todavía no se descarga. Aparecerá cuando tengas internet; el juego sigue funcionando.' : 'Cargando el local…'}</p>}
     {l.muebles.map((m, i) => <img key={fondo + i} className="mueble" src={DIBUJOS[fondo]} alt="" draggable={false} style={{ zIndex: m.z, clipPath: recorte(m.p) }} />)}
     {children}
     {gente.map(p => { const cuerpo = <><span className="cuerpo"><img className="frente" style={alto(p.sentado, p.talla)} src={DIBUJOS[p.img]} alt="" draggable={false} />{p.atras && <img className="atras" style={alto()} src={DIBUJOS[p.atras]} alt="" draggable={false} />}{p.silla && <img className="silla" style={alto(true)} src={DIBUJOS[p.silla]} alt="" draggable={false} />}</span>{p.cara && <span className="cara">{p.cara}</span>}</>

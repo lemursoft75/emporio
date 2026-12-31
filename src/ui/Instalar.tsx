@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Capacitor } from '@capacitor/core'
 
+declare const __VERSION__: string
 /** Instalar desde el navegador y abrir sin conexión. Solo en la web propia: ni en el visor de Claude ni en la app de Android. */
 interface Aviso extends Event { prompt: () => Promise<void>; userChoice: Promise<{ outcome: string }> }
 export const propia = import.meta.env.PROD && window.self === window.top && isSecureContext && 'serviceWorker' in navigator && !Capacitor.isNativePlatform()
@@ -13,7 +14,9 @@ if (propia) {
   addEventListener('appinstalled', () => { aviso = null; avisa() })
   navigator.serviceWorker.addEventListener('message', e => { if (e.data === 'lista') { lista = true; avisa() } })
   navigator.serviceWorker.startMessages()
-  addEventListener('load', () => navigator.serviceWorker.register('./sw.js').then(() => navigator.serviceWorker.ready).then(r => r.active?.postMessage('guarda')).catch(() => { /* sigue funcionando con internet */ }))
+  // Al publicarse otra versión, el guardián nuevo toma el control a media partida: también hay que pedirle que guarde.
+  navigator.serviceWorker.addEventListener('controllerchange', () => navigator.serviceWorker.controller?.postMessage({ guarda: __VERSION__ }))
+  addEventListener('load', () => navigator.serviceWorker.register('./sw.js').then(() => navigator.serviceWorker.ready).then(r => r.active?.postMessage({ guarda: __VERSION__ })).catch(() => { /* sigue funcionando con internet */ }))
   if (instalada) navigator.storage?.persist?.().catch(() => {})
 }
 export function Instalar() {

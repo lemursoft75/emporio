@@ -14,7 +14,7 @@ Simulador empresarial en español para PC y móvil. TypeScript + React + Canvas;
     npm install
     npm run dev      # abre la dirección que muestra, también desde el móvil en la misma red
     npm test
-    npm run build    # dist/index.html, un solo archivo que funciona sin conexión
+    npm run build    # dist/: la página y la carpeta dibujos/
 
 ## Android
 Requiere Android Studio.
@@ -47,7 +47,7 @@ Una partida incluye las cuatro ciudades. `Estado.ciudad` es la que está en uso 
 
 ## Instalar y jugar sin conexión
 
-`dist` es para la web propia; `claude/index.html`, para el visor de Claude.
+`dist` es para la web propia. Los dibujos del mapa y de los interiores van en `dist/dibujos`, con su huella en el nombre: `src/sw.js` guarda cada uno una sola vez y, en una versión nueva, baja solo los que cambiaron.
 
 En una web propia (Netlify, por ejemplo) el juego se instala desde el navegador y abre sin internet. `src/sw.js` guarda los archivos, `src/ui/Instalar.tsx` pone el botón y `vite.config.ts` cambia la versión en cada compilación. Hay que subir **toda** la carpeta `dist`. En el visor de Claude y en la app de Android se desactiva solo. Íconos: `arte/icono.py`.
 

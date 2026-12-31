@@ -9,6 +9,7 @@ import { Aspirantes, donde, type Ctx } from './Paneles'
 import { Conflictos } from './Conflictos'
 import { corta, pct, plata } from './util'
 import * as E from '../motor/estres'
+import { anotar } from '../motor/bitacora'
 import { historial, perfil } from '../motor/perfil'
 import { BarraEstres, PanelEstres } from './Estres'
 import { Aspira, Identidad, Iniciales, Retrato, ventaja } from './Personas'
@@ -50,7 +51,7 @@ export function Equipo({ ini, pestana = 0, ...c }: Ctx & { ini?: Puesto; pestana
 }
 function MiSueldo({ g, cambio, aviso }: Ctx) {
   const d = g.rh.dir, s = R.sueldoDirector(g), sug = R.sueldoSugerido(g), meta = R.energiaMeta(g, s), soc = g.soc.socio, parte = (1 - (soc?.pct ?? 0)) * M.balance(g, 0).patrimonio, [m, setM] = useState('')
-  const pon = (v: number) => { d.auto = false; d.sueldo = Math.max(0, Math.min(9_999_999, Math.round(v) || 0)); cambio() }, aporte = Math.min(d.ahorro, Math.max(0, +m || 0))
+  const pon = (v: number) => { const k = g.bitacora?.d.some(q => q.k === 'sueldo' && Math.floor(q.dia / 30) === Math.floor(g.dia / 30)); d.auto = false; d.sueldo = Math.max(0, Math.min(9_999_999, Math.round(v) || 0)); anotar(g, 'Finanzas', 'sueldo', k ? 0 : s, (_, t) => `Tu sueldo mensual: de ${plata(t)} a ${plata(d.sueldo)}`); cambio() }, aporte = Math.min(d.ahorro, Math.max(0, +m || 0))
   return <>
     <h3>Tu sueldo mensual</h3>
     <div className="fila precio"><button aria-label="Bajar mil pesos" onClick={() => pon(s - 1000)}>−1,000</button><input id="mi-sueldo" className="campo borde monto" inputMode="numeric" aria-label="Sueldo mensual en pesos" value={s} onChange={e => pon(+e.target.value.replace(/\D/g, ''))} /><button aria-label="Subir mil pesos" onClick={() => pon(s + 1000)}>+1,000</button></div>

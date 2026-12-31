@@ -1,5 +1,7 @@
 import { Analisis, Que } from './Estudio'
+import * as ES from '../motor/estudio'
 import type { Termino } from '../motor/estudio'
+import { anotar } from '../motor/bitacora'
 import { PanelMision } from './Campana'
 import { Rango } from './Rangos'
 import { Fragment, useState } from 'react'
@@ -142,7 +144,7 @@ function Editor({ g, cambio, aviso, e, i, u, mia }: Ctx & { e: Empresa; i: numbe
   const mal = M.problema(e, i), cap = M.capacidad(e.tipo, u), [elige, setElige] = useState(!u.p && u.t !== 'publicidad')
   const opciones = e.tipo === 'granja' || (e.tipo !== 'tienda' && u.t === 'compra') ? D.MATERIAS : e.tipo === 'taller' ? D.CONSUMO.filter(p => D.TALLER[p.id]) : D.CONSUMO
   const costo = M.costoNivel(g, e.tipo, u), paso = u.precio >= 100 ? 1 : u.precio >= 10 ? 0.1 : 0.01
-  const fija = (v: number) => { u.precio = M.redondear(Math.max(0.01, v)); if (u.modo === 'gerente') u.modo = 'inflacion'; cambio() }
+  const fija = (v: number) => { const de = u.precio, k = `precio:${e.id}:${i}:${u.p}`, ya = g.bitacora?.d.some(q => q.k === k && Math.floor(q.dia / 30) === Math.floor(g.dia / 30)); u.precio = M.redondear(Math.max(0.01, v)); if (u.modo === 'gerente') u.modo = 'inflacion'; if (u.precio !== de || ya) anotar(g, 'Precios', k, ya ? 0 : de, (_, t) => `Precio de ${P[u.p!].nombre.toLowerCase()} en ${e.nombre}: de ${precio(t)} a ${precio(u.precio)}`); cambio() }
   return <section className="editor">
     <h3>{D.NOMBRE_DEPTO[u.t]}{u.p ? `: ${P[u.p].nombre.toLowerCase()}` : ''} <small>nivel {u.nv}</small></h3>
     {mal && <p className="mal">{mal}</p>}
@@ -218,14 +220,14 @@ function Salud({ g }: Pick<Ctx, 'g'>) {
   return <><h3>Salud del negocio</h3><dl>{f.map(([a, b, ok]) => <Fragment key={a}><dt>{a}</dt><dd className={ok ? '' : 'mal'}>{b}</dd></Fragment>)}</dl>
     <p className={neto <= 0 ? 'mal' : 'nota'}>{neto <= 0 ? antes > 0 ? `Tu negocio deja ${plata(antes)} al mes antes de tu sueldo, y estás cobrando más que eso.` : 'El negocio pierde dinero aun sin tu sueldo: revisa productos, precios y personal.' : 'Promedio de los últimos tres meses. Guarda al menos dos meses de gastos fijos para imprevistos.'}</p></>
 }
-export function Finanzas({ g, cambio, aviso }: Ctx) {
+export function Finanzas({ g, cambio, aviso, reporte }: Ctx & { reporte: () => void }) {
   const c = g.co[0], b = M.balance(g, 0), lim = M.limiteCredito(g, 0), [t, setT] = useState(0), [r, setR] = useState(0), [ana, setAna] = useState(false)
   const mes = r === 0 ? [] : r === 1 ? c.hist.slice(-1) : c.hist.slice(-12)
   const l: Libro = r === 0 ? c.l : mes.reduce((a, h) => { for (const k in a) a[k as keyof Libro] += h.l[k as keyof Libro]; return a }, { ventas: 0, costo: 0, nomina: 0, renta: 0, operacion: 0, ejecutivos: 0, personal: 0, central: 0, publicidad: 0, depreciacion: 0, interes: 0, impuesto: 0, otros: 0 })
   const s = (k: 'dInv' | 'capex' | 'dDeuda' | 'dCaja' | 'dSocio') => r === 0 ? { dInv: b.inv - c.invIni, capex: c.capexMes, dDeuda: c.deudaMes, dCaja: c.caja - c.cajaIni, dSocio: c.socioMes }[k] : mes.reduce((a, h) => a + h[k], 0)
-  const n = M.neta(l), bruta = l.ventas - l.costo, op = n + l.depreciacion - s('dInv'), monto = Math.max(50_000, Math.round(Math.max(lim, c.deuda) / 5 / 50_000) * 50_000)
+  const monto = Math.max(50_000, Math.round(Math.max(lim, c.deuda) / 5 / 50_000) * 50_000)
   const pestanas = <><h2>Finanzas</h2><div className="seg">{['Cuentas', 'Análisis'].map((x, i) => <button key={x} aria-pressed={ana === !!i} onClick={() => setAna(!!i)}>{x}</button>)}</div></>
-  if (ana) return <>{pestanas}<Analisis g={g} /></>
+  if (ana) return <>{pestanas}<button className="principal" onClick={reporte}>Hacer reporte en PDF</button><Analisis g={g} /></>
   return <>{pestanas}
     <Linea v={c.hist.map(h => h.patrimonio)} />
     <div className="cifras"><div><b>{corta(b.patrimonio)}</b><span>patrimonio</span></div><div><b>{corta(b.caja)}</b><span>caja</span></div><div><b>{corta(b.deuda)}</b><span>deuda</span></div></div>
@@ -238,9 +240,9 @@ export function Finanzas({ g, cambio, aviso }: Ctx) {
     <h3>Estados financieros</h3><p className="nota">Toca un concepto subrayado para ver qué significa.</p>
     <div className="seg">{['Resultados', 'Balance', 'Flujo de caja'].map((x, i) => <button key={x} aria-pressed={t === i} onClick={() => setT(i)}>{x}</button>)}</div>
     {t !== 1 && <div className="seg chico">{['Este mes', 'Mes pasado', '12 meses'].map((x, i) => <button key={x} aria-pressed={r === i} onClick={() => setR(i)}>{x}</button>)}</div>}
-    {t === 0 && <Tabla f={[['Ventas', l.ventas], ['Costo de ventas', -l.costo], ['Utilidad bruta', bruta, true], ['Nómina y prestaciones', -l.nomina], ['Rentas', -l.renta], ['Luz, servicios y merma', -l.operacion], ['Reparto y administración central', -l.central], ['Sueldos de dirección', -l.ejecutivos], ['Reclutamiento y liquidaciones', -l.personal], ['Publicidad', -l.publicidad], ['Depreciación', -l.depreciacion], ['Utilidad de operación', n - l.otros + l.interes + l.impuesto, true], ['Otros ingresos y gastos', l.otros], ['Intereses', -l.interes], ['Impuestos', -l.impuesto], ['Utilidad neta', n, true]]} />}
-    {t === 1 && <Tabla f={[['Caja', b.caja], ['Inventario', b.inv], ['Terrenos, locales y depósitos', b.suelo], ['Edificios y equipo', b.obra], ['Activo total', b.activos, true], ['Préstamos (pasivo)', b.deuda], ['Capital aportado', b.capital], ['Utilidades acumuladas', b.retenidas], ['Pasivo más capital contable', b.deuda + b.capital + b.retenidas, true]]} />}
-    {t === 2 && <Tabla f={[['Utilidad neta', n], ['Depreciación', l.depreciacion], ['Cambio en inventario', -s('dInv')], ['Flujo de operación', op, true], ['Inversión neta', -s('capex'), true], ['Préstamos netos', s('dDeuda'), true], ['Dueños: aportes menos pagos', s('dSocio'), true], ['Cambio en caja', s('dCaja'), true]]} />}
+    {t === 0 && <Tabla f={ES.resultados(l)} />}
+    {t === 1 && <Tabla f={ES.situacion(b)} />}
+    {t === 2 && <Tabla f={ES.flujo(l, { dInv: s('dInv'), capex: s('capex'), dDeuda: s('dDeuda'), dSocio: s('dSocio'), dCaja: s('dCaja') })} />}
   </>
 }
 function Arranque({ g, cambio, aviso }: Pick<Ctx, 'g' | 'cambio' | 'aviso'>) {
@@ -256,9 +258,10 @@ function Socio({ g, cambio, aviso }: Pick<Ctx, 'g' | 'cambio' | 'aviso'>) {
     {g.soc.ofertas ? <div className="cands">{g.soc.ofertas.map((o, i) => <div key={o.nombre}><div><b>{o.nombre}</b><small>Pone {corta(o.pone)} por {Math.round(o.pct * 100)} % · {o.texto}</small></div><button onClick={() => { SOC.aceptar(g, i); cambio(); aviso(`${o.nombre} ya es tu socio.`) }}>Aceptar</button></div>)}<button onClick={() => { g.soc.ofertas = null; cambio() }}>Rechazar todas</button></div>
       : <button disabled={!SOC.listo(g) || caja < k} onClick={() => { SOC.buscarSocio(g); cambio() }}>Presentar la compañía por {corta(k)}</button>}</>
 }
-export function Objetivos({ g, cambio, aviso, salir, cerrarJuego, exportar, eliminar, pedir }: Ctx & { salir: () => void; cerrarJuego: () => void; exportar: () => void; eliminar: () => void; pedir: () => void }) {
+export function Objetivos({ g, cambio, aviso, reporte, salir, cerrarJuego, exportar, eliminar, pedir }: Ctx & { reporte: () => void; salir: () => void; cerrarJuego: () => void; exportar: () => void; eliminar: () => void; pedir: () => void }) {
   return <>{g.mision ? <PanelMision g={g} /> : <><h2>Objetivos</h2><Rango g={g} /><h3>Lista de objetivos</h3><ol className="obj">{M.MISIONES.map(m => <li key={m.id} className={g.hechas.includes(m.id) ? 'hecho' : ''}>{m.txt}</li>)}</ol></>}
     <MiLogo g={g} cambio={cambio} aviso={aviso} />
+    <h3>Reporte para la escuela</h3><p>Un PDF con tus estados financieros, razones y decisiones clave.</p><button onClick={reporte}>Hacer reporte en PDF</button>
     <h3>Consejos</h3><div className="seg chico">{MODOS.map(m => <button key={m.id} aria-pressed={g.modo === m.id} onClick={() => { g.modo = m.id; cambio() }}>{m.nombre}</button>)}</div><p className="nota">{modoDe(g).texto}. El juego se pausa para que los leas.</p><button onClick={pedir}>Pedir consejo ahora</button>
     <h3>Noticias</h3><ul className="not">{g.avisos.slice(0, 14).map((a, i) => <li key={i} className={a.tono}><small>{M.fecha(a.dia)}</small>{a.txt}</li>)}</ul>
     <div className="pie"><div className="fila"><button onClick={salir}>Guardar e ir al menú</button><button onClick={cerrarJuego}>Salir del juego</button><button onClick={exportar}>Exportar partida</button><button className="borrar" onClick={eliminar}>{g.mision ? 'Abandonar misión' : 'Eliminar partida'}</button></div></div></>

@@ -129,3 +129,16 @@ export const GLOSARIO: Record<Termino, Ficha> = {
   integracion: { nombre: 'Integración vertical', def: 'Ser dueño de varios pasos de la cadena, desde la materia prima hasta la venta. Ganas el margen de cada paso y dependes menos de otros, pero cargas con más gastos fijos.' },
   clima: { nombre: 'Clima laboral', def: 'Cómo se siente la gente en su trabajo. Con mal clima hay más faltas, conflictos y renuncias, y todo eso cuesta.', ej: g => `El tuyo está en ${Math.round(g.rh.clima)} de 100.` },
 }
+
+// ---------- Estados financieros ----------
+export type Renglon = [string, number, boolean?]
+export type Flujos = Pick<Mes, 'dInv' | 'capex' | 'dDeuda' | 'dSocio' | 'dCaja'>
+export const resultados = (l: M.Libro): Renglon[] => { const n = M.neta(l); return [['Ventas', l.ventas], ['Costo de ventas', -l.costo], ['Utilidad bruta', l.ventas - l.costo, true], ['Nómina y prestaciones', -l.nomina], ['Rentas', -l.renta], ['Luz, servicios y merma', -l.operacion], ['Reparto y administración central', -l.central], ['Sueldos de dirección', -l.ejecutivos], ['Reclutamiento y liquidaciones', -l.personal], ['Publicidad', -l.publicidad], ['Depreciación', -l.depreciacion], ['Utilidad de operación', n - l.otros + l.interes + l.impuesto, true], ['Otros ingresos y gastos', l.otros], ['Intereses', -l.interes], ['Impuestos', -l.impuesto], ['Utilidad neta', n, true]] }
+export const situacion = (b: ReturnType<typeof M.balance>): Renglon[] => [['Caja', b.caja], ['Inventario', b.inv], ['Terrenos, locales y depósitos', b.suelo], ['Edificios y equipo', b.obra], ['Activo total', b.activos, true], ['Préstamos (pasivo)', b.deuda], ['Capital aportado', b.capital], ['Utilidades acumuladas', b.retenidas], ['Pasivo más capital contable', b.deuda + b.capital + b.retenidas, true]]
+export const flujo = (l: M.Libro, f: Flujos): Renglon[] => { const n = M.neta(l); return [['Utilidad neta', n], ['Depreciación', l.depreciacion], ['Cambio en inventario', -f.dInv], ['Flujo de operación', n + l.depreciacion - f.dInv, true], ['Inversión neta', -f.capex, true], ['Préstamos netos', f.dDeuda, true], ['Dueños: aportes menos pagos', f.dSocio, true], ['Cambio en caja', f.dCaja, true]] }
+/** Suma varios meses en un solo estado de resultados y un solo flujo. */
+export function sumar(h: Mes[]): { l: M.Libro; f: Flujos } {
+  const l: M.Libro = { ventas: 0, costo: 0, nomina: 0, renta: 0, operacion: 0, central: 0, ejecutivos: 0, personal: 0, publicidad: 0, depreciacion: 0, interes: 0, impuesto: 0, otros: 0 }, f: Flujos = { dInv: 0, capex: 0, dDeuda: 0, dSocio: 0, dCaja: 0 }
+  for (const m of h) { for (const k in l) l[k as keyof M.Libro] += m.l[k as keyof M.Libro]; for (const k in f) f[k as keyof Flujos] += m[k as keyof Flujos] }
+  return { l, f }
+}

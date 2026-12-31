@@ -1,3 +1,6 @@
+import { ancho, codigos, renglones } from '../src/ui/pdf'
+import { claveDe, hayReporte, reporte } from '../src/ui/hojas'
+import * as BI from '../src/motor/bitacora'
 import { aCodigo, aTexto, deTexto, nombreArchivo } from '../src/ui/formato'
 import { describe, expect, it } from 'vitest'
 import * as M from '../src/motor/motor'
@@ -612,4 +615,29 @@ describe('tercer capítulo', () => {
     const g = juega(m.id, 77, true); expect(g.mision!.fin).toBe('bien'); expect(CA.contar(g.mision!.estrellas)).toBe(3); expect(m.leccion(g)).not.toMatch(/NaN|undefined|Infinity/); expect(m.leccion(g)).toBeTruthy(); expect(juega(m.id, 77, false).mision!.fin).toBe('mal')
   }, 58000)
   it('final: son diez misiones con ids y temas válidos, y no se cumplen solas', () => { expect(CA.CAMPANA).toHaveLength(10); expect(new Set(CA.CAMPANA.map(m => m.id)).size).toBe(10); for (const m of CA.CAMPANA) { const g = CA.empezar(m.id, 'X', 3); expect(m.metas(g).every(q => q.ok)).toBe(false); expect(m.leccion(g)).not.toMatch(/NaN|undefined|Infinity/) } })
+})
+describe('reporte escolar', () => {
+  const quien = { nombre: 'José Ñ. (Pérez) \\', grupo: '3.º B', materia: 'Conta', texto: '' }, hoy = new Date(2026, 11, 31)
+  const juega = (dias: number) => { const g = M.nuevaPartida('merida', 'Doña «Lucha» 😀', 5); for (let d = 0; d < dias; d++) { if (d % 15 === 0) administrar(g, false, true); M.dia(g); C.atender(g) } return g }
+  /** Revisa que el PDF esté bien armado: tabla de objetos, longitudes y hojas. */
+  const sano = (p: string) => {
+    expect(p).toMatch(/^%PDF-1\.4\n[\x00-\x7F]*%%EOF\n$/); expect(p).not.toMatch(/NaN|undefined|Infinity|null/)
+    const x = +p.match(/startxref\n(\d+)/)![1]; expect(p.slice(x, x + 4)).toBe('xref'); const l = p.slice(x).split('\n').filter(s => / 00000 n/.test(s)); l.forEach((s, i) => expect(p.slice(+s.slice(0, 10)).startsWith(`${i + 1} 0 obj`)).toBe(true))
+    for (const m of p.matchAll(/\/Length (\d+) >>\nstream\n/g)) expect(p.slice(m.index! + m[0].length + +m[1]).startsWith('\nendstream')).toBe(true)
+    return +p.match(/\/Count (\d+)/)![1]
+  }
+  it('arma un PDF válido desde el primer mes hasta partidas largas, con y sin reflexión', () => {
+    const g0 = M.nuevaPartida('merida', 'X', 5); expect(hayReporte(g0)).toBe(false)
+    for (const d of [31, 400, 1800]) { const g = juega(d); expect(hayReporte(g)).toBe(true); expect(sano(reporte(g, quien, hoy))).toBeGreaterThan(2); expect(sano(reporte(g, { nombre: '', grupo: '', materia: '', texto: 'hola '.repeat(600) }, hoy))).toBeGreaterThan(3) }
+  })
+  it('sale también en misiones y en partidas sin bitácora', () => { const g = CA.empezar('pan', 'X', 7); expect(g.bitacora!.d).toHaveLength(0); correr(g, 65); sano(reporte(g, quien, hoy)); delete g.bitacora; sano(reporte(g, quien, hoy)); g.fin = 'quiebra'; g.mision!.fin = 'mal'; g.mision!.motivo = 'Tu compañía quebró.'; sano(reporte(g, quien, hoy)) })
+  it('la clave identifica la partida y no cambia al jugar ni al viajar', () => { const g = juega(40), k = claveDe(g); for (let d = 0; d < 200; d++) M.dia(g); expect(claveDe(g)).toBe(k); M.ir(g, 'cancun'); expect(claveDe(g)).toBe(k); expect(claveDe(M.nuevaPartida('merida', 'X', 6))).not.toBe(k) })
+  it('las letras: acentos sí, emojis no, y nada se sale del renglón', () => { expect(codigos('ñÁ–😀a')).toEqual([241, 193, 150, 97]); for (const r of renglones('palabra '.repeat(40) + 'x'.repeat(300), 200)) expect(ancho(r)).toBeLessThanOrEqual(200) })
+  it('la bitácora junta lo del mismo mes, ignora al rival y compara la utilidad', () => {
+    const g = M.nuevaPartida('merida', 'X', 5); g.co[0].caja += 3e6; g.co[0].capital += 3e6; const e = abrir(g, 'tienda', ['pan']); const ya = g.rh.gente.length; R.contratarVarios(g, e, 1); R.contratarVarios(g, e, 1)
+    expect(g.bitacora!.d.map(d => d.ramo)).toEqual(['Crecimiento', 'Personal']); expect(g.bitacora!.d[1].txt).toBe(`Contratación de ${ya + 2} personas`)
+    const n = g.bitacora!.d.length; for (let i = 0; i < 4; i++) M.rival(g, 1); expect(g.bitacora!.d).toHaveLength(n)
+    correr(g, 300); BI.anotar(g, 'Finanzas', 'x', 1, () => 'x'); const d = g.bitacora!.d.at(-1)!; expect(BI.efecto(g, d)).toBeNull(); correr(g, 120); const f = BI.efecto(g, d)!, h = g.co[0].hist; expect(f.antes).toBeCloseTo((h[7].neta + h[8].neta + h[9].neta) / 3, 4); expect(f.despues).toBeCloseTo((h[11].neta + h[12].neta + h[13].neta) / 3, 4)
+    for (let i = 0; i < 900; i++) BI.anotar(g, 'Precios', 'p' + i, 1, () => 'p'); expect(g.bitacora!.d.length).toBeLessThanOrEqual(400); expect(g.bitacora!.d[0].ramo).toBe('Crecimiento'); expect(BI.clave(g, 24)).toHaveLength(24); cuadra(g)
+  })
 })

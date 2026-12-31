@@ -5,6 +5,7 @@ import { avisar, balance, gastar, rentable, tiendasDe, type Estado } from './mot
 import { oficina } from './corporativo'
 import * as R from './rh'
 import * as SOC from './socios'
+import { anotar } from './bitacora'
 
 export type Ruta = 'simple' | 'clasica'
 export interface Cotiza { ruta: Ruta; dia: number; acciones: number; publico: number; precio: number; hist: number[]; levantado: number; pagado: number; ultima: number; suspendida?: boolean }
@@ -31,6 +32,7 @@ export const costoGobierno = (g: Estado) => Math.round((D.BOLSA[g.bolsa?.ruta ??
 export const vigila = (g: Estado) => (g.bolsa?.gobierno ? D.BOLSA[g.bolsa.ruta ?? 'simple'].merma : 1)
 export function gobernar(g: Estado, si: boolean) {
   const b = de(g); if (si ? !oficina(g) : !!b.cotiza) return false
+  if (si !== b.gobierno) anotar(g, 'Finanzas', 'gobierno', 0, () => si ? 'Inicio del gobierno corporativo' : 'Fin del gobierno corporativo')
   b.gobierno = si; if (!si) b.limpios = b.obs = 0; return true
 }
 /** Lo que revisa el auditor cada trimestre. */
@@ -53,7 +55,7 @@ export function paraTransformar(g: Estado): Requisito[] {
 export function transformar(g: Estado, r: Ruta) {
   const b = de(g), k = costoTransformar(g, r), c = g.co[0]
   if (b.ruta === r || c.caja < k || paraTransformar(g).some(q => !q.ok) || (b.cotiza && r === 'simple')) return false
-  c.caja -= k; c.l.otros -= k; b.ruta = r; b.meses = 0
+  c.caja -= k; c.l.otros -= k; b.ruta = r; b.meses = 0; anotar(g, 'Finanzas', 'transforma', k, (_, t) => `Transformación a ${D.BOLSA[r].figura}, ${pesos(t)}`)
   avisar(g, `Empieza la transformación a ${D.BOLSA[r].figura}. Faltan ${D.BOLSA[r].meses} meses de auditoría.`, 'info'); return true
 }
 
@@ -91,6 +93,7 @@ export function ofrecer(g: Estado, pct: number) {
   if (g.soc.socio) g.soc.socio.pct *= 1 - pct
   g.soc.ofertas = null
   b.cotiza = { ruta: r, dia: hoy?.dia ?? g.dia, acciones: total + n, publico: (hoy?.publico ?? 0) + n, precio, hist: [...(hoy?.hist ?? []), precio], levantado: (hoy?.levantado ?? 0) + o.bruto, pagado: hoy?.pagado ?? 0, ultima: g.dia }
+  anotar(g, 'Finanzas', 'oferta', o.neto, (_, t) => `Oferta de acciones en la Bolsa: ${pesos(t)} netos por ${Math.round(pct * 100)} %`)
   avisar(g, `${hoy ? 'Nueva oferta de acciones' : `${c.nombre} ya cotiza en Bolsa`}: juntaste ${pesos(o.neto)} después de gastos. El público tiene ${Math.round(o.publico * 100)} %.`, 'bien'); return true
 }
 

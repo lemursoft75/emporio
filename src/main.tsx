@@ -20,6 +20,7 @@ import { Consejos, Tablero, type Fallo } from './ui/Asesor'
 import { MODOS, consejos, tocaConsejo, type Consejo, type Destino, type Modo } from './motor/asesor'
 import { Ciudades, Empresas, Finanzas, Mercado, Objetivos, Plaza, Terreno, VistaEmpresa } from './ui/Paneles'
 import { Exportar, Importar } from './ui/Copia'
+import { Reporte } from './ui/Reporte'
 import { Instalar } from './ui/Instalar'
 import { AvisoVersion, Novedades, hayNovedades } from './ui/Version'
 import { Despedida } from './ui/Salir'
@@ -91,7 +92,7 @@ function arma(id: string, p: Perfil, modo: Modo) {
 }
 
 function Juego({ g, salir, cerrar, otra }: { g: Estado; salir: () => void; cerrar: () => void; otra: (id: string) => void }) {
-  const [quitar, setQuitar] = useState(false), [copia, setCopia] = useState(false), eliminada = useRef(false)
+  const [quitar, setQuitar] = useState(false), [copia, setCopia] = useState(false), [rep, setRep] = useState(false), eliminada = useRef(false)
   const [tic, setTic] = useState(0), [vel, setVel] = useState(0), [vista, setVista] = useState<Vista>(null), [msg, setMsg] = useState<string | null>(null), hoja = useRef<HTMLElement>(null)
   const [cons, setCons] = useState<{ lista: Consejo[]; hechos: Fallo; abierto: boolean } | null>(null), [conf, setConf] = useState(false), [tenso, setTenso] = useState(false), [ini, setIni] = useState<Puesto | undefined>(), [buzon, setBuzon] = useState(0), previo = useRef(0), [encargo, setEncargo] = useState(!!g.mision && g.dia === 0), termino = g.mision?.fin, acabo = !!(g.fin || g.gano || termino)
   // Al terminar una misión se anotan las estrellas y se libera su lugar.
@@ -146,6 +147,7 @@ function Juego({ g, salir, cerrar, otra }: { g: Estado; salir: () => void; cerra
   }, quedan = cons && !cons.abierto ? cons.lista.filter(k => !cons.hechos[k.id]).length : 0
   // Se guarda antes de salir: la pantalla de inicio lee la partida al abrirse.
   const alMenu = () => { if (!eliminada.current) guardar(g); salir() }
+  const reporte = () => { setVel(0); setRep(true) }
   const casos = g.rh.casos.length, alBuzon = () => { setVel(0); setIni(undefined); setBuzon(n => n + 1); setVista('equipo') }
   const pend = M.MISIONES.find(m => !g.hechas.includes(m.id)), ult = c.hist.at(-1)
   return <Partida.Provider value={g}><div className={'juego' + (vista ? ' abierto' : '')}>
@@ -160,7 +162,7 @@ function Juego({ g, salir, cerrar, otra }: { g: Estado; salir: () => void; cerra
       {!vista && !quedan && abierta && <button className="mision" onClick={() => setVista('objetivos')}><Glifo n="objetivos" /><span>{g.mision ? pendiente(g) : pend?.txt ?? metaLibre(g)}</span></button>}
       <div className="toast" role="status">{msg && <p>{msg}</p>}</div><button className="menu" onClick={alMenu}><Glifo n="inicio" s={20} /><span>Menú</span></button><Musica /></main>
     {vista && <aside ref={hoja}><button className="cerrar" aria-label="Cerrar" onClick={() => setVista(null)}><Glifo n="x" /></button>
-      {vista === 'plaza' ? <Plaza {...ctx} /> : vista === 'equipo' ? <Equipo key={`${ini}${buzon}`} {...ctx} ini={ini} pestana={buzon ? 2 : 0} /> : vista === 'empresas' ? <Empresas {...ctx} /> : vista === 'mercado' ? <Mercado {...ctx} /> : vista === 'finanzas' ? <Finanzas {...ctx} /> : vista === 'objetivos' ? <Objetivos {...ctx} pedir={() => { previo.current = vel; aconseja() }} salir={alMenu} cerrarJuego={() => { guardar(g); cerrar() }} exportar={() => { setVel(0); guardar(g); setCopia(true) }} eliminar={() => { setVel(0); setQuitar(true) }} /> : e ? <VistaEmpresa key={clave} {...ctx} e={e} /> : 'x' in vista ? <Terreno key={clave} {...ctx} {...vista} /> : <p>Esta empresa ya no existe.</p>}</aside>}
+      {vista === 'plaza' ? <Plaza {...ctx} /> : vista === 'equipo' ? <Equipo key={`${ini}${buzon}`} {...ctx} ini={ini} pestana={buzon ? 2 : 0} /> : vista === 'empresas' ? <Empresas {...ctx} /> : vista === 'mercado' ? <Mercado {...ctx} /> : vista === 'finanzas' ? <Finanzas {...ctx} reporte={reporte} /> : vista === 'objetivos' ? <Objetivos {...ctx} reporte={reporte} pedir={() => { previo.current = vel; aconseja() }} salir={alMenu} cerrarJuego={() => { guardar(g); cerrar() }} exportar={() => { setVel(0); guardar(g); setCopia(true) }} eliminar={() => { setVel(0); setQuitar(true) }} /> : e ? <VistaEmpresa key={clave} {...ctx} e={e} /> : 'x' in vista ? <Terreno key={clave} {...ctx} {...vista} /> : <p>Esta empresa ya no existe.</p>}</aside>}
     <nav>{NAV.map(([k, t]) => <button key={k} aria-pressed={k === 'mapa' ? !vista : vista === k} onClick={() => { setIni(undefined); setBuzon(0); setVista(k === 'mapa' ? null : k) }}><Glifo n={k} /><span>{t}</span></button>)}</nav>
     {encargo && <Encargo g={g} empezar={() => setEncargo(false)} />}
     {cons?.abierto && !encargo && !acabo && !quitar && <Consejos g={g} lista={cons.lista} hechos={cons.hechos} cambio={cambio} ir={lleva} seguir={() => { setCons(null); setVel(previo.current); previo.current = 0 }} />}
@@ -168,8 +170,9 @@ function Juego({ g, salir, cerrar, otra }: { g: Estado; salir: () => void; cerra
     {conf && !acabo && !quitar && <Conflicto g={g} cambio={cambio} seguir={() => { setConf(false); setVel(previo.current); previo.current = 0; cambio() }} />}
     {copia && <Exportar g={g} cerrar={() => setCopia(false)} />}
     {quitar && <Confirmar g={g} boton={g.mision ? 'Abandonar misión' : 'Eliminar y empezar de cero'} no={() => setQuitar(false)} si={() => { eliminada.current = true; borrar(g); salir() }} />}
-    {termino && <Resultado g={g} avance={cargarAvance()} otra={otra} menu={salir} />}
-    {!g.mision && (g.fin || g.gano) && <div className="velo"><div role="dialog" aria-modal="true"><h2>{g.fin ? 'Tu compañía quebró' : '¡Construiste un emporio!'}</h2><p>{g.fin ? 'Pasaste 60 días con la caja en negativo. Prueba con menos deuda, mejor ubicación y solo el personal que haga falta. Tus récords se conservan.' : `Llegaste a 100 millones de patrimonio en ${Math.floor(g.dia / 360)} años y ${Math.floor((g.dia % 360) / 30)} meses. Ya eres Magnate del sureste, y arriba todavía quedan Titán y Leyenda.`}</p>{g.fin ? <button className="principal" onClick={() => { eliminada.current = true; borrar(); salir() }}>Empezar de cero</button> : <button className="principal" onClick={() => { g.gano = false; cambio() }}>Seguir jugando</button>}</div></div>}
+    {termino && <Resultado g={g} avance={cargarAvance()} otra={otra} reporte={reporte} menu={salir} />}
+    {!g.mision && (g.fin || g.gano) && <div className="velo"><div role="dialog" aria-modal="true"><h2>{g.fin ? 'Tu compañía quebró' : '¡Construiste un emporio!'}</h2><p>{g.fin ? 'Pasaste 60 días con la caja en negativo. Prueba con menos deuda, mejor ubicación y solo el personal que haga falta. Tus récords se conservan.' : `Llegaste a 100 millones de patrimonio en ${Math.floor(g.dia / 360)} años y ${Math.floor((g.dia % 360) / 30)} meses. Ya eres Magnate del sureste, y arriba todavía quedan Titán y Leyenda.`}</p>{g.fin ? <button className="principal" onClick={() => { eliminada.current = true; borrar(); salir() }}>Empezar de cero</button> : <button className="principal" onClick={() => { g.gano = false; cambio() }}>Seguir jugando</button>}<button className="ancho" onClick={reporte}>Hacer reporte en PDF</button></div></div>}
+    {rep && <Reporte g={g} cerrar={() => setRep(false)} />}
   </div></Partida.Provider>
 }
 function App() {

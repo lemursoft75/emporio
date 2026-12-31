@@ -4,6 +4,7 @@ import type { Estado } from './motor'
 import * as B from './bolsa'
 import * as D from './datos'
 import * as E from './estres'
+import { nueva } from './bitacora'
 import { razones, type Termino } from './estudio'
 import { patrimonioReal } from './rangos'
 import * as R from './rh'
@@ -196,7 +197,7 @@ function agotado(g: Estado) {
 
 export function empezar(id: string, nombre: string, semilla: number, director = 'Dirección general', foto = 0): Estado {
   const m = CAMPANA.find(q => q.id === id)!, g = M.nuevaPartida(m.ciudad, nombre, semilla, director, foto, m.propio)
-  m.prepara?.(g); g.mision = { id, ...(id === 'altamar' ? { tope: RIVAL.tope } : {}) }; return g
+  m.prepara?.(g); g.mision = { id, ...(id === 'altamar' ? { tope: RIVAL.tope } : {}) }; g.bitacora = nueva(); return g
 }
 /** Se llama cada día. Al terminar deja el resultado en `g.mision.fin`. */
 export function revisar(g: Estado) {

@@ -29,11 +29,12 @@ export function PanelMision({ g }: { g: Estado }) {
     <p>Practicas: <Que id={m.tema} /></p><h3>Estrellas</h3><Premios m={m} /><details><summary>Ver una pista</summary><p>{m.pista}</p></details></>
 }
 export const pendiente = (g: Estado) => { const q = CA.misionDe(g)!.metas(g).find(x => !x.ok); return q ? `${q.txt}: ${q.va}` : 'Meta cumplida' }
-export function Resultado({ g, avance, otra, menu }: { g: Estado; avance: Avance; otra: (id: string) => void; menu: () => void }) {
+export function Resultado({ g, avance, otra, reporte, menu }: { g: Estado; avance: Avance; otra: (id: string) => void; reporte: () => void; menu: () => void }) {
   const m = CA.misionDe(g)!, e = g.mision!, bien = e.fin === 'bien', sig = CA.CAMPANA[CA.CAMPANA.indexOf(m) + 1], n = CA.contar(e.estrellas), t = Math.ceil(g.dia / 30)
   return <div className="velo"><div className="copia" role="dialog" aria-modal="true" aria-labelledby="t-res">{bien && !sig && <img className="final" src={oficina} alt="El director general sonríe en su oficina, con la ciudad al atardecer detrás" />}<h2 id="t-res">{bien ? sig ? '¡Misión cumplida!' : '¡Terminaste la campaña!' : 'No se logró'}</h2>
     {bien ? <><Estrellas e={e.estrellas} s={46} /><p>{m.final}</p><p>Lo hiciste en {t === 1 ? '1 mes' : `${t} meses`}.</p><Premios m={m} e={e.estrellas} /><p className="tuyo"><b>Lo que aprendiste.</b> {m.leccion(g)} <Que id={m.tema}>Repasa el concepto</Que></p>{sig?.cap !== m.cap && <p><b>Terminaste el capítulo {m.cap}: {CA.CAPITULOS[m.cap]}.</b>{!sig && ` Juntaste ${CA.CAMPANA.reduce((a, q) => a + CA.contar(q.id === m.id ? (avance[m.id] ?? []).map((x, i) => x || !!e.estrellas?.[i]).concat(avance[m.id] ? [] : e.estrellas ?? []) : avance[q.id]), 0)} de ${CA.CAMPANA.length * 3} estrellas.`}</p>}</> : <><p>{e.motivo}</p><p><b>Pista:</b> {m.pista}</p></>}
     {bien && sig && <button className="principal" onClick={() => otra(sig.id)}>Siguiente: {sig.nombre}</button>}
     <button className={bien && sig ? '' : 'principal'} onClick={() => otra(m.id)}>{!bien ? 'Intentar otra vez' : n < 3 ? 'Repetir por las estrellas que faltan' : 'Jugarla otra vez'}</button>
+    <button onClick={reporte}>Hacer reporte en PDF</button>
     <button onClick={menu}>Ir al menú</button></div></div>
 }

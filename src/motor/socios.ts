@@ -1,6 +1,7 @@
 // Socios inversionistas: ponen capital a cambio de una parte de la compañía.
 import { MESES_SOCIO } from './datos'
 import { avisar, azar, balance, type Estado } from './motor'
+import { anotar, pesos } from './bitacora'
 
 export interface Oferta { nombre: string; pct: number; pone: number; texto: string }
 export interface Sociedad { socio: null | { nombre: string; pct: number; puso: number; desde: number; recibido: number }; ofertas: Oferta[] | null }
@@ -36,6 +37,7 @@ export function aceptar(g: Estado, i: number) {
   const o = g.soc.ofertas?.[i]; if (!o || g.soc.socio) return
   const c = g.co[0]; c.caja += o.pone; c.capital += o.pone; c.socioMes += o.pone
   g.soc = { socio: { nombre: o.nombre, pct: o.pct, puso: o.pone, desde: g.dia, recibido: 0 }, ofertas: null }
+  anotar(g, 'Finanzas', 'socio', o.pone, (_, t) => `Entrada de ${o.nombre} como socio: ${pesos(t)} por ${Math.round(o.pct * 100)} %`)
   avisar(g, `${o.nombre} entra como socio con ${Math.round(o.pct * 100)} % de la compañía.`, 'bien')
 }
 /** Una vez al año, el socio recibe su parte del 40 % de las ganancias. */
@@ -48,5 +50,5 @@ export function repartir(g: Estado) {
 export const costoRecompra = (g: Estado) => (g.soc.socio ? Math.max(g.soc.socio.puso, Math.round(valor(g) * g.soc.socio.pct)) : 0)
 export function recomprar(g: Estado) {
   const k = costoRecompra(g), c = g.co[0]; if (!g.soc.socio || c.caja < k) return false
-  c.caja -= k; c.retenidas -= k; c.socioMes -= k; avisar(g, `Compraste la parte de ${g.soc.socio.nombre}. La compañía vuelve a ser toda tuya.`, 'bien'); g.soc.socio = null; return true
+  c.caja -= k; c.retenidas -= k; c.socioMes -= k; anotar(g, 'Finanzas', 'recompra', k, (_, t) => `Compra de la parte del socio, ${pesos(t)}`); avisar(g, `Compraste la parte de ${g.soc.socio.nombre}. La compañía vuelve a ser toda tuya.`, 'bien'); g.soc.socio = null; return true
 }

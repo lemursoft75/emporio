@@ -10,6 +10,7 @@ import type { Demanda } from './romances'
 import { efecto, estudios, perfil, type Reporte } from './perfil'
 import { factor } from './incidentes'
 import * as E from './estres'
+import { anotar, pesos } from './bitacora'
 
 /** Siete direcciones centrales, una regional por ciudad (`reg:cancun`), la general (`dg`) y los apoyos que se crean: gerencia (`ger:rh`) y jefatura (`jef:rh`). */
 export type Puesto = 'operaciones' | 'comercial' | 'rh' | 'finanzas' | 'compras' | 'logistica' | 'control' | 'dg' | `reg:${string}` | `ger:${string}` | `jef:${string}`
@@ -170,6 +171,7 @@ export function aportar(g: Estado, monto: number) {
   const d = g.rh.dir, c = g.co[0], m = Math.min(monto, d.ahorro); if (!(m > 0)) return 0
   const s = g.soc.socio; if (s) { const v = Math.max(1, valor(g)); s.pct *= v / (v + m) }
   const k = g.bolsa?.cotiza; if (k) { const v = Math.max(1, valor(g)); k.acciones *= (v + m) / v }
+  anotar(g, 'Finanzas', 'aporta', m, (_, t) => `Aportación de ${pesos(t)} de tu bolsa`)
   d.ahorro -= m; c.caja += m; c.capital += m; c.socioMes += m; return m
 }
 export const energiaMeta = (g: Estado, cobro: number) => { const s = sueldoSugerido(g); return s <= 0 ? 100 : 20 + 80 * Math.min(1, cobro / s) ** 0.7 }
@@ -198,14 +200,16 @@ export const aspirantes = (g: Estado, e: Empresa) => (g.rh.aspira ?? []).filter(
 function alta(g: Estado, e: Empresa, a: Aspirante, fijo = false) {
   gasto(g, costoAlta(g)); g.rh.gente.push({ id: g.rh.sig++, nombre: a.nombre, oficio: oficioDe(e), emp: e.id, sueldo: a.pide, hab: a.hab, desde: g.dia, edu: a.edu, ...(a.img ? { img: a.img } : {}), ...(fijo ? { fijo } : {}) })
 }
+const altas = (g: Estado, k: number) => anotar(g, 'Personal', 'alta', k, (_, t) => `Contratación de ${t === 1 ? '1 persona' : `${t} personas`}`)
 export function contratarAspirante(g: Estado, e: Empresa, i: number) {
   const a = g.rh.aspira?.[i]; if (!a || g.co[0].caja < costoAlta(g)) return false
-  alta(g, e, a, true); g.rh.aspira!.splice(i, 1); return true
+  alta(g, e, a, true); g.rh.aspira!.splice(i, 1); altas(g, 1); return true
 }
-/** Contrata a varias personas sin entrevistar. */
-export function contratarVarios(g: Estado, e: Empresa, n: number) {
+/** Contrata a varias personas sin entrevistar. `solo`: lo hizo la reposición automática. */
+export function contratarVarios(g: Estado, e: Empresa, n: number, solo = false) {
   let k = 0; const c = costoVacante(g) + costoAlta(g)
   while (k < n && g.co[0].caja >= c) { gasto(g, costoVacante(g)); alta(g, e, aspirante(g, oficioDe(e), e.ci)); k++ }
+  if (k && !solo) altas(g, k)
   return k
 }
 /** Cambia el nombre sin alterar su perfil: edad, estudios y demás siguen igual. */
@@ -240,7 +244,7 @@ export function salir(g: Estado, q: Empleado, motivo: Baja['motivo']) {
   gasto(g, pago); g.rh.gente.splice(g.rh.gente.indexOf(q), 1)
   g.rh.bajas.unshift({ nombre: q.nombre, motivo, pago, dia: g.dia }); g.rh.bajas.length = Math.min(200, g.rh.bajas.length)
 }
-export function despedirEmpleado(g: Estado, q: Empleado) { const causa = conCausa(g, q); salir(g, q, causa ? 'causa' : 'despido'); g.rh.clima = Math.max(0, g.rh.clima - (causa ? 8 : 30) / (g.rh.gente.length + 3)) }
+export function despedirEmpleado(g: Estado, q: Empleado) { const causa = conCausa(g, q); salir(g, q, causa ? 'causa' : 'despido'); g.rh.clima = Math.max(0, g.rh.clima - (causa ? 8 : 30) / (g.rh.gente.length + 3)); anotar(g, 'Personal', 'baja', 1, (_, t) => `Despido de ${t === 1 ? '1 persona' : `${t} personas`}`) }
 export const costoCierre = (g: Estado, e: Empresa) => (e.co === 0 ? enEmpresa(g, e).reduce((a, q) => a + indemnizacion(g, q), 0) : 0)
 /** Al cerrar una empresa se liquida a quien siga ahí. */
 export function cerrar(g: Estado, e: Empresa) {
@@ -249,6 +253,7 @@ export function cerrar(g: Estado, e: Empresa) {
 }
 /** Subir la política iguala a quien gana menos; bajarla solo afecta a los nuevos. */
 export function ponerPolitica(g: Estado, v: number) {
+  if (v !== g.rh.politica) anotar(g, 'Personal', 'politica', 0, () => `Sueldos del personal al ${Math.round(v * 100)} % del mercado`)
   g.rh.politica = v
   for (const q of g.rh.gente) q.sueldo = Math.max(q.sueldo, Math.round((sueldoOficio(g, q.oficio, ciDe(g, q)) * v) / 50) * 50)
 }
@@ -291,7 +296,7 @@ export function contratar(g: Estado, p: Puesto, i: number) {
   const usados = ocupados(g)
   const foto = c.img ? -1 : c.foto !== undefined && c.foto >= 0 && !usados.includes(c.foto) ? c.foto : Array.from({ length: RETRATOS }, (_, k) => k).find(k => !usados.includes(k)) ?? -1
   g.rh.ej[p] = { nombre: c.nombre, foto, hab: c.hab, sueldo: c.pide, desde: g.dia, quejas: 0, estres: 30, fijo: true, edu: c.edu, ...(c.img ? { img: c.img } : {}) }
-  delete g.rh.cand[p]; return true
+  anotar(g, 'Personal', `puesto:${p}`, 0, () => `Contratación de ${c.nombre} en ${datosPuesto(p).nombre}, ${pesos(c.pide)} al mes`); delete g.rh.cand[p]; return true
 }
 /** Habilidad que suma un curso, según los estudios. */
 export const puntosCurso = (g: Estado, p: Puesto) => efecto(perfil(g, g.rh.ej[p]!, p).educacion).curso
@@ -311,6 +316,7 @@ export function salirDireccion(g: Estado, p: Puesto) {
 }
 export function despedir(g: Estado, p: Puesto) {
   const e = g.rh.ej[p]; if (!e) return
+  anotar(g, 'Personal', `fuera:${p}`, 0, () => `Despido de ${e.nombre}, de ${datosPuesto(p).nombre}`)
   pagar(g, liquidacion(e)); delete g.rh.ej[p]; g.rh.clima = Math.max(0, g.rh.clima - 4); buscar(g, p)
 }
 export const climaMeta = (g: Estado) => Math.max(5, Math.min(100, 60 + (pagoRelativo(g) - 1) * 130 + 20 * alMando(g, 'rh') - E.malHumor(g) - 4 * vacantes(g).length - 14 * sobrecarga(g)))
@@ -342,7 +348,7 @@ export function cierre(g: Estado, inflacion: number) {
     // Tres de cada diez renuncias son sin avisar y ocurren cualquier día del mes.
     if (dado(g) < 0.3) { q.seVa = g.dia + 1 + Math.floor(dado(g) * 28); continue }
     const e = g.emp.find(f => f.id === q.emp)!, pago = finiquito(g, q); salir(g, q, 'renuncia')
-    const nuevo = r.reponer && enEmpresa(g, e).length < necesita(g, e) && contratarVarios(g, e, 1) === 1
+    const nuevo = r.reponer && enEmpresa(g, e).length < necesita(g, e) && contratarVarios(g, e, 1, true) === 1
     if (nuevo && q.oficio === 'encargado') ascender(g, enEmpresa(g, e).sort((a, b) => b.hab - a.hab)[0])
     avisar(g, `${q.nombre} renunció en ${e.nombre}. Finiquito: ${Math.round(pago).toLocaleString('es-MX')} pesos.${nuevo ? ' Ya contrataste reemplazo.' : ''}`, 'mal')
   }

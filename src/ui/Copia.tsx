@@ -5,15 +5,15 @@ import { misionDe } from '../motor/campana'
 import { aCodigo, aTexto, deTexto, nombreArchivo } from './formato'
 import { cargar, cargarMision, corta, guardar } from './util'
 
-type Bajar = (nombre: string, texto: string) => Promise<unknown>
+export type Bajar = (nombre: string, texto: string, tipo?: string) => Promise<unknown>
 type Claude = { use?: (n: string) => Promise<{ save: (r: { filename: string; data: string }) => Promise<unknown> } | null> }
 const claude = (window as unknown as { claude?: Claude }).claude
 /** Cómo guardar un archivo aquí: enlace normal en la web, permiso de Claude en su visor. `null`: no se puede. */
-async function modoBajar(): Promise<Bajar | null> {
+export async function modoBajar(): Promise<Bajar | null> {
   const { Capacitor } = await import('@capacitor/core'); if (Capacitor.isNativePlatform()) return null
   if (claude?.use) { const d = await claude.use('downloads').catch(() => null); return d ? (filename, data) => d.save({ filename, data }) : null }
   if (window.self !== window.top) return null
-  return async (nombre, texto) => { const u = URL.createObjectURL(new Blob([texto], { type: 'application/json' })), a = document.createElement('a'); a.href = u; a.download = nombre; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 60000) }
+  return async (nombre, texto, type = 'application/json') => { const u = URL.createObjectURL(new Blob([texto], { type })), a = document.createElement('a'); a.href = u; a.download = nombre; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 60000) }
 }
 const Resumen = ({ g }: { g: Estado }) => <><b>{g.co[0].nombre}</b>{g.mision ? `, misión «${misionDe(g)!.nombre}»` : ''}, {M.sede(g).nombre}: {corta(g.co[0].caja)} en caja, {M.fecha(g.dia)}</>
 

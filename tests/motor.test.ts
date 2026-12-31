@@ -1,3 +1,4 @@
+import { camino, Escena, NODOS, type Quien } from '../src/ui/andar'
 import { reparte } from '../src/ui/Interior'
 import { guia } from '../src/ui/guia'
 import * as CL from '../src/motor/clase'
@@ -685,8 +686,14 @@ describe('la tienda por dentro', () => {
     const q = (nombre: string, x = {}) => R.esMujer({ nombre, ...x }); expect(q('Rosa Pech Uc')).toBe(true); expect(q('Noé Pech Uc')).toBe(false); expect(q('Pat Uc', { orig: 'Itzel Ku' })).toBe(true); expect(q('Rosa Uc', { gen: 'h' })).toBe(false)
     const g = M.nuevaPartida('merida', 'X', 5), e = abrir(g, 'tienda', ['pan', 'granos']); R.publicar(g, e, 1); g.rh.aspira![0].gen = 'm'; g.rh.aspira![0].nombre = 'Pat Uc'; R.contratarAspirante(g, e, 0); expect(R.esMujer(g.rh.gente.at(-1)!)).toBe(true)
   })
-  it('nadie comparte lugar, y el supervisor tiene el suyo', () => {
+  it('solo una persona cobra, y quien supervisa recorre la tienda', () => {
     const l = Array.from({ length: 9 }, (_, i) => ({ id: i, nombre: i % 2 ? 'Rosa Uc' : 'Noé Uc', oficio: i ? 'ventas' : 'encargado' }) as R.Empleado), r = reparte(l)
-    expect(r[0].img).toBe('hmanda'); expect(new Set(r.map(x => x.en.join())).size).toBe(r.length); expect(r.length).toBe(8); expect(reparte(l.slice(1, 5)).map(x => x.img).filter((x, i, a) => a.indexOf(x) !== i)).toEqual([])
+    expect(r[0].img).toBe('hmanda'); expect(r.filter(x => x.papel === 'quieto').length).toBe(1); expect(r.length).toBe(8); expect(reparte(l.slice(1, 5)).map(x => x.img).filter((x, i, a) => a.indexOf(x) !== i)).toEqual([])
+  })
+  it('todos los puntos se conectan, y la gente camina sin salirse del piso', () => {
+    const ns = Object.keys(NODOS) as (keyof typeof NODOS)[]; for (const a of ns) for (const b of ns) expect(camino(a, b).at(-1)).toBe(b)
+    const l: Quien[] = [{ id: 'c', papel: 'quieto', mira: 1, en: [306, 1226] }, { id: 's', papel: 'surte', mira: 1 }, { id: 'b', papel: 'barre', mira: 1 }, { id: 'm', papel: 'manda', mira: -1 }, ...['x', 'y', 'z'].map(id => ({ id, papel: 'cliente' as const, mira: -1 as const }))], s = new Escena(); s.pon(l)
+    const pasos: Record<string, number> = {}, salio = new Set<string>(); for (let i = 0; i < 6000; i++) { const antes = new Map([...s.actores].map(([k, a]) => [k, [a.x, a.y]])); s.avanza(l, 0.05); for (const [k, a] of s.actores) { const [x, y] = antes.get(k)!, d = Math.hypot(a.x - x, a.y - y); expect(d).toBeLessThan(8); pasos[k] = (pasos[k] ?? 0) + d; if (!a.ve) salio.add(k); expect(a.y).toBeLessThan(1655 - Math.abs(a.x - 965) * 0.56) } }
+    expect(pasos.c).toBe(0); for (const k of ['s', 'b', 'm', 'x', 'y', 'z']) expect(pasos[k]).toBeGreaterThan(1000); expect(salio.size).toBe(3)
   })
 })

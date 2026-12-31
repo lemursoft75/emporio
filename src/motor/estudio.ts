@@ -14,9 +14,11 @@ export interface Razon { id: Termino; valor: string; n: number; nivel: Nivel; le
 const fijos = (h: Mes) => { const l = h.l; return l.nomina + l.renta + (l.operacion - (h.merma ?? 0)) + l.central + l.ejecutivos + l.personal + l.publicidad + l.depreciacion + l.interes }
 /** Lo que vence en los próximos 12 meses: el préstamo abierto y los abonos a capital del crédito inicial. */
 export function porVencer(g: Estado) {
-  let s = g.co[0].deuda; const k = g.credito; if (!k) return s
-  let saldo = k.saldo; const mes = Math.floor(g.dia / 30)
-  for (let i = 1; i <= 12 && saldo > 0.5; i++) if (mes + i > k.gracia) { const a = Math.min(saldo, k.cuota - (saldo * k.tasa) / 12); saldo -= a; s += a }
+  let s = g.co[0].deuda; const mes = Math.floor(g.dia / 30)
+  for (const k of [g.credito, ...(g.obras ?? [])]) if (k) {
+    let saldo = k.saldo
+    for (let i = 1; i <= 12 && saldo > 0.5; i++) if (mes + i > k.gracia) { const a = Math.min(saldo, k.cuota - (saldo * k.tasa) / 12); saldo -= a; s += a }
+  }
   return s
 }
 /** Con los últimos 12 meses cerrados, o los que haya. Necesita al menos uno con ventas. */

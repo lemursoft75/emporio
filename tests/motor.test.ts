@@ -24,7 +24,8 @@ import * as EST from '../src/motor/estudio'
 import * as CA from '../src/motor/campana'
 import * as RG from '../src/motor/rangos'
 import { administrar, administrarRed, jugar, obedecer } from './bot'
-import { CIUDADES, CONSUMO, P } from '../src/motor/datos'
+import { arreglar } from '../src/ui/util'
+import { CIUDADES, CONSUMO, EN_FABRICA, EN_GRANJA, EN_SUPER, EN_TALLER, EN_TIENDA, FABRICAS, P, SUPER } from '../src/motor/datos'
 
 const cuadra = (g: M.Estado) => { for (const c of g.co) { const b = M.balance(g, c.id); expect(Math.abs(b.activos - b.deuda - b.capital - b.retenidas)).toBeLessThan(1) } }
 const lote = (g: M.Estado, t: any) => { let r: any, best = 1e9; for (let y = 0; y < M.N; y++) for (let x = 0; x < M.N; x++) if (M.permitido(g, t, x, y) && M.dist({ x, y }, M.CENTRO) < best) { best = M.dist({ x, y }, M.CENTRO); r = { x, y } } return r }
@@ -65,7 +66,7 @@ describe('cadena de suministro', () => {
   })
   it('todas las plantillas quedan bien conectadas', () => {
     const g = M.nuevaPartida('campeche', 'X', 5); g.co[0].caja = g.co[0].capital = 1e9
-    for (const p of CONSUMO) { const f = abrir(g, 'fabrica', [p.id]); f.u.forEach((_, i) => expect(M.problema(f, i)).toBeNull()) }
+    for (const p of EN_FABRICA) { const f = abrir(g, 'fabrica', [p.id]); f.u.forEach((_, i) => expect(M.problema(f, i)).toBeNull()) }
     const t = abrir(g, 'tienda', ['pan', 'cafe', 'bolso']); t.u.forEach((_, i) => expect(M.problema(t, i)).toBeNull())
     const c = abrir(g, 'granja', ['trigo', 'leche']); c.u.forEach((_, i) => expect(M.problema(c, i)).toBeNull())
   })
@@ -712,5 +713,54 @@ describe('la tienda por dentro', () => {
     const caja = g.co[0].caja; expect(R.contratarAux(g, p)).toBeTruthy(); expect(g.co[0].caja).toBeLessThan(caja); expect(R.nominaDireccion(g)).toBe(n + R.costoAux(g)); expect(R.plantillaTotal(g)).toBe(t + 1); expect(E.metaPuesto(g, p, g.rh.ej[p]!)).toBeLessThan(antes)
     while (R.contratarAux(g, p)); expect(R.auxDe(g, p).length).toBe(5); expect(R.quitarAux(g, p)).toBeTruthy(); expect(R.auxDe(g, p).length).toBe(4)
     expect(pisos(g)).toEqual(['gerencias']); const r = reparteOficina(g, 'gerencias'); expect(r.gente.length).toBe(6); expect(new Set(r.gente.map(x => x.id)).size).toBe(6)
+  })
+})
+
+describe('supermercado', () => {
+  const con = (n = 10, ci = 'merida') => { const g = M.nuevaPartida(ci, 'X', 5); g.modo = 'experto'; for (let i = 0; i < n; i++) abrir(g, 'tienda', ['pan', 'granos', 'refresco']).hist = [9e3, 9e3, 9e3 + i]; const c = abrir(g, 'cedis', []); g.co[0].caja += 3e7; g.co[0].capital += 3e7; correr(g, 5); return { g, c, s: M.sitio(g, 'tienda', false)! } }
+  const cinco = (g: M.Estado) => M.entregables(g).slice(0, 5).map(e => e.id)
+  it('pide un centro de distribución con personal, cinco tiendas y terreno propio', () => {
+    const { g, c, s } = con(), l = cinco(g); expect(M.requisitosSuper(g).every(r => r.ok)).toBe(true)
+    expect(M.abrirSuper(g, s.x, s.y, l.slice(0, 4), 0)).toBeNull(); const r = M.sitio(g, 'tienda')!; expect(M.abrirSuper(g, r.x, r.y, l, 0)).toBeNull()
+    const gente = g.rh.gente; g.rh.gente = gente.filter(q => q.emp !== c.id); expect(M.abrirSuper(g, s.x, s.y, l, 0)).toBeNull(); g.rh.gente = gente
+    g.co[0].caja = 1e5; expect(M.abrirSuper(g, s.x, s.y, l, 0)).toBeNull()
+  })
+  it('pasa a la gente y la mercancía, cuenta como cinco y las cuentas cuadran', () => {
+    const { g, s } = con(), l = cinco(g), gente = g.rh.gente.length, suyos = g.rh.gente.filter(q => l.includes(q.emp)).length, bajas = g.rh.bajas.length, caja = g.co[0].caja, inv = M.inventario(g, 0), locales = M.tiendasDe(g, 0).filter(e => l.includes(e.id))
+    g.rh.dueno = l[0]; const q = M.cotizarSuper(g, s.x, s.y, locales, 0), e = M.abrirSuper(g, s.x, s.y, l, 0)!
+    expect(g.co[0].caja).toBeCloseTo(caja - q.contado, 0); expect(M.inventario(g, 0)).toBeCloseTo(inv, 0); expect(g.rh.gente.length).toBe(gente); expect(g.rh.bajas.length).toBe(bajas); expect(R.enEmpresa(g, e).length).toBe(suyos); expect(g.rh.dueno).toBe(e.id)
+    expect(e.rentado).toBe(false); expect(M.tiendasDe(g, 0).length).toBe(6); expect(M.cuantas(g, 0)).toBe(10); expect(M.sanas(g, 0)).toBe(10); expect(locales.every(t => M.permitido(g, 'tienda', t.x, t.y))).toBe(true); cuadra(g)
+    for (const u of e.u) if (u!.p) u!.modo = 'gerente'; correr(g, 100); cuadra(g); expect(e.u.filter(u => u!.p && u!.sal > 0).length).toBe(EN_SUPER.length); e.u.forEach((_, i) => expect(M.problema(e, i)).toBeNull()); expect(EST.razones(g)).not.toBeNull()
+  })
+  it('el crédito de la obra se paga solo en ocho años y se puede adelantar', () => {
+    const { g, s } = con(), l = cinco(g), e = M.abrirSuper(g, s.x, s.y, l, 0.5)!, k = g.obras![0], monto = k.monto; expect(M.balance(g, 0).deuda).toBe(monto); cuadra(g)
+    g.co[0].caja += 5e7; g.co[0].capital += 5e7; correr(g, 175); expect(k.saldo).toBe(monto); correr(g, 30); expect(k.saldo).toBeLessThan(monto); expect(EST.porVencer(g)).toBeGreaterThan(k.cuota * 3)
+    expect(M.adelantarObra(g, 0, 1e6)).toBe(1e6); expect(M.adelantarObra(g, 0, 1e9)).toBeGreaterThan(0); expect(g.obras).toHaveLength(0); expect(k.de).toBe(e.nombre); cuadra(g)
+    const o = con(), z = M.abrirSuper(o.g, o.s.x, o.s.y, cinco(o.g), 0.3)!; expect(z).not.toBeNull(); o.g.co[0].caja += 5e7; o.g.co[0].capital += 5e7; const cu = o.g.obras![0]; for (let m = 0; m < 96; m++) { const p = M.pagoDe(cu, m + 1); cu.saldo -= p.capital } expect(cu.saldo).toBeLessThan(1)
+  })
+  it('el banco no presta a quien ya debe demasiado', () => { const { g, s } = con(); g.co[0].deuda = 9e7; g.co[0].caja += 9e7; expect(M.cotizarSuper(g, s.x, s.y, M.entregables(g).slice(0, 5), 0.7).presta).toBe(false); expect(M.abrirSuper(g, s.x, s.y, cinco(g), 0.7)).toBeNull(); expect(M.cotizarSuper(g, s.x, s.y, M.entregables(g).slice(0, 5), 0).presta).toBe(true) })
+  it('la estimación se parece a lo que de verdad deja, y avisa lo que quita a tus otras tiendas', () => {
+    const { g, s } = con(); for (const p of R.PUESTOS) R.contratar(g, p.id, 1); correr(g, 30); const l = M.entregables(g).slice(0, 5), z = M.estimarSuper(g, s.x, s.y, l), e = M.abrirSuper(g, s.x, s.y, l.map(q => q.id), 0)!; g.rh.reponer = true; expect(z.quita).toBeGreaterThanOrEqual(0); const o = con(); expect(M.estimarSuper(o.g, o.s.x, o.s.y, []).quita).toBeGreaterThan(0); expect(z.deja).toBeGreaterThan(0)
+    for (const u of e.u) if (u!.p) u!.modo = 'gerente'; R.ascender(g, R.enEmpresa(g, e)[0]); for (let d = 0; d < 360; d++) { if (d % 10 === 0) { E.atender(g); R.ponerPolitica(g, 1); for (const t of g.emp.filter(q => q.co === 0)) { const f = R.necesita(g, t) - R.enEmpresa(g, t).length; if (f > 0) R.contratarVarios(g, t, f); if (!R.conMando(g, t)) R.ascender(g, R.enEmpresa(g, t)[0]) } for (const p of R.PUESTOS) R.contratar(g, p.id, 1) } M.dia(g); C.atender(g) } expect(g.emp).toContain(e)
+    const v = e.hist.slice(-12).reduce((a, b) => a + b, 0) / 12; expect(v).toBeGreaterThan(z.deja * 0.5); expect(v).toBeLessThan(z.deja * 2)
+  })
+  it('dos personas que supervisan no se pueden separar', () => {
+    const { g, s } = con(), e = M.abrirSuper(g, s.x, s.y, cinco(g), 0)!, [a, b] = R.enEmpresa(g, e); a.oficio = b.oficio = 'encargado'
+    const c = { id: 9, tipo: 'pleito', emp: e.id, a: a.id, b: b.id, dia: g.dia, txt: '', justo: false, nombre: a.nombre, veces: 0 } as any; g.rh.casos = [c]; expect(C.opciones(g, c).find(o => o.id === 'separar')!.no).toBeTruthy()
+  })
+})
+describe('giros', () => {
+  it('cada negocio ofrece lo suyo', () => {
+    const id = (l: { id: string }[]) => l.map(p => p.id); expect(id(EN_TALLER).sort()).toEqual(['botanas', 'pan']); expect(new Set(Object.values(FABRICAS)).size).toBe(6)
+    for (const p of ['zapatos', 'bolso']) for (const l of [EN_TIENDA, EN_SUPER, EN_FABRICA]) expect(id(l)).not.toContain(p)
+    for (const p of ['camiseta', 'jeans']) { expect(id(EN_TIENDA)).not.toContain(p); expect(id(EN_SUPER)).toContain(p) } expect(EN_SUPER.length).toBe(15); expect(SUPER.tiendas).toBe(5)
+  })
+  it('la granja surte verdura a tus tiendas, más barata, y no le vende a nadie más', () => {
+    const g = M.nuevaPartida('merida', 'X', 5); g.co[0].caja = g.co[0].capital = 9e7; const t = abrir(g, 'tienda', ['verdura']); correr(g, 60); const antes = t.u[1]!.s.c, f = abrir(g, 'granja', ['verdura']); correr(g, 60)
+    expect(t.u[1]!.s.c).toBeLessThan(antes); expect(f.u[3]!.interno).toBe(true); expect(f.u[3]!.sal).toBeGreaterThan(0); expect(f.u[3]!.sal).toBeLessThan(t.u[1]!.sal * 1.5); cuadra(g); expect(EN_GRANJA[0].id).toBe('verdura')
+  })
+  it('una partida anterior conserva lo que vendía y conoce los productos nuevos', () => {
+    const g = M.nuevaPartida('merida', 'X', 5); abrir(g, 'tienda', ['zapatos', 'camiseta', 'pan']); correr(g, 40); for (const m of [g.mkt, ...Object.values(g.plazas).map(p => p.mkt)]) { delete m.salsa; delete m.verdura }
+    const h = arreglar(JSON.parse(JSON.stringify(g))); expect(h.mkt.salsa.pm).toBeGreaterThan(0); expect(h.plazas.cancun.mkt.verdura).toBeTruthy(); correr(h, 60); expect(h.emp[0].u.find(u => u?.t === 'venta' && u.p === 'zapatos')!.sal).toBeGreaterThan(0); cuadra(h)
   })
 })

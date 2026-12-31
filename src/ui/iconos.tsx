@@ -27,6 +27,10 @@ const I: Record<string, ReactNode> = {
   cacao: <><path d="M5 19C2 11 9 3 19 4c1 10-6 18-14 15Z" fill="#c4622a" {...L} /><path d="M6 18C8 12 12 8 18 5M9 19c5-2 8-6 9.5-11" fill="none" {...L} /></>,
   algodon: <><path d="M12 22v-7" {...L} /><g fill="#fff" {...L}><circle cx="8" cy="11" r="4" /><circle cx="16" cy="11" r="4" /><circle cx="12" cy="7" r="4.2" /></g><path d="M7 15c2 2.5 8 2.5 10 0l-5 3Z" fill="#7a9a3a" {...L} /></>,
   cuero: <path d="M7 3c1 2 9 2 10 0l3 3-2 4c0 3 1 5 3 7l-4 4c-2-2-8-2-10 0l-4-4c2-2 3-4 3-7L4 6Z" fill="#c98350" {...L} />,
+  salsa: <><path d="M9 2h6v4l2 3v11a2 2 0 0 1-2 2H9a2 2 0 0 1-2-2V9l2-3Z" fill="#d8402f" {...L} /><path d="M7 12h10v6H7Z" fill="#ffd04a" {...L} /><path d="M9 5h6" {...L} /></>,
+  verdura: <><path d="M3 12h18l-2 9H5Z" fill="#c98350" {...L} /><circle cx="8.500" cy="9" r="3.5" fill="#d8402f" {...L} /><path d="M12 12c-1-5 1-9 5-10 3 3 3 7 1 10Z" fill="#7a9a3a" {...L} /></>,
+  tomate: <><circle cx="12" cy="14" r="8" fill="#d8402f" {...L} /><path d="m12 8-4-2 4-1V2m0 3 4 1-4 2" fill="#7a9a3a" {...L} /></>,
+  chile: <><path d="M7 6c6 0 9 4 14 13C11 20 4 14 5 7Z" fill="#4f8743" {...L} /><path d="M6 6 3 3" {...L} /></>,
   caucho: <><path d="M12 2c5 6 7 9 7 13a7 7 0 0 1-14 0c0-4 2-7 7-13Z" fill="#e9e6d8" {...L} /><path d="M9 15a3 3 0 0 0 3 3" fill="none" {...L} /></>,
 }
 export const Icono = ({ p, s = 26 }: { p: string; s?: number }) => <svg width={s} height={s} viewBox="0 0 24 24" aria-hidden="true">{I[p]}</svg>
@@ -38,7 +42,7 @@ const G: Record<string, string> = {
   venta: 'M3 12V4h8l10 10-7 7ZM7.5 8h.01', publicidad: 'M4 10v4h4l9 5V5l-9 5Zm17-1v6',
   taller: 'M4 21V11l5-3v3l5-3v3l6-3v13ZM8 21v-5h4v5M16 14v.01M7 5c0-2 3-1 3-3',
   tienda: 'M4 10v10h16V10M3 10l2-6h14l2 6ZM9 20v-6h6v6', fabrica: 'M3 21V10l6 4v-4l6 4V3h5v18Z', granja: 'M4 21V10l8-6 8 6v11ZM9 21v-6h6v6M9 15l6 6m0-6-6 6',
-  cedis: 'M2 21V9l10-5 10 5v12M6 21v-9h12v9M6 15h12M6 18h12', oficina: 'M5 21V3h9v18M14 9h5v12M3 21h18M8 7h3m-3 4h3m-3 4h3',
+  super: 'M3 9h18l-1-5H4ZM5 9v11h14V9M9 20v-6h6v6', cedis: 'M2 21V9l10-5 10 5v12M6 21v-9h12v9M6 15h12M6 18h12', oficina: 'M5 21V3h9v18M14 9h5v12M3 21h18M8 7h3m-3 4h3m-3 4h3',
   equipo: 'M9 3h6v5H9zM3 16h6v5H3zM15 16h6v5h-6zM12 8v4M6 16v-4h12v4',
   inicio: 'M3 11.5 12 4l9 7.5M5.500 9.500V20h13V9.500M10 20v-5.500h4V20',
   sonido: 'M4 9.5v5h4l5 4v-13l-5 4ZM16.5 9a4 4 0 0 1 0 6M19 6.500a8 8 0 0 1 0 11', silencio: 'M4 9.5v5h4l5 4v-13l-5 4ZM16.5 9.500l5 5m0-5-5 5',

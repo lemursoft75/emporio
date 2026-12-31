@@ -113,7 +113,7 @@ export function opciones(g: Estado, c: Caso): Opcion[] {
     ]
   }
   l.push({ id: 'hablar', nombre: c.tipo === 'pleito' ? 'Sentarlos a hablar' : c.tipo === 'falta' ? 'Preguntarle qué pasó' : 'Hablar en privado', efecto: 'Si funciona, mejora el clima. Te cansa un poco.', prob: vista(g, c, 'hablar') })
-  if (c.tipo === 'pleito') { const d = destino(g, c), m = mueve(g, c); l.push({ id: 'separar', nombre: 'Separarlos', efecto: d && m ? `${m.nombre} pasa a ${d.nombre}. Se acaba el pleito.` : 'Uno de los dos pasa a otra empresa.', no: !d ? 'Necesitas otra empresa del mismo tipo en esta ciudad.' : undefined }) }
+  if (c.tipo === 'pleito') { const d = destino(g, c), m = mueve(g, c); l.push({ id: 'separar', nombre: 'Separarlos', efecto: d && m ? `${m.nombre} pasa a ${d.nombre}. Se acaba el pleito.` : 'Uno de los dos pasa a otra empresa.', no: !m ? 'Los dos supervisan: ninguno puede cambiar de lugar.' : !d ? 'Necesitas otra empresa del mismo tipo en esta ciudad.' : undefined }) }
   if (c.tipo === 'retardo') l.push({ id: 'horario', nombre: 'Ajustarle el horario', efecto: 'Bueno si tiene una razón válida. Si no, los demás pedirán lo mismo.', prob: vista(g, c, 'horario') })
   if (c.tipo === 'falta') l.push({ id: 'descontar', nombre: 'Descontarle el día', efecto: 'Ahorras un día de sueldo. Si tenía una razón válida, el equipo lo verá injusto.', prob: vista(g, c, 'descontar') })
   l.push({ id: 'acta', nombre: c.tipo === 'pleito' ? 'Acta a los dos' : 'Levantar un acta', efecto: 'Baja un poco el clima. Con 3 actas en un año puedes despedir sin indemnización.', prob: vista(g, c, 'acta') })

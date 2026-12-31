@@ -30,7 +30,7 @@ export function cargaDueno(g: Estado) {
 export const metaDueno = (g: Estado) => tope(15 + cargaDueno(g) * (g.rh.ej.dg ? 0.35 : 1) + (100 - g.rh.dir.energia) * 0.25)
 /** Trabajo total de un departamento, antes de repartirlo entre sus niveles. */
 function trabajo(g: Estado, p: Puesto) {
-  const es = mias(g), n = es.length, t = es.filter(e => e.tipo === 'tienda').length, b = R.base(p)
+  const es = mias(g), n = es.length, t = es.reduce((a, e) => a + (e.tipo !== 'tienda' ? 0 : e.sup ? 3 : 1), 0), b = R.base(p)
   // En compañías muy grandes el trabajo se organiza mejor y crece más despacio.
   const suave = (v: number) => (v > 60 ? 60 + (v - 60) * 0.55 : v)
   if (b === 'dg') return cargaDueno(g) * 0.9
@@ -50,7 +50,9 @@ export function metaPuesto(g: Estado, p: Puesto, e: Ejecutivo) {
   return tope(18 + (trabajo(g, p) * (1 - OFICINA.carga * apoyo(g)) * parte * (1 - AUX * Math.min(auxIdeal(g, p), R.auxDe(g, p).length))) / aguante(e.hab) + Math.max(-12, Math.min(20, (1 - pago) * 60)))
 }
 export function metaSupervisor(g: Estado, e: Empresa, q: Empleado) {
-  const n = R.necesita(g, e), falta = Math.max(0, n - R.enEmpresa(g, e).length), pago = q.sueldo / R.sueldoOficio(g, 'encargado', e.ci)
+  // En un supermercado se reparten el piso entre quienes supervisan.
+  const varios = e.sup ? Math.max(1, R.enEmpresa(g, e).filter(x => x.oficio === 'encargado').length) : 1
+  const n = R.necesita(g, e) / varios, falta = Math.max(0, n - R.enEmpresa(g, e).length / varios), pago = q.sueldo / R.sueldoOficio(g, 'encargado', e.ci)
   return tope(20 + (6 + 7 * n + 14 * falta) * (R.cubierto(g, area(e)) ? 0.8 : 1) / aguante(q.hab) + Math.max(-8, Math.min(15, (1 - pago) * 40)) + Math.max(0, 50 - g.rh.clima) * 0.3)
 }
 

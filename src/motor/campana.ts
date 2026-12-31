@@ -57,7 +57,7 @@ export const CAMPANA: Mision[] = [
     final: 'Firmaste el último pago. El gerente del banco te ofreció otro crédito y, por primera vez, pudiste decirle que no.',
     pista: 'Los primeros 6 meses solo pagas interés: guarda ese dinero. Cuando te sobre caja, adelanta pagos en Finanzas y pagarás menos interés.',
     reto: 'No pidas ningún otro préstamo.', logrado: g => !g.mision?.pidio,
-    metas: g => { const t = M.tiendasDe(g, 0).filter(M.rentable).length; return [
+    metas: g => { const t = M.sanas(g, 0); return [
       { txt: 'Crédito liquidado', va: g.credito ? `debes ${Math.round(g.credito.saldo).toLocaleString('es-MX')}` : 'pagado', ok: !g.credito },
       { txt: 'Una tienda con ganancias', va: t ? 'sí' : 'todavía no', ok: t > 0 }] },
     pierde: g => (g.co[0].rojo > ROJOS ? `Pasaste más de ${ROJOS} días seguidos en números rojos y el banco se quedó con todo.` : null),
@@ -92,7 +92,7 @@ export const CAMPANA: Mision[] = [
     final: 'Pasó otra temporada de huracanes y las cinco cortinas siguen en su lugar. Tus clientes extranjeros ya piden «one Coca, por favor» sin que los corrijas.',
     pista: 'Junta caja en los meses altos y no abras nada justo antes de septiembre. Con un año de ventas el banco ya te presta: úsalo si la tienda nueva deja más que el interés.',
     reto: 'Nunca caigas en números rojos.', logrado: g => !g.mision?.rojo, prepara: g => montar(g, { tiendas: [['pan', 'refresco', 'embutidos'], ['botanas', 'refresco', 'queso']], gente: 2, caja: 300_000, credito: 0.5 }),
-    metas: g => { const n = M.tiendasDe(g, 0).filter(M.rentable).length; return [{ txt: 'Tiendas con ganancias', va: `${Math.min(5, n)} de 5`, ok: n >= 5 }] },
+    metas: g => { const n = M.sanas(g, 0); return [{ txt: 'Tiendas con ganancias', va: `${Math.min(5, n)} de 5`, ok: n >= 5 }] },
   },
   {
     cap: 2, tema: 'rotacionPersonal', leccion: g => { const b = g.rh.bajas, k = g.co[0].hist.reduce((a, m) => a + m.l.personal, 0); return `Se ${b.length === 1 ? 'fue 1 persona' : `fueron ${b.length} personas`}, y entre contratar y liquidar gastaste ${pesos(k)}. Conservar a la gente cuesta menos que reemplazarla, y delegar cuesta menos que agotarte.` },
@@ -103,7 +103,7 @@ export const CAMPANA: Mision[] = [
     pista: 'Nombra un supervisor en cada tienda y contrata una dirección: eso te quita trabajo. Mejora los sueldos antes de llenar vacantes, o se volverán a vaciar.',
     reto: `Que se vayan menos de ${BAJAS_MAX} personas.`, logrado: g => g.rh.bajas.length < BAJAS_MAX, prepara: agotado,
     metas: g => { const t = M.tiendasDe(g, 0), f = g.emp.filter(e => e.co === 0).reduce((a, e) => a + Math.max(0, R.necesita(g, e) - R.enEmpresa(g, e).length), 0), s = E.de(g.rh.dir); return [
-      { txt: 'Tu estrés, a menos de 50 %', va: `va en ${Math.ceil(s)} %`, ok: s < 50 }, { txt: 'Plantilla completa', va: f ? (f === 1 ? 'falta 1 persona' : `faltan ${f} personas`) : 'sí', ok: f === 0 }, { txt: 'Clima laboral de 60', va: `va en ${Math.floor(g.rh.clima)}`, ok: g.rh.clima >= 60 }, { txt: 'Conservar 5 tiendas', va: `tienes ${t.length}`, ok: t.length >= 5 }] },
+      { txt: 'Tu estrés, a menos de 50 %', va: `va en ${Math.ceil(s)} %`, ok: s < 50 }, { txt: 'Plantilla completa', va: f ? (f === 1 ? 'falta 1 persona' : `faltan ${f} personas`) : 'sí', ok: f === 0 }, { txt: 'Clima laboral de 60', va: `va en ${Math.floor(g.rh.clima)}`, ok: g.rh.clima >= 60 }, { txt: 'Conservar 5 tiendas', va: `tienes ${M.cuantas(g, 0)}`, ok: M.cuantas(g, 0) >= 5 }] },
   },
   {
     cap: 2, tema: 'elasticidad', leccion: g => { const m = margenDe(g); return `Le ganaste a una cadena más grande con un margen bruto de ${(m * 100).toLocaleString('es-MX', { maximumFractionDigits: 1 })} %. Bajar precios trae clientes, pero cada peso de descuento sale de tu margen: también compiten la ubicación, el surtido y el servicio.` },

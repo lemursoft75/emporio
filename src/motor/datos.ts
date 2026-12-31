@@ -15,6 +15,8 @@ export interface Producto {
   gancho?: boolean
   /** Peso de calidad y de marca en la decisión de compra. */
   calidad: number; marca: number
+  /** se vende en supermercados y al mayoreo, no en abarrotes */ soloSuper?: boolean
+  /** ya no se ofrece; solo sigue en partidas anteriores */ retirado?: boolean
 }
 const raw = (id: string, nombre: string, ref: number): Producto => ({ id, nombre, ref, demanda: 0, margen: 0, calidad: 0, marca: 0 })
 const con = (id: string, nombre: string, ref: number, demanda: number, margen: number, calidad: number, marca: number, receta: Record<string, number>, gancho = false): Producto =>
@@ -33,24 +35,43 @@ export const PRODUCTOS: Producto[] = [
   con('chocolate', 'Chocolate', 90, 62000, 0.27, 2.6, 2.2, { cacao: 0.2, azucar: 0.4, leche: 0.3 }),
   con('galletas', 'Galletas', 54, 72000, 0.24, 1.8, 2.2, { trigo: 0.7, azucar: 0.5, leche: 0.1 }),
   con('helado', 'Helado', 108, 58000, 0.28, 2.6, 1.6, { leche: 1.3, azucar: 0.6 }),
-  con('camiseta', 'Camiseta', 252, 42000, 0.36, 1.8, 2.4, { algodon: 1.5 }),
-  con('jeans', 'Jeans', 684, 46000, 0.36, 2.4, 2.6, { algodon: 3.2, cuero: 0.2 }),
-  con('zapatos', 'Zapatos', 1080, 48000, 0.36, 2.8, 2.4, { cuero: 1.1, caucho: 1.3 }),
-  con('bolso', 'Bolso', 1350, 40000, 0.38, 2.8, 3.0, { cuero: 1.7, algodon: 0.8 }),
+  con('salsa', 'Salsas y condimentos', 34, 64000, 0.27, 1.6, 1.8, { tomate: 0.8, chile: 0.12 }),
+  // La cosecha se vende tal cual: no pasa por una fábrica.
+  con('verdura', 'Frutas y verduras', 32, 78000, 0.24, 2.2, 0.4, {}),
+  { ...con('camiseta', 'Camiseta', 252, 42000, 0.36, 1.8, 2.4, { algodon: 1.5 }), soloSuper: true },
+  { ...con('jeans', 'Jeans', 684, 46000, 0.36, 2.4, 2.6, { algodon: 3.2, cuero: 0.2 }), soloSuper: true },
+  { ...con('zapatos', 'Zapatos', 1080, 48000, 0.36, 2.8, 2.4, { cuero: 1.1, caucho: 1.3 }), retirado: true },
+  { ...con('bolso', 'Bolso', 1350, 40000, 0.38, 2.8, 3.0, { cuero: 1.7, algodon: 0.8 }), retirado: true },
   raw('trigo', 'Trigo', 7.2), raw('maiz', 'Maíz', 6.5), raw('frijol', 'Frijol', 14), raw('leche', 'Leche', 14.4), raw('azucar', 'Azúcar', 10.8), raw('cerdo', 'Cerdo', 60),
   raw('cafeverde', 'Café verde', 54), raw('cacao', 'Cacao', 63), raw('algodon', 'Algodón', 39.6),
-  raw('cuero', 'Cuero', 162), raw('caucho', 'Caucho', 54),
+  raw('cuero', 'Cuero', 162), raw('caucho', 'Caucho', 54), raw('tomate', 'Tomate', 16), raw('chile', 'Chile', 42),
 ]
 export const P: Record<string, Producto> = Object.fromEntries(PRODUCTOS.map(p => [p.id, p]))
 export const CONSUMO = PRODUCTOS.filter(p => p.receta)
 export const MATERIAS = PRODUCTOS.filter(p => !p.receta)
+/** Lo que vende un abarrotes, y todo lo que cabe en un supermercado. */
+export const EN_SUPER = CONSUMO.filter(p => !p.retirado), EN_TIENDA = EN_SUPER.filter(p => !p.soloSuper)
+/** Giros de fábrica para distribución masiva. */
+export const FABRICAS: Record<string, string> = { pan: 'Panificadora', galletas: 'Panificadora', botanas: 'Fábrica de botanas', tortilla: 'Masa y tortillas', camiseta: 'Maquiladora de ropa', jeans: 'Maquiladora de ropa', queso: 'Procesadora de lácteos', helado: 'Procesadora de lácteos', salsa: 'Salsas y condimentos' }
+export const EN_FABRICA = CONSUMO.filter(p => FABRICAS[p.id])
+/** Talleres que se pueden abrir: surten a tus tiendas y supermercados. */
+export const EN_TALLER = CONSUMO.filter(p => ['botanas', 'pan'].includes(p.id))
+/** Lo que se siembra o se cría: la verdura va directo al mostrador; lo demás, a talleres y fábricas. */
+export const EN_GRANJA = [P.verdura, ...['trigo', 'maiz', 'leche', 'azucar', 'tomate', 'chile', 'algodon'].map(p => P[p])]
+/** Supermercado: se entregan cinco tiendas de la misma ciudad y se paga terreno y obra. Cuenta como cinco. */
+export const SUPER = {
+  tiendas: 5, obra: 6_500_000, pasillo: 90_000, nivel: 110_000, diario: 4_500, diarioDepto: 40,
+  /** cuántas veces más atrae y más vende por pasillo que una tienda */ atrae: 1.2, cap: 3.2,
+  /** ventas por persona frente a una tienda */ persona: 1.35,
+  /** opciones de crédito para la obra, plazo en meses con la gracia incluida y puntos sobre el interés de la ciudad */ credito: [0, 0.3, 0.5, 0.7], meses: 96, gracia: 6, extra: 0.02, /** deuda máxima sobre activos que acepta el banco */ tope: 0.6,
+}
 
 /** costo: obra o adaptación. depto y nivel: equipar y mejorar cada casilla. diario: luz, agua, servicios. */
 export const TIPOS: Record<Tipo, { nombre: string; costo: number; depto: number; nivel: number; diario: number; diarioDepto: number; vida: number; deptos: Depto[]; texto: string }> = {
   tienda: { nombre: 'Tienda', costo: 180_000, depto: 15_000, nivel: 30_000, diario: 105, diarioDepto: 8, vida: 120, deptos: ['compra', 'venta', 'publicidad'], texto: 'Vende al público lo que le compras a mayoristas o lo que tú fabricas.' },
-  fabrica: { nombre: 'Fábrica', costo: 3_200_000, depto: 300_000, nivel: 350_000, diario: 2500, diarioDepto: 200, vida: 240, deptos: ['compra', 'produccion', 'venta', 'publicidad'], texto: 'Convierte materias primas en productos para tus tiendas y para mayoristas de la región.' },
+  fabrica: { nombre: 'Fábrica', costo: 3_200_000, depto: 300_000, nivel: 350_000, diario: 2500, diarioDepto: 200, vida: 240, deptos: ['compra', 'produccion', 'venta', 'publicidad'], texto: 'Produce en grande para distribución masiva: surte a tus tiendas y supermercados, y a mayoristas de la región.' },
   taller: { nombre: 'Taller', costo: 220_000, depto: 10_000, nivel: 60_000, diario: 110, diarioDepto: 12, vida: 120, deptos: ['compra', 'produccion', 'venta', 'publicidad'], texto: 'Produce en pequeño para surtir tus tiendas y para venderles a abarrotes vecinos.' },
-  granja: { nombre: 'Granja', costo: 1_800_000, depto: 200_000, nivel: 120_000, diario: 900, diarioDepto: 80, vida: 240, deptos: ['produccion', 'venta'], texto: 'Produce materias primas más baratas y mejores que las compradas.' },
+  granja: { nombre: 'Granja', costo: 1_800_000, depto: 200_000, nivel: 120_000, diario: 900, diarioDepto: 80, vida: 240, deptos: ['produccion', 'venta'], texto: 'Cultiva para tus propios negocios: verdura fresca para tus tiendas y supermercados, y cosecha para tus talleres y fábricas.' },
   cedis: { nombre: 'Centro de distribución', costo: 1_600_000, depto: 0, nivel: 0, diario: 900, diarioDepto: 0, vida: 240, deptos: [], texto: 'Los grandes proveedores entregan aquí camiones completos y tus propias camionetas surten a tus tiendas.' },
   oficina: { nombre: 'Oficina corporativa', costo: 450_000, depto: 0, nivel: 0, diario: 350, diarioDepto: 0, vida: 120, deptos: [], texto: 'Reúne a la dirección y la administración. No vende: ordena la compañía y es indispensable para cotizar en Bolsa.' },
 }

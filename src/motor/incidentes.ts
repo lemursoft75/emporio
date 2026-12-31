@@ -47,7 +47,7 @@ const redondo = (v: number) => Math.round(v / 50) * 50
 const pesos = (v: number) => '$' + Math.round(v).toLocaleString('es-MX')
 const producto = (p: string) => P[p].nombre.toLowerCase()
 /** La mercancía que trae un mayorista; lo propio no cuenta. */
-const comprados = (g: Estado, e: Empresa) => [...new Set(e.u.filter(u => u?.t === 'compra' && u.p && u.s.q > 0).map(u => u!.p!))].filter(p => M.proveedores(g, e, p)[0]?.e === null)
+const comprados = (g: Estado, e: Empresa) => [...new Set(e.u.filter(u => u?.t === (e.sup ? 'venta' : 'compra') && u.p && u.s.q > 0).map(u => u!.p!))].filter(p => M.proveedores(g, e, p)[0]?.e === null)
 
 // ---------- Aparición ----------
 export type Nuevo = Omit<Caso, 'id' | 'dia'>
@@ -60,7 +60,7 @@ export function crear(g: Estado, e: Empresa, tipo: 'proveedor' | 'equipo' | 'cli
   if (tipo === 'cliente') { if (e.tipo !== 'tienda') return null; const [t, justo] = de(CLIENTE); return { ...base, justo, txt: `En ${e.nombre}, un cliente ${t}.` } }
   if (tipo === 'equipo') {
     const l = e.tipo === 'tienda' ? [...(e.u.some(u => u?.t === 'venta' && u.p && FRIOS.includes(u.p)) ? ['frio', 'frio'] : []), 'caja', 'compu', 'mueble'] : e.tipo === 'granja' ? ['bomba'] : ['maquina'], sub = de(l)
-    return { ...base, sub, monto: redondo(FALLA[sub].costo * (e.tipo === 'fabrica' ? 7 : 1) * g.pl), txt: `${FALLA[sub].txt} en ${e.nombre}${e.tipo === 'tienda' ? ', justo a la hora de más clientes' : ''}.` }
+    return { ...base, sub, monto: redondo(FALLA[sub].costo * (e.tipo === 'fabrica' ? 7 : e.sup ? 3 : 1) * g.pl), txt: `${FALLA[sub].txt} en ${e.nombre}${e.tipo === 'tienda' ? ', justo a la hora de más clientes' : ''}.` }
   }
   const ps = comprados(g, e); if (!ps.length) return null
   // Lo que pasa por tu centro llega revisado y con existencias de reserva.

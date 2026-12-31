@@ -120,9 +120,12 @@ export function dado(g: Estado) { let t = (g.rh.sem = (g.rh.sem + 0x6d2b79f5) | 
 export const ausente = (g: Estado, q: Empleado) => (q.ausente ?? -1) >= g.dia
 /** Personas que de verdad trabajan hoy: sin ausentes, y quien anda de malas rinde menos. */
 const manos = (g: Estado, e: Empresa) => enEmpresa(g, e).reduce((a, q) => a + (ausente(g, q) ? 0 : rinde(q.hab) * ((q.tenso ?? 0) > g.dia ? 0.95 : 1)), 0) + ((g.rh.extra[e.id] ?? -1) >= g.dia ? 0.6 : 0)
+/** Venta diaria que atiende bien una persona; en un supermercado rinde más. */
+const porPersona = (e: Empresa) => D.VENTA_PERSONA * (e.sup ? D.SUPER.persona : 1)
 /** Personas que hacen falta para no perder ventas ni producción (sin contar al dueño). */
 export function necesita(g: Estado, e: Empresa) {
   if (esApoyo(e)) return gente(g, e.tipo)
+  if (e.sup) return Math.max(6, Math.ceil(e.pot / (porPersona(e) * g.pl) - (g.rh.dueno === e.id ? rindeDueno(g) : 0) - 0.08))
   if (e.tipo === 'tienda') return Math.max(g.rh.dueno === e.id && e.co === 0 ? 0 : 1, Math.ceil(e.pot / (D.VENTA_PERSONA * g.pl) - (g.rh.dueno === e.id && e.co === 0 ? rindeDueno(g) : 0) - 0.08))
   if (e.tipo === 'taller') return e.u.reduce((a, u) => a + (u?.t === 'produccion' && u.p ? (D.TALLER[u.p]?.gente ?? 2) * u.nv : 0), 0)
   return e.u.reduce((a, u) => a + (u ? (u.t === 'produccion' ? (e.tipo === 'fabrica' ? 6 : 3) * u.nv : 1) : 0), 0)
@@ -131,7 +134,7 @@ export function necesita(g: Estado, e: Empresa) {
 export function atiende(g: Estado, e: Empresa) {
   if (e.co !== 0) return Infinity
   const n = manos(g, e) + (g.rh.dueno === e.id ? rindeDueno(g) : 0)
-  return n * D.VENTA_PERSONA * g.pl * efectos(g, 0).prod * factor(g, e, 'personal')
+  return n * porPersona(e) * g.pl * efectos(g, 0).prod * factor(g, e, 'personal')
 }
 export function rendimiento(g: Estado, e: Empresa) {
   if (e.co !== 0) return 1
@@ -251,6 +254,12 @@ export function salir(g: Estado, q: Empleado, motivo: Baja['motivo']) {
 }
 export function despedirEmpleado(g: Estado, q: Empleado) { const causa = conCausa(g, q); salir(g, q, causa ? 'causa' : 'despido'); g.rh.clima = Math.max(0, g.rh.clima - (causa ? 8 : 30) / (g.rh.gente.length + 3)); anotar(g, 'Personal', 'baja', 1, (_, t) => `Despido de ${t === 1 ? '1 persona' : `${t} personas`}`) }
 export const costoCierre = (g: Estado, e: Empresa) => (e.co === 0 ? enEmpresa(g, e).reduce((a, q) => a + indemnizacion(g, q), 0) : 0)
+/** Todo el personal, los pendientes y quien atiende cambian de empresa sin liquidación. */
+export function pasar(g: Estado, de: Empresa, a: Empresa) {
+  for (const q of enEmpresa(g, de)) q.emp = a.id
+  for (const c of g.rh.casos) if (c.emp === de.id) c.emp = a.id
+  if (g.rh.dueno === de.id) g.rh.dueno = a.id
+}
 /** Al cerrar una empresa se liquida a quien siga ahí. */
 export function cerrar(g: Estado, e: Empresa) {
   for (const q of enEmpresa(g, e)) salir(g, q, 'despido')
@@ -333,7 +342,7 @@ export const sobrecarga = (g: Estado) => { const m = mias(g); return m.length ? 
 
 // ---------- Cierre de mes ----------
 export function abrirPuestos(g: Estado) {
-  const cuantas = (t: string) => mias(g).filter(e => e.tipo === t).length
+  const cuantas = (t: string) => mias(g).reduce((a, e) => a + (e.tipo !== t ? 0 : e.sup ? D.SUPER.tiendas : 1), 0)
   if (!g.rh.presi && (cuantas('tienda') >= PRESIDENCIA.tiendas || cuantas('fabrica') >= PRESIDENCIA.fabricas)) {
     g.rh.presi = true; g.rh.creados.push('dg'); buscar(g, 'dg'); avisar(g, 'Ya eres presidente de tu compañía. Puedes contratar una Dirección General que lleve la operación diaria.', 'bien')
   }

@@ -24,7 +24,7 @@ export const RECORDS: { id: Clave; txt: string }[] = [
   { id: 'mes', txt: 'Mejor utilidad en un mes' }, { id: 'anos', txt: 'Años completos sin quebrar' },
 ]
 export function medir(g: Estado): Record<Clave, number> {
-  return { patrimonio: Math.round(patrimonioReal(g)), tiendas: M.tiendasDe(g, 0).length, mes: Math.round(Math.max(0, ...g.co[0].hist.map(h => h.neta))), anos: Math.floor(g.dia / 360) }
+  return { patrimonio: Math.round(patrimonioReal(g)), tiendas: M.cuantas(g, 0), mes: Math.round(Math.max(0, ...g.co[0].hist.map(h => h.neta))), anos: Math.floor(g.dia / 360) }
 }
 /** Une las marcas guardadas con las de esta partida. Las misiones no cuentan. */
 export function superar(r: Records, g: Estado): Records {

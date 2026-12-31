@@ -12,7 +12,7 @@ const Lista = ({ r }: { r: B.Requisito[] }) => <ul className="reqs">{r.map(q => 
 const parte = (v: number) => Math.round(v * 100) + ' %'
 
 export function Bolsa({ g, cambio, aviso, Linea }: P & { Linea: (p: { v: number[]; que?: string; ver?: (n: number) => string }) => React.ReactNode }) {
-  const b = g.bolsa, c = b?.cotiza, caja = g.co[0].caja, ts = M.tiendasDe(g, 0).length, [pc, setPc] = useState(0.15), [ask, setAsk] = useState(false), [ve, setVe] = useState(false)
+  const b = g.bolsa, c = b?.cotiza, caja = g.co[0].caja, ts = M.cuantas(g, 0), [pc, setPc] = useState(0.15), [ask, setAsk] = useState(false), [ve, setVe] = useState(false)
   if (ts < D.GRANDE && !b?.gobierno && !b?.ruta && !c) return <><h3>Cotizar en Bolsa</h3><p className="nota">Con {D.GRANDE} tiendas podrás abrir tu oficina corporativa, preparar la compañía y vender acciones. Llevas {ts}.</p></>
   const ruta = b?.ruta ?? null, x = ruta && B.RUTAS[ruta], para = B.paraOfrecer(g), listo = para.every(q => q.ok), o = ruta ? B.oferta(g, pc) : null, gob = B.costoGobierno(g)
   const Figura = ({ r }: { r: B.Ruta }) => { const f = B.RUTAS[r], k = B.costoTransformar(g, r), no = B.paraTransformar(g).some(q => !q.ok)

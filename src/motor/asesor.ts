@@ -38,7 +38,7 @@ const nombre = (p: string) => D.P[p].nombre.toLowerCase()
 
 /** Productos recomendados: un gancho y dos que dejen bien. */
 export function mezcla(g: Estado) {
-  const ps = sinAzar(g, () => M.surtido(g, D.CONSUMO.length)), gancho = ps.find(p => D.P[p].gancho), buenos = ps.filter(p => !D.P[p].gancho).slice(0, 2)
+  const ps = sinAzar(g, () => M.surtido(g, D.EN_TIENDA.length)), gancho = ps.find(p => D.P[p].gancho), buenos = ps.filter(p => !D.P[p].gancho).slice(0, 2)
   return [...(gancho ? [gancho] : []), ...buenos]
 }
 function abrirTienda(g: Estado, ci: string): Destino | undefined {
@@ -121,15 +121,17 @@ export function consejos(g: Estado, max = 3): Consejo[] {
   const tras = ts.find(e => !e.empaca && ventasDe(e).some(u => D.EMPACAR.productos.includes(u.p!))), emp = D.EMPACAR.costo * g.pl
   if (tras && c.caja > emp + fijos * 1.5) r.push({ id: 'trastienda', titulo: `Empaca en la trastienda de ${tras.nombre}`, texto: 'Con selladora, báscula y bolsas, los granos y las botanas te cuestan 5 % menos.', accion: `Compras el equipo por ${pesos(emp)}`, hacer: () => (M.empacar(g, tras) ? 'Ya empacas tus propios productos.' : null) })
   if (S.listo(g) && c.caja > S.costoAsesoria(g) + fijos) r.push({ id: 'socio', titulo: 'Tus números ya atraen a un socio', texto: 'Trae capital y mejores precios con mayoristas, a cambio de una parte de la compañía y de sus ganancias.', accion: 'Te llevo a Finanzas', ir: { t: 'panel', panel: 'finanzas' } })
-  if (ts.length >= D.GRANDE && listo) {
+  if (M.cuantas(g, 0) >= D.GRANDE && listo) {
     const pone = (tipo: 'cedis' | 'oficina', ci: string, resto: { titulo: string; texto: string }) => { const s = M.en(g, ci, () => sinAzar(g, () => M.sitio(g, tipo, tipo === 'oficina'))); if (s && c.caja > M.en(g, ci, () => M.costoTotal(g, tipo, s.x, s.y, [])) + M.reservaBanco(g) + colchon * 2) r.push({ id: tipo, ...resto, accion: 'Te llevo a un buen lugar', ir: { t: 'terreno', ci, x: s.x, y: s.y, tipo, ps: [] } }) }
     const donde = [...g.abiertas].sort((a, b) => ts.filter(e => e.ci === b).length - ts.filter(e => e.ci === a).length)[0], q = COR.cuentasCedis(g, donde)
     if (!es.some(e => e.tipo === 'cedis') && q.ahorro > q.gasto * 1.3) pone('cedis', donde, { titulo: 'Ya te conviene un centro de distribución', texto: `Comprando camiones completos ahorrarías cerca de ${pesos(q.ahorro)} al mes, y operarlo cuesta unos ${pesos(q.gasto)}.` })
-    if (!COR.oficina(g) && ts.length >= 14) pone('oficina', g.sede, { titulo: 'Abre tu oficina corporativa', texto: 'Alivia a tus mandos, baja el gasto central y es el primer paso para cotizar en Bolsa.' })
+    if (!COR.oficina(g) && M.cuantas(g, 0) >= 14) pone('oficina', g.sede, { titulo: 'Abre tu oficina corporativa', texto: 'Alivia a tus mandos, baja el gasto central y es el primer paso para cotizar en Bolsa.' })
+    const plaza = g.abiertas.find(id => M.en(g, id, () => M.requisitosSuper(g).every(q => q.ok) && M.entregables(g).length >= D.SUPER.tiendas + 2))
+    if (plaza) { const z = M.en(g, plaza, () => { const s = sinAzar(g, () => M.sitio(g, 'tienda', false)); return s && { ...s, q: M.cotizarSuper(g, s.x, s.y, M.entregables(g).slice(0, D.SUPER.tiendas), 0.5), mas: (e => e.deja - e.quita)(M.estimarSuper(g, s.x, s.y, M.entregables(g).slice(0, D.SUPER.tiendas))) - M.entregables(g).slice(0, D.SUPER.tiendas).reduce((a, e) => a + e.hist.slice(-3).reduce((x, v) => x + v, 0) / 3, 0) } }); if (z && z.q.presta && z.mas > z.q.cuota && c.caja > z.q.contado + fijos * 3) r.push({ id: 'super', titulo: 'Ya puedes cambiar cinco tiendas por un supermercado', texto: `Cuesta ${pesos(z.q.total)}: tus cinco tiendas cubren ${pesos(z.q.tiendas)} y puedes pagar la mitad del resto a crédito. Vende todo el surtido en un solo lugar.`, accion: 'Te llevo a un buen terreno', ir: { t: 'terreno', ci: plaza, x: z.x, y: z.y, tipo: 'tienda', ps: [] } }) }
     const b = g.bolsa
     if (COR.oficina(g) && !b?.cotiza && (!b?.ruta ? B.paraTransformar(g).every(q => q.ok) && c.caja > B.costoTransformar(g, 'simple') + fijos * 2 : B.paraOfrecer(g).every(q => q.ok))) r.push({ id: 'bolsa', titulo: b?.ruta ? 'Ya puedes salir a Bolsa' : 'Puedes prepararte para la Bolsa', texto: b?.ruta ? 'Cumples todos los requisitos. Decide qué parte de la compañía quieres vender.' : 'Vender acciones trae capital sin deuda, a cambio de cuentas auditadas y de compartir las ganancias.', accion: 'Te llevo a Finanzas', ir: { t: 'panel', panel: 'finanzas' } })
   }
-  const taller = Object.keys(D.TALLER).find(p => ts.filter(e => ventasDe(e).some(u => u.p === p)).length >= 3 && !es.some(e => e.tipo !== 'tienda' && e.u.some(u => u?.t === 'produccion' && u.p === p)))
+  const taller = D.EN_TALLER.map(p => p.id).find(p => ts.filter(e => ventasDe(e).some(u => u.p === p)).length >= 3 && !es.some(e => e.tipo !== 'tienda' && e.u.some(u => u?.t === 'produccion' && u.p === p)))
   if (taller && listo && c.caja > D.TALLER[taller].inversion * g.pl * M.sede(g).inversion + M.reservaBanco(g) + colchon) { const s = M.en(g, g.sede, () => sinAzar(g, () => M.sitio(g, 'taller'))); if (s) r.push({ id: 'taller', titulo: `Produce tu propio ${nombre(taller)}`, texto: `Al menos tres de tus tiendas lo venden: ya hay volumen para un taller que las surta y venda a vecinos.`, accion: 'Te llevo a un local para el taller', ir: { t: 'terreno', ci: g.sede, ...s, tipo: 'taller', ps: [taller] } }) }
   const k = g.credito
   // Abrir otra tienda rinde más que ahorrar intereses: solo conviene adelantar si sobra dinero.

@@ -26,6 +26,7 @@ export interface Unidad {
 }
 export interface Cuentas { rev: number; cogs: number; ops: number; adv: number }
 export interface Empresa {
+  /** supermercado: desde cuándo, y cuántas de las tiendas que se entregaron ganaban dinero */ sup?: { desde: number; sanas: number }
   id: number; co: number; tipo: Tipo; nombre: string; /** ciudad donde está */ ci: string; x: number; y: number
   u: (Unidad | null)[]; suelo: number; obra: number; dep: number
   /** local rentado: `suelo` guarda el depósito */ rentado: boolean
@@ -63,6 +64,7 @@ export interface Estado {
   ev: Evento[]; avisos: Aviso[]; hechas: string[]
   mkt: Mercados
   credito: Credito | null
+  /** créditos para construir supermercados */ obras?: (Credito & { de: string })[]
   logo: Logo | null
   /** cada cuánto recibe consejos */ modo: Modo
   /** consejos omitidos y el día en que se omitieron */ omitidos: Record<string, number>
@@ -180,8 +182,9 @@ export function precioImportacion(g: Estado, p: string) {
 }
 export const flete = (g: Estado, p: string, d: number) => refHoy(g, p) * D.FLETE * d
 export const factorNivel = (nv: number) => 1 + 0.6 * (nv - 1)
-export function capacidad(tipo: Tipo, u: Unidad) {
+export function capacidad({ tipo, sup }: { tipo: Tipo; sup?: object }, u: Unidad) {
   if (!u.p) return 0
+  if (sup) return u.t === 'venta' ? (D.CAP.ventaTienda * D.SUPER.cap / P[u.p].ref) * factorNivel(u.nv) : 0
   const c = u.t === 'compra' ? (P[u.p].receta ? D.CAP.compraConsumo : D.CAP.compraMateria)
     : u.t === 'produccion' ? (tipo === 'granja' ? D.CAP.granja : tipo === 'taller' ? D.CAP.taller : D.CAP.fabrica)
     : u.t === 'venta' ? (tipo === 'tienda' ? D.CAP.ventaTienda : tipo === 'fabrica' || tipo === 'taller' ? D.CAP.ventaMayor : D.CAP.ventaGranja) : 0
@@ -203,13 +206,14 @@ export function costoObra(g: Estado, t: Tipo, x: number, y: number, ps: string[]
     : t !== 'tienda' ? D.TIPOS[t].costo : !seRenta(g, x, y) ? D.OBRA_TIENDA_PROPIA : yaListo(g, x, y) ? D.OBRA_LISTA : D.TIPOS.tienda.costo
   return Math.round(k * g.pl * (t === 'tienda' || t === 'taller' ? ciudad(g).inversion : 1))
 }
-export const costoDepto = (g: Estado, t: Tipo) => Math.round(D.TIPOS[t].depto * g.pl * (t === 'tienda' || t === 'taller' ? ciudad(g).inversion : 1))
-export const costoNivel = (g: Estado, t: Tipo, u: Unidad) => Math.round(D.TIPOS[t].nivel * u.nv * g.pl)
+export const costoDepto = (g: Estado, t: Tipo, sup = false) => Math.round((sup ? D.SUPER.pasillo : D.TIPOS[t].depto) * g.pl * (t === 'tienda' || t === 'taller' ? ciudad(g).inversion : 1))
+export const costoNivel = (g: Estado, t: Tipo, u: Unidad, sup = false) => Math.round((sup ? D.SUPER.nivel : D.TIPOS[t].nivel) * u.nv * g.pl)
 export function gastoDiario(g: Estado, e: Empresa) {
   let n = 0; for (const u of e.u) if (u) n += 0.6 + 0.4 * u.nv
   // De abril a septiembre los enfriadores y el aire gastan más luz.
   const mes = Math.floor(g.dia / 30) % 12, calor = e.tipo !== 'tienda' ? 1 : mes >= 3 && mes <= 8 ? 1.3 : 0.75
-  return (D.TIPOS[e.tipo].diario + n * D.TIPOS[e.tipo].diarioDepto) * calor * ciudadId(e.ci).luz * g.pl * RH.efectos(g, e.co).op
+  const k = e.sup ? D.SUPER : D.TIPOS[e.tipo]
+  return (k.diario + n * k.diarioDepto) * calor * ciudadId(e.ci).luz * g.pl * RH.efectos(g, e.co).op
 }
 
 // ---------- Balance ----------
@@ -221,23 +225,34 @@ export function balance(g: Estado, co: number) {
   const c = g.co[co], inv = inventario(g, co); let suelo = 0, obra = 0
   for (const e of g.emp) if (e.co === co) { suelo += e.suelo; obra += e.obra - e.dep }
   const activos = c.caja + inv + suelo + obra
-  const deuda = c.deuda + (co === 0 ? g.credito?.saldo ?? 0 : 0)
+  const deuda = c.deuda + (co === 0 ? (g.credito?.saldo ?? 0) + (g.obras ?? []).reduce((a, k) => a + k.saldo, 0) : 0)
   return { caja: c.caja, inv, suelo, obra, activos, deuda, capital: c.capital, retenidas: c.retenidas + neta(c.l), patrimonio: activos - deuda }
 }
 /** El banco pide un año de ventas; con dos tiendas que ganan presta completo, antes solo una parte. */
-export const limiteCredito = (g: Estado, co: number) => g.co[co].hist.filter(h => h.l.ventas > 0).length < 12 ? 0 : Math.max(0, Math.floor(balance(g, co).patrimonio * RH.efectos(g, co).credito * (tiendasDe(g, co).filter(rentable).length >= 2 ? 1 : 0.4) / 10_000) * 10_000)
+export const limiteCredito = (g: Estado, co: number) => g.co[co].hist.filter(h => h.l.ventas > 0).length < 12 ? 0 : Math.max(0, Math.floor(balance(g, co).patrimonio * RH.efectos(g, co).credito * (sanas(g, co) >= 2 ? 1 : 0.4) / 10_000) * 10_000)
 /** Lo que el banco todavía te prestaría, descontando todo lo que ya debes. */
 export const disponible = (g: Estado, co: number) => Math.max(0, limiteCredito(g, co) - balance(g, co).deuda)
 /** Dinero que el banco pide conservar en caja para abrir otra empresa o plaza. */
 export const reservaBanco = (g: Estado) => g.credito ? Math.min(g.credito.saldo, g.credito.cuota * (g.credito.reserva ?? 0)) : 0
-/** Interés y capital que toca pagar este mes del crédito para emprender. */
+/** Lo que toca pagar este mes de todos los créditos con plazo: el inicial y los de obra. */
 export function pagoCredito(g: Estado, mes = Math.floor(g.dia / 30)) {
-  const k = g.credito; if (!k || k.saldo <= 0) return { interes: 0, capital: 0 }
+  const r = { interes: 0, capital: 0 }; for (const k of [g.credito, ...(g.obras ?? [])]) { const p = pagoDe(k, mes); r.interes += p.interes; r.capital += p.capital } return r
+}
+export function pagoDe(k: Credito | null, mes: number) {
+  if (!k || k.saldo <= 0) return { interes: 0, capital: 0 }
   const interes = (k.saldo * k.tasa) / 12; return { interes, capital: mes <= k.gracia ? 0 : Math.min(k.saldo, k.cuota - interes) }
 }
 function abonar(g: Estado, m: number) {
   const k = g.credito!, c = g.co[0]; k.saldo -= m; c.caja -= m; c.deudaMes -= m
   if (k.saldo < 0.5) { c.caja -= k.saldo; c.deudaMes -= k.saldo; g.credito = null; avisar(g, 'Terminaste de pagar el crédito con el que empezaste. La compañía ya no le debe a nadie ese dinero.', 'bien') }
+}
+function abonarObra(g: Estado, k: NonNullable<Estado['obras']>[number], m: number) {
+  const c = g.co[0]; k.saldo -= m; if (k.saldo < 0.5) { m += k.saldo; k.saldo = 0 } c.caja -= m; c.deudaMes -= m
+  if (!k.saldo) { g.obras = g.obras!.filter(x => x !== k); avisar(g, `Terminaste de pagar el crédito de ${k.de}.`, 'bien') }
+}
+export function adelantarObra(g: Estado, i: number, monto: number) {
+  const k = g.obras?.[i]; if (!k) return 0
+  const m = Math.min(monto, k.saldo, Math.max(0, g.co[0].caja)); if (m > 0) { abonarObra(g, k, m); anotar(g, 'Finanzas', 'adelantoObra', m, (_, t) => `Adelanto de ${pesos(t)} al crédito de ${k.de}`) } return m
 }
 /** Pago adelantado: baja la deuda y el crédito termina antes. */
 export function adelantar(g: Estado, monto: number) {
@@ -272,7 +287,7 @@ export const vecinas = (i: number) => {
 const VEC = Array.from({ length: 9 }, (_, i) => vecinas(i))
 
 export function precioInicial(g: Estado, tipo: Tipo, p: string) {
-  const r = refHoy(g, p), v = tipo === 'tienda' ? refPublico(g, p) : tipo === 'fabrica' || tipo === 'taller' ? r * (1 - P[p].margen) * 0.92 : r * 0.85
+  const r = refHoy(g, p), v = tipo === 'tienda' ? refPublico(g, p) : tipo === 'fabrica' || tipo === 'taller' ? r * (1 - P[p].margen) * 0.92 : r * (1 - P[p].margen) * 0.85
   return redondear(v)
 }
 export const redondear = (v: number) => v >= 100 ? Math.round(v) : v >= 10 ? Math.round(v * 10) / 10 : Math.round(v * 100) / 100
@@ -307,17 +322,21 @@ export function costoTotal(g: Estado, tipo: Tipo, x: number, y: number, ps: stri
 /** Tienda con ganancia promedio en sus últimos 3 meses cerrados. */
 export const rentable = (e: Empresa) => e.hist.length >= 3 && e.hist.slice(-3).reduce((a, b) => a + b, 0) > 0
 export const tiendasDe = (g: Estado, co: number) => g.emp.filter(e => e.co === co && e.tipo === 'tienda')
+/** Un supermercado cuenta como las cinco tiendas que sustituyó. */
+export const cuantas = (g: Estado, co: number) => tiendasDe(g, co).reduce((a, e) => a + (e.sup ? D.SUPER.tiendas : 1), 0)
+/** Las que ganan dinero. Los primeros tres meses, el supermercado vale por las que ganaban al entregarlas. */
+export const sanas = (g: Estado, co: number) => tiendasDe(g, co).reduce((a, e) => a + (e.sup ? (e.hist.length < 3 ? e.sup.sanas : rentable(e) ? D.SUPER.tiendas : 0) : +rentable(e)), 0)
 export function requisitos(g: Estado, co: number, tipo: Tipo, rentado: boolean): { txt: string; ok: boolean }[] {
   const c = g.co[co], mias = g.emp.filter(e => e.co === co)
   if (tipo === 'tienda') return rentado ? [] : [{ txt: 'Tener 1.5 millones de pesos en caja', ok: c.caja >= D.CAJA_COMPRAR }]
   if (tipo === 'taller') return [{ txt: 'Tener una tienda con ganancias en los últimos 3 meses', ok: mias.some(e => e.tipo === 'tienda' && rentable(e)) }]
-  if (tipo === 'granja') return [{ txt: 'Tener una fábrica que use la cosecha', ok: mias.some(e => e.tipo === 'fabrica') }]
+  if (tipo === 'granja') return [{ txt: 'Tener una tienda o un supermercado con ganancias', ok: sanas(g, co) > 0 }]
   if (tipo === 'cedis' || tipo === 'oficina') {
-    const k = mias.filter(e => e.tipo === 'tienda').length, l = [{ txt: `Tener ${D.GRANDE} tiendas (llevas ${k})`, ok: k >= D.GRANDE }]
+    const k = cuantas(g, co), l = [{ txt: `Tener ${D.GRANDE} tiendas (llevas ${k})`, ok: k >= D.GRANDE }]
     return tipo === 'oficina' && mias.some(e => e.tipo === 'oficina') ? [...l, { txt: 'Solo puedes tener una', ok: false }] : l
   }
   if (mias.some(e => e.tipo === 'fabrica')) return []
-  const n = mias.filter(e => e.tipo === 'tienda' && rentable(e)).length
+  const n = sanas(g, co)
   return [{ txt: `Tener ${D.TIENDAS_FABRICA} tiendas con ganancias (llevas ${n})`, ok: n >= D.TIENDAS_FABRICA }, { txt: 'Tener 10 millones de pesos en caja', ok: c.caja >= D.CAJA_FABRICA }]
 }
 
@@ -325,19 +344,20 @@ export function construir(g: Estado, co: number, tipo: Tipo, x: number, y: numbe
   if (!g.abiertas.includes(g.ciudad) || !permitido(g, tipo, x, y)) return null
   const rentado = seRenta(g, x, y)
   if (g.co[co].caja < costoTotal(g, tipo, x, y, ps) + (co === 0 ? reservaBanco(g) : 0) || requisitos(g, co, tipo, rentado).some(r => !r.ok)) return null
-  const base = tipo === 'taller' ? D.TALLER[ps[0]]?.nombre ?? 'Taller' : tipo === 'cedis' ? 'Distribución' : tipo === 'oficina' ? 'Corporativo' : D.TIPOS[tipo].nombre
+  const base = tipo === 'taller' ? D.TALLER[ps[0]]?.nombre ?? 'Taller' : tipo === 'cedis' ? 'Distribución' : tipo === 'oficina' ? 'Corporativo' : tipo === 'fabrica' ? D.FABRICAS[ps[0]] ?? 'Fábrica' : D.TIPOS[tipo].nombre
   const n = Math.max(0, ...g.emp.filter(e => e.co === co && e.tipo === tipo && e.nombre.startsWith(base)).map(e => +(e.nombre.match(/(\d+)$/)?.[1] ?? 0))) + 1, suelo = rentado ? rentaMes(g, x, y) * D.DEPOSITO : precioSuelo(g, x, y)
   const e: Empresa = { id: g.sig++, co, tipo, nombre: `${base}${co ? ' Altamar' : ''} ${n}`, ci: g.ciudad, x, y, u: Array(9).fill(null), suelo, obra: 0, dep: 0, rentado, pot: 0, mes: cuentas0(), hist: [] }
   const c = g.co[co]; c.caja -= suelo; c.capexMes += suelo
   invertir(g, e, costoObra(g, tipo, x, y, ps)); g.emp.push(e)
   for (const [i, t, p] of plantilla(tipo, ps)) ponerDepto(g, e, i, t, p)
+  if (tipo === 'granja' && co === 0) for (const u of e.u) if (u?.t === 'venta') u.interno = true
   if (co === 0) anotar(g, 'Crecimiento', `abre:${e.id}`, suelo + e.obra, (_, t) => `Apertura de ${e.nombre} en ${ciudad(g).nombre}, ${pesos(t)}${ps.length ? `: ${ps.slice(0, 4).map(p => D.P[p].nombre.toLowerCase()).join(', ')}` : ''}`)
   if (co === 0) { if (tipo === 'tienda' && [3, 4, 5, 8].includes(tiendasDe(g, 0).length)) avisar(g, tiendasDe(g, 0).length === 4 ? 'Con 4 tiendas ya necesitas reparto y contador: es un gasto central nuevo cada mes.' : `Con ${tiendasDe(g, 0).length} tiendas compras en volumen: los mayoristas te dan ${(D.volumen(tiendasDe(g, 0).length) * 100).toLocaleString('es-MX')} % de descuento.`, 'info'); if (!g.emp.some(f => f.id === g.rh.dueno)) g.rh.dueno = e.id; RH.abrirPuestos(g) }
   return e
 }
 export const costoPlaza = (g: Estado, id = g.ciudad) => Math.round((D.PLAZA.costo * ciudadId(id).inversion * g.pl) / 1000) * 1000
 export function requisitosPlaza(g: Estado, id = g.ciudad): { txt: string; ok: boolean }[] {
-  const n = tiendasDe(g, 0).filter(rentable).length, k = costoPlaza(g, id), res = reservaBanco(g)
+  const n = sanas(g, 0), k = costoPlaza(g, id), res = reservaBanco(g)
   return [{ txt: `Tener ${D.PLAZA.tiendas} tiendas con ganancias (llevas ${n})`, ok: n >= D.PLAZA.tiendas }, { txt: `Tener ${Math.round((k + res) / 1000)} mil pesos para trámites, viajes y bodega${res ? ', con la reserva que pide tu banco' : ''}`, ok: g.co[0].caja >= k + res }]
 }
 /** Empieza a operar en otra ciudad. Ahí el competidor ya tiene ventaja. */
@@ -375,8 +395,60 @@ export function comprarLocal(g: Estado, e: Empresa) {
 }
 export function ponerDepto(g: Estado, e: Empresa, i: number, t: Depto, p: string | null = null): boolean {
   if (e.ci !== g.ciudad) return en(g, e.ci, () => ponerDepto(g, e, i, t, p))
-  if (e.u[i] || g.co[e.co].caja < costoDepto(g, e.tipo) || !D.TIPOS[e.tipo].deptos.includes(t)) return false
-  invertir(g, e, costoDepto(g, e.tipo)); e.u[i] = unidad(g, e.tipo, t, p); return true
+  if (e.u[i] || g.co[e.co].caja < costoDepto(g, e.tipo, !!e.sup) || !D.TIPOS[e.tipo].deptos.includes(t)) return false
+  invertir(g, e, costoDepto(g, e.tipo, !!e.sup)); e.u[i] = unidad(g, e.tipo, t, p); return true
+}
+// ---------- Supermercado ----------
+/** Tiendas de la ciudad en uso que se pueden entregar, de la que menos deja a la que más. */
+export const entregables = (g: Estado) => { const v = (e: Empresa) => e.hist.slice(-3).reduce((a, b) => a + b, 0); return tiendasDe(g, 0).filter(e => e.ci === g.ciudad && !e.sup).sort((a, b) => v(a) - v(b)) }
+export function requisitosSuper(g: Estado): { txt: string; ok: boolean }[] {
+  const n = entregables(g).length, cedis = g.emp.some(e => e.co === 0 && e.tipo === 'cedis' && RH.enEmpresa(g, e).length > 0)
+  return [{ txt: 'Tener un centro de distribución con personal', ok: cedis }, { txt: `Entregar ${D.SUPER.tiendas} tiendas de ${ciudad(g).nombre} (tienes ${n})`, ok: n >= D.SUPER.tiendas }]
+}
+export interface Cotizacion { suelo: number; obra: number; equipo: number; total: number; /** valor de las tiendas entregadas */ tiendas: number; /** lo que falta por cubrir */ resta: number; credito: number; /** pérdida contable por entregar el equipo de las tiendas */ pierde: number; tasa: number; /** pago en la gracia y después */ interes: number; cuota: number; contado: number; /** el banco lo acepta */ presta: boolean }
+export function cotizarSuper(g: Estado, x: number, y: number, dan: Empresa[], parte: number): Cotizacion {
+  const suelo = precioSuelo(g, x, y), obra = Math.round(D.SUPER.obra * g.pl * ciudad(g).inversion), equipo = (D.EN_SUPER.length + 1) * costoDepto(g, 'tienda', true), total = suelo + obra + equipo
+  const tiendas = dan.reduce((a, e) => a + valorVenta(g, e), 0), resta = Math.max(0, total - tiendas), credito = Math.round((resta * parte) / 1000) * 1000
+  const tasa = sede(g).interes * RH.efectos(g, 0).interes + D.SUPER.extra, i = tasa / 12, cuota = Math.ceil((credito * i) / (1 - (1 + i) ** (D.SUPER.gracia - D.SUPER.meses))), b = balance(g, 0)
+  return { suelo, obra, equipo, total, tiendas, resta, credito, pierde: Math.max(0, dan.reduce((a, e) => a + e.suelo + e.obra - e.dep, 0) - tiendas), tasa, interes: credito * i, cuota, contado: total - tiendas - credito, presta: !credito || (sanas(g, 0) >= D.SUPER.tiendas && b.deuda + credito <= (b.activos + credito) * D.SUPER.tope) }
+}
+/** Ganancia mensual aproximada del supermercado ya en marcha, antes de intereses, con los precios y la competencia de hoy. */
+export function estimarSuper(g: Estado, x: number, y: number, dan: Empresa[]) {
+  const e = { id: -1, co: 0, tipo: 'tienda', nombre: '', ci: g.ciudad, x, y, u: D.EN_SUPER.map(p => ({ ...unidad(g, 'tienda', 'venta', p.id), s: { q: 1, c: 0, b: 0, ql: 45 } })), sup: { desde: 0, sanas: 5 } } as unknown as Empresa
+  const quedan = locales(g).filter(f => f.tipo === 'tienda' && !dan.includes(f)); let ventas = 0, bruto = 0, quita = 0
+  for (const u of e.u) {
+    const p = u!.p!, r = refPublico(g, p), o = proveedores(g, e, p)[0], cuesta = o.precio + o.flete; let otros = ciudad(g).comercio
+    for (const f of quedan) for (const v of f.u) if (v?.t === 'venta' && v.p === p && v.s.q > 0) otros += atractivo(g, f, p, v.precio, v.s.ql)
+    let antes = otros; for (const f of dan) for (const v of f.u) if (v?.t === 'venta' && v.p === p && v.s.q > 0) antes += atractivo(g, f, p, v.precio, v.s.ql)
+    // Sin supervisor todavía: se cuenta como si ya lo hubiera.
+    const a = atractivo(g, e, p, r, o.ql) / 0.88, q = Math.min((demanda(g, p) / temporada(g) * a) / (a + otros), capacidad(e, u!)); ventas += q * r; bruto += q * (r - cuesta)
+    // Tus otras tiendas pierden parte de su clientela, que se va al supermercado.
+    for (const f of quedan) if (f.co === 0) for (const v of f.u) if (v?.t === 'venta' && v.p === p && v.s.q > 0) quita += (demanda(g, p) / temporada(g)) * atractivo(g, f, p, v.precio, v.s.ql) * (1 / antes - 1 / (otros + a)) * (v.precio - v.s.c)
+  }
+  const gente = Math.max(6, ventas / (D.VENTA_PERSONA * D.SUPER.persona * g.pl)), sueldos = gente * RH.sueldoOficio(g, 'ventas', g.ciudad) * (1 + D.CARGA)
+  const luz = (D.SUPER.diario + (D.EN_SUPER.length + 1) * D.SUPER.diarioDepto) * ciudad(g).luz * g.pl, obra = (D.SUPER.obra * ciudad(g).inversion + (D.EN_SUPER.length + 1) * D.SUPER.pasillo * ciudad(g).inversion) * g.pl
+  return { ventas: ventas * 30, /** lo que dejan de ganar tus demás tiendas de la ciudad */ quita: Math.max(0, quita * 30), deja: (bruto - ventas * 0.015 - luz) * 30 - sueldos - obra / D.TIPOS.tienda.vida - (300 * 30 + D.SEGURIDAD.mes) * g.pl }
+}
+/** Entrega cinco tiendas y construye el supermercado. La gente y la mercancía pasan al nuevo local. */
+export function abrirSuper(g: Estado, x: number, y: number, ids: number[], parte: number): Empresa | null {
+  const dan = entregables(g).filter(e => ids.includes(e.id)), c = g.co[0]
+  if (dan.length !== D.SUPER.tiendas || g.mapa[idx(x, y)]?.t !== 'lote' || !permitido(g, 'tienda', x, y) || requisitosSuper(g).some(r => !r.ok)) return null
+  const q = cotizarSuper(g, x, y, dan, parte); if (!q.presta || c.caja < q.contado + reservaBanco(g)) return null
+  const n = tiendasDe(g, 0).filter(e => e.sup).length + 1, nombre = `Supermercado ${n}`
+  const s: Empresa = { id: g.sig++, co: 0, tipo: 'tienda', nombre, ci: g.ciudad, x, y, u: D.EN_SUPER.map(p => unidad(g, 'tienda', 'venta', p.id)), suelo: q.suelo, obra: 0, dep: 0, rentado: false, seguro: true, empaca: true, pot: dan.reduce((a, e) => a + e.pot, 0), mes: cuentas0(), hist: [], sup: { desde: g.dia, sanas: dan.filter(rentable).length } }
+  s.u.push(unidad(g, 'tienda', 'publicidad', null)); for (const u of s.u) if (u?.t === 'publicidad') u.gasto = Math.round(300 * g.pl)
+  if (q.credito) {
+    const mes = Math.floor(g.dia / 30); c.caja += q.credito; c.deudaMes += q.credito; if (g.mision) g.mision.pidio = true
+    ;(g.obras ??= []).push({ de: nombre, monto: q.credito, saldo: q.credito, tasa: q.tasa, cuota: q.cuota, gracia: mes + D.SUPER.gracia })
+  }
+  c.caja -= q.suelo; c.capexMes += q.suelo; invertir(g, s, q.obra + q.equipo); g.emp.push(s)
+  for (const e of dan) {
+    for (const u of e.u) if (u?.p && u.s.q > 0) { const v = s.u.find(w => w?.p === u.p); if (v) { meter(v.s, u.s.q, u.s.c, u.s.b, u.s.ql); u.s = { q: 0, c: 0, b: 0, ql: 0 } } }
+    for (const u of e.u) if (u?.t === 'venta' && u.p) { const v = s.u.find(w => w?.p === u.p); if (v) v.sal += u.sal }
+    RH.pasar(g, e, s); venderEmpresa(g, e)
+  }
+  anotar(g, 'Crecimiento', `abre:${s.id}`, q.total, (_, t) => `${nombre} en ${ciudad(g).nombre}: cinco tiendas a cambio, e inversión de ${pesos(t)}`)
+  avisar(g, `Abriste ${nombre} en ${ciudad(g).nombre}. Todo tu personal de esas cinco tiendas ya trabaja ahí.`, 'bien'); RH.abrirPuestos(g); return s
 }
 /** Liquida existencias al 50 % de su costo. */
 function liquidar(g: Estado, e: Empresa, u: Unidad) {
@@ -393,7 +465,7 @@ export function quitarDepto(g: Estado, e: Empresa, i: number) { const u = e.u[i]
 export function mejorar(g: Estado, e: Empresa, i: number): boolean {
   if (e.ci !== g.ciudad) return en(g, e.ci, () => mejorar(g, e, i))
   const u = e.u[i]; if (!u || u.nv >= D.NIVEL_MAX) return false
-  const k = costoNivel(g, e.tipo, u); if (g.co[e.co].caja < k) return false
+  const k = costoNivel(g, e.tipo, u, !!e.sup); if (g.co[e.co].caja < k) return false
   invertir(g, e, k); u.nv++; if (e.co === 0) anotar(g, 'Operación', 'nivel', k, (n, t) => `Mejora de ${n === 1 ? '1 departamento' : `${n} departamentos`}, ${pesos(t)}`); return true
 }
 export const valorVenta = (g: Estado, e: Empresa) => e.rentado ? e.suelo + (e.obra - e.dep) * 0.2 : en(g, e.ci, () => precioSuelo(g, e.x, e.y)) + (e.obra - e.dep) * 0.6
@@ -414,7 +486,7 @@ function meter(s: Lote, q: number, c: number, b: number, ql: number) {
 }
 const sacar = (s: Lote, q: number) => { s.q -= q; if (s.q < 1e-9) s.q = 0 }
 /** Existencias objetivo: siguen a la salida real para no congelar dinero. */
-const objetivo = (tipo: Tipo, u: Unidad) => { const c = capacidad(tipo, u); return Math.min(c * 8, Math.max(c * 0.8, u.sal * 8)) }
+const objetivo = (e: Empresa, u: Unidad) => { const c = capacidad(e, u); return Math.min(c * 8, Math.max(c * 0.8, u.sal * 8)) }
 function salida(u: Unidad, q: number) { u.hoy += q }
 
 export interface Oferta { e: Empresa | null; u: Unidad | null; precio: number; flete: number; ql: number; propio: boolean }
@@ -429,7 +501,7 @@ export function proveedores(g: Estado, e: Empresa, p: string): Oferta[] {
       r.push({ e: f, u, precio: u.precio, flete: flete(g, p, lejos(e, f)) * fx.flete, ql: u.s.ql, propio: f.co === e.co })
   r.push({ e: null, u: null, precio: precioImportacion(g, p) * fx.compras * (e.co === 0 && g.soc.socio ? 1 - SOC.DESCUENTO : 1), flete: flete(g, p, dist(e, PUERTO)) * fx.flete, ql: 45, propio: false })
   const imp = r[r.length - 1]
-  if (P[p].receta) imp.precio *= 1 - D.volumen(tiendasDe(g, e.co).length)
+  if (P[p].receta) imp.precio *= 1 - D.volumen(cuantas(g, e.co))
   imp.precio *= INC.factor(g, e, 'costo', p)
   // Con centro propio, todo proveedor entrega ahí camiones completos y tus camionetas reparten.
   const rep = COR.reparto(g, e); if (rep) for (const o of r) { if (!o.propio) o.precio *= 1 - D.CEDIS.precio * rep; o.flete *= 1 - D.CEDIS.flete * rep }
@@ -439,7 +511,7 @@ export function proveedores(g: Estado, e: Empresa, p: string): Oferta[] {
 }
 
 function comprar(g: Estado, e: Empresa, u: Unidad) {
-  const p = u.p!; let falta = Math.min(capacidad(e.tipo, u), objetivo(e.tipo, u) - u.s.q)
+  const p = u.p!; let falta = Math.min(capacidad(e, u), objetivo(e, u) - u.s.q)
   if (falta <= 0) return
   const c = g.co[e.co], llega = INC.factor(g, e, 'surtido', p) > 0
   for (const o of proveedores(g, e, p)) {
@@ -462,10 +534,10 @@ function comprar(g: Estado, e: Empresa, u: Unidad) {
 }
 function producir(g: Estado, e: Empresa, i: number) {
   const u = e.u[i]!, p = P[u.p!]
-  let q = Math.min(capacidad(e.tipo, u) * RH.rendimiento(g, e), objetivo(e.tipo, u) - u.s.q); if (q <= 0) return
+  let q = Math.min(capacidad(e, u) * RH.rendimiento(g, e), objetivo(e, u) - u.s.q); if (q <= 0) return
   const c = g.co[e.co]
   if (e.tipo === 'granja') {
-    const k = p.ref * g.pl * D.COSTO_CULTIVO * ciudad(g).salarios
+    const k = p.ref * (1 - p.margen) * g.pl * D.COSTO_CULTIVO * ciudad(g).salarios
     q = Math.min(q, Math.max(0, c.caja) / k); if (q <= 0) return
     c.caja -= q * k; meter(u.s, q, k, k, 45 + 7 * u.nv + RH.efectos(g, e.co).calidad); return
   }
@@ -488,7 +560,8 @@ function producir(g: Estado, e: Empresa, i: number) {
   meter(u.s, q, cc / q + k, bb / q + k, 0.5 * (ql / peso) + 0.5 * (40 + 10 * u.nv) + RH.efectos(g, e.co).calidad)
 }
 function surtir(e: Empresa, i: number) {
-  const u = e.u[i]!; let falta = objetivo(e.tipo, u) - u.s.q; if (falta <= 0) return
+  if (e.sup) return
+  const u = e.u[i]!; let falta = objetivo(e, u) - u.s.q; if (falta <= 0) return
   const fs = VEC[i].map(j => e.u[j]).filter((v): v is Unidad => !!v && v.p === u.p && v.s.q > 0 && (v.t === 'produccion' || (v.t === 'compra' && e.tipo === 'tienda')))
   for (const v of fs) {
     const q = Math.min(falta, v.s.q); if (q <= 0) continue
@@ -510,7 +583,7 @@ export const sensible = (p: string) => Math.min(6, 1 / P[p].margen)
 export function atractivo(g: Estado, e: Empresa, p: string, precio: number, ql: number) {
   const d = P[p], marca = marcaDe(g, e.co, p)
   const nivel = e.u.find(u => u?.t === 'venta' && u.p === p)?.nv ?? 1
-  return efectoLogo(g, e.co, 'clientes') * INC.factor(g, e, 'venta', p) * RH.efectos(g, e.co).atrae * RH.mando(g, e) * (1 + 0.12 * (nivel - 1)) * transito(e.x, e.y) * (!d.gancho && e.u.some(u => u?.t === 'venta' && u.p && P[u.p].gancho && u.s.q > 0) ? D.EFECTO_GANCHO : 1) * Math.pow(refPublico(g, p) / Math.max(precio, refPublico(g, p) * 0.05), sensible(p)) * Math.exp(d.calidad * (ql - 45) / 100 + d.marca * marca / 100)
+  return efectoLogo(g, e.co, 'clientes') * INC.factor(g, e, 'venta', p) * RH.efectos(g, e.co).atrae * RH.mando(g, e) * (e.sup ? D.SUPER.atrae : 1) * (1 + 0.12 * (nivel - 1)) * transito(e.x, e.y) * (!d.gancho && e.u.some(u => u?.t === 'venta' && u.p && P[u.p].gancho && u.s.q > 0) ? D.EFECTO_GANCHO : 1) * Math.pow(refPublico(g, p) / Math.max(precio, refPublico(g, p) * 0.05), sensible(p)) * Math.exp(d.calidad * (ql - 45) / 100 + d.marca * marca / 100)
 }
 function mercado(g: Estado) {
   const aqui = locales(g)
@@ -522,7 +595,7 @@ function mercado(g: Estado) {
       const a = atractivo(g, e, p.id, u.precio, u.s.ql); suma += a; of.push({ e, u, a })
     }
     const d = demanda(g, p.id)
-    for (const o of of) ventas.push({ ...o, p: p.id, q: Math.min((d * o.a) / suma, capacidad('tienda', o.u), o.u.s.q) })
+    for (const o of of) ventas.push({ ...o, p: p.id, q: Math.min((d * o.a) / suma, capacidad(o.e, o.u), o.u.s.q) })
   }
   // El personal limita cuánto se puede atender en cada tienda.
   const pot = new Map<Empresa, number>(); for (const v of ventas) pot.set(v.e, (pot.get(v.e) ?? 0) + v.q * v.u.precio)
@@ -571,13 +644,13 @@ export function precioSugerido(g: Estado, e: Empresa, u: Unidad): number {
   const p = u.p!, r = refHoy(g, p)
   if (e.tipo !== 'tienda') {
     const imp = precioImportacion(g, p), c = u.s.b > 0 ? u.s.b : r * 0.45, q0 = u.s.q > 0 ? u.s.ql : 50, chico = e.tipo === 'taller', dem = chico ? demandaVecinos(g, p) : demandaMayoreo(g, p), otros = chico ? D.VECINOS.otros : D.MAYOREO.otros; let mejor = imp * 0.9, gm = -Infinity
-    for (let k = 0.5; k <= 0.95; k += 0.01) { const a = atractivoMayoreo(g, p, imp * k, q0), gan = (imp * k - c) * Math.min(capacidad(e.tipo, u), (dem * a) / (a + otros)); if (gan > gm) { gm = gan; mejor = imp * k } }
+    for (let k = 0.5; k <= 0.95; k += 0.01) { const a = atractivoMayoreo(g, p, imp * k, q0), gan = (imp * k - c) * Math.min(capacidad(e, u), (dem * a) / (a + otros)); if (gan > gm) { gm = gan; mejor = imp * k } }
     return redondear(mejor)
   }
   const rp = refPublico(g, p), ql = u.s.q > 0 ? u.s.ql : 45, costo = u.s.b > 0 ? u.s.b : precioImportacion(g, p)
   let otros = ciudad(g).comercio
   for (const f of g.emp) if (f.ci === e.ci && f.tipo === 'tienda') for (const v of f.u) if (v && v !== u && v.t === 'venta' && v.p === p && v.s.q > 0) otros += atractivo(g, f, p, v.precio, v.s.ql)
-  const d = demanda(g, p), cap = capacidad(e.tipo, u); let mejor = rp, gm = -Infinity
+  const d = demanda(g, p), cap = capacidad(e, u); let mejor = rp, gm = -Infinity
   for (let k = 0.5; k <= 1.8; k += 0.02) {
     const a = atractivo(g, e, p, rp * k, ql), gan = (rp * k - costo) * Math.min(cap, (d * a) / (a + otros))
     if (gan > gm) { gm = gan; mejor = rp * k }
@@ -590,7 +663,7 @@ function publicidad(g: Estado) {
   for (const c of g.co) for (const p in c.marca) c.marca[p] *= 0.997
   for (const e of g.emp) e.u.forEach((u, i) => {
     if (!u || u.t !== 'publicidad') return
-    const ps = [...new Set(VEC[i].map(j => e.u[j]).filter(v => v && v.t === 'venta' && v.p && P[v.p].receta).map(v => v!.p!))]
+    const ps = [...new Set((e.sup ? e.u : VEC[i].map(j => e.u[j])).filter(v => v && v.t === 'venta' && v.p && P[v.p].receta).map(v => v!.p!))]
     u.hoy = 0; const c = g.co[e.co], gasto = Math.min(u.gasto, 1500 * factorNivel(u.nv) * g.pl)
     if (!ps.length || c.caja < gasto) return
     gastar(g, e.co, 'publicidad', gasto, e); u.hoy = gasto
@@ -604,7 +677,7 @@ export function dia(g: Estado) {
   g.dia++
   for (const e of g.emp) for (const u of e.u) if (u) u.hoy = 0
   enTodas(g, () => operar(g)); enTodas(g, () => mercado(g)); publicidad(g)
-  for (const c of g.co) { const k = D.central(tiendasDe(g, c.id).length); if (k) gastar(g, c.id, 'central', (k * g.pl * sede(g).salarios * RH.efectos(g, c.id).central * (c.id ? 1 : 1 - D.OFICINA.central * COR.apoyo(g))) / 0.9 / 30) }
+  for (const c of g.co) { const k = D.central(cuantas(g, c.id)); if (k) gastar(g, c.id, 'central', (k * g.pl * sede(g).salarios * RH.efectos(g, c.id).central * (c.id ? 1 : 1 - D.OFICINA.central * COR.apoyo(g))) / 0.9 / 30) }
   BOL.dia(g)
   RH.pagarDireccion(g); CON.dia(g); EST.dia(g)
   for (const e of g.emp) for (const u of e.u) if (u) u.sal = u.sal * 0.8 + u.hoy * 0.2
@@ -629,7 +702,7 @@ function operar(g: Estado) {
     const e = aqui[(ini + k) % n]
     for (let i = 0; i < 9; i++) { const u = e.u[i]; if (u?.p && u.t === 'produccion') producir(g, e, i) }
     for (let i = 0; i < 9; i++) { const u = e.u[i]; if (u?.p && u.t === 'venta') surtir(e, i) }
-    for (const u of e.u) if (u?.p && u.t === 'compra') comprar(g, e, u)
+    for (const u of e.u) if (u?.p && (u.t === 'compra' || (e.sup && u.t === 'venta'))) comprar(g, e, u)
     gastar(g, e.co, 'operacion', gastoDiario(g, e), e)
     gastar(g, e.co, 'nomina', RH.nominaEmpresa(g, e) / 30, e)
     if (e.seguro) gastar(g, e.co, 'operacion', (D.SEGURIDAD.mes * g.pl) / 30, e)
@@ -645,7 +718,7 @@ export const esperaLogo = (g: Estado) => (g.logo ? Math.max(0, g.logo.dia + D.DI
 export function ponerLogo(g: Estado, n: number, img?: string) {
   const k = costoLogo(g), c = g.co[0]; if (esperaLogo(g) > 0 || (k > 0 && c.caja < k)) return false
   c.caja -= k; c.l.publicidad += k
-  g.logo = { n, dia: g.dia, ...(img ? { img } : {}), ...(g.logo ? { cambio: true, ...(tiendasDe(g, 0).length >= D.IMPULSO_LOGO.tiendas ? { impulso: true } : {}) } : {}) }; return true
+  g.logo = { n, dia: g.dia, ...(img ? { img } : {}), ...(g.logo ? { cambio: true, ...(cuantas(g, 0) >= D.IMPULSO_LOGO.tiendas ? { impulso: true } : {}) } : {}) }; return true
 }
 /** El primer logo es gratis; cambiarlo obliga a rehacer letreros y bolsas. */
 export const costoLogo = (g: Estado) => !g.logo ? 0 : Math.round((D.CAMBIO_LOGO.diseno + g.emp.reduce((a, e) => a + (e.co ? 0 : e.tipo === 'tienda' ? D.CAMBIO_LOGO.tienda : D.CAMBIO_LOGO.otra), 0)) * g.pl / 100) * 100
@@ -677,9 +750,14 @@ function cierreMes(g: Estado) {
   for (const c of g.co) {
     const i = (c.deuda * ci.interes * RH.efectos(g, c.id).interes) / 12; c.caja -= i; c.l.interes += i
     if (c.id === 0 && g.credito) {
-      const mes = g.dia / 30, k = pagoCredito(g, mes); c.caja -= k.interes; c.l.interes += k.interes
+      const mes = g.dia / 30, k = pagoDe(g.credito, mes); c.caja -= k.interes; c.l.interes += k.interes
       if (mes === g.credito.gracia) avisar(g, `Termina la gracia de tu crédito: desde el próximo mes pagas ${g.credito.cuota.toLocaleString('es-MX')} pesos.`, 'info')
       if (k.capital > 0) abonar(g, k.capital)
+    }
+    if (c.id === 0) for (const k of [...(g.obras ?? [])]) {
+      const mes = g.dia / 30, p = pagoDe(k, mes); c.caja -= p.interes; c.l.interes += p.interes
+      if (mes === k.gracia) avisar(g, `Termina la gracia del crédito de ${k.de}: desde el próximo mes pagas ${k.cuota.toLocaleString('es-MX')} pesos.`, 'info')
+      if (p.capital > 0) abonarObra(g, k, p.capital)
     }
     let base = neta(c.l)
     if (base > 0) { const usa = Math.min(base, c.perdidas); c.perdidas -= usa; base -= usa; const t = impuesto(g, base); c.caja -= t; c.l.impuesto += t }
@@ -721,11 +799,11 @@ export function desastre(g: Estado) {
 function suceso(g: Estado) {
   const r = azar(g)
   if (r < 0.5) {
-    const p = elegir(g, D.MATERIAS), sube = azar(g) < 0.65
+    const p = elegir(g, D.MATERIAS.filter(m => m.id !== 'caucho')), sube = azar(g) < 0.65
     enTodas(g, () => g.ev.push({ tipo: 'imp', p: p.id, m: sube ? 1.45 : 0.75, fin: g.dia + 90 }))
     avisar(g, sube ? `Mala cosecha: importar ${p.nombre.toLowerCase()} cuesta 45 % más por 3 meses.` : `Cosecha récord: importar ${p.nombre.toLowerCase()} cuesta 25 % menos por 3 meses.`, 'info')
   } else {
-    const p = elegir(g, D.CONSUMO), sube = azar(g) < 0.6
+    const p = elegir(g, D.EN_SUPER), sube = azar(g) < 0.6
     const donde = g.abiertas.length > 1 && !g.clase ? elegir(g, g.abiertas) : g.sede, pre = en(g, donde, () => { g.ev.push({ tipo: 'dem', p: p.id, m: sube ? 1.4 : 0.75, fin: g.dia + 90 }); return lugar(g) })
     avisar(g, pre + (sube ? `Está de moda: la demanda de ${p.nombre.toLowerCase()} sube 40 % por 3 meses.` : `Baja la demanda de ${p.nombre.toLowerCase()}: 25 % menos por 3 meses.`), 'info')
   }
@@ -743,12 +821,12 @@ export function sitio(g: Estado, tipo: Tipo, rentado = true) {
 /** Llena los estantes de las empresas de la ciudad en pantalla, como si ya llevaran tiempo abiertas. */
 export function llenar(g: Estado) { for (let k = 0; k < 3; k++) for (const e of locales(g)) { for (const u of e.u) if (u?.p && u.t === 'compra') comprar(g, e, u); for (let i = 0; i < 9; i++) { const u = e.u[i]; if (u?.p && u.t === 'venta') surtir(e, i) } } }
 /** Productos con más dinero por ganar según cuántas tiendas ya los venden. */
-export const surtido = (g: Estado, n = 3) => D.CONSUMO.map(p => ({ p: p.id, v: P[p.id].demanda * p.margen / (12 + g.emp.filter(e => e.ci === g.ciudad && e.tipo === 'tienda' && e.u.some(u => u?.t === 'venta' && u.p === p.id)).length) * (0.85 + azar(g) * 0.3) })).sort((a, b) => b.v - a.v).slice(0, n).map(o => o.p)
+export const surtido = (g: Estado, n = 3) => D.EN_TIENDA.map(p => ({ p: p.id, v: P[p.id].demanda * p.margen / (12 + g.emp.filter(e => e.ci === g.ciudad && e.tipo === 'tienda' && e.u.some(u => u?.t === 'venta' && u.p === p.id)).length) * (0.85 + azar(g) * 0.3) })).sort((a, b) => b.v - a.v).slice(0, n).map(o => o.p)
 export function rival(g: Estado, co: number) {
   const c = g.co[co], mias = locales(g).filter(e => e.co === co)
   for (const e of mias) if (e.hist.length >= 10 && e.hist.slice(-8).every(v => v < 0)) { avisar(g, `${lugar(g)}${c.nombre} cerró su ${e.nombre.toLowerCase()}.`, 'info'); venderEmpresa(g, e); return }
   if (c.caja < 0 && mias.length) { venderEmpresa(g, mias.sort((a, b) => (a.hist.at(-1) ?? 0) - (b.hist.at(-1) ?? 0))[0]); return }
-  for (const e of mias) e.u.forEach((u, i) => { if (u?.t === 'venta') { u.modo = 'gerente'; if (u.nv < 3 && c.caja > costoNivel(g, e.tipo, u) + 250_000 * g.pl && azar(g) < 0.2) mejorar(g, e, i) } })
+  for (const e of mias) e.u.forEach((u, i) => { if (u?.t === 'venta') { u.modo = 'gerente'; if (u.nv < 3 && c.caja > costoNivel(g, e.tipo, u, !!e.sup) + 250_000 * g.pl && azar(g) < 0.2) mejorar(g, e, i) } })
   const poner = (tipo: Tipo, ps: string[], reserva: number) => {
     const s = sitio(g, tipo, tipo === 'tienda'); if (!s || c.caja < costoTotal(g, tipo, s.x, s.y, ps) + reserva * g.pl) return
     const e = construir(g, co, tipo, s.x, s.y, ps); if (!e) return
@@ -756,7 +834,7 @@ export function rival(g: Estado, co: number) {
     avisar(g, `${lugar(g)}${c.nombre} abrió una ${D.TIPOS[tipo].nombre.toLowerCase()} de ${ps.map(p => P[p].nombre.toLowerCase()).join(', ')}.`, 'info')
   }
   const hace = new Set(mias.filter(e => e.tipo === 'fabrica').map(e => e.u[4]?.p))
-  if (requisitos(g, co, 'fabrica', false).every(r => r.ok) && hace.size < 3) poner('fabrica', [D.CONSUMO.filter(p => !hace.has(p.id)).sort((a, b) => b.demanda - a.demanda)[0].id], 1_500_000)
+  if (requisitos(g, co, 'fabrica', false).every(r => r.ok) && hace.size < 3) poner('fabrica', [D.EN_FABRICA.filter(p => !hace.has(p.id)).sort((a, b) => b.demanda - a.demanda)[0].id], 1_500_000)
   else if (mias.length < (g.mision?.tope ?? ciudad(g).rival.max)) poner('tienda', surtido(g), 200_000)
 }
 
@@ -766,18 +844,19 @@ export const MISIONES: { id: string; txt: string; ok: (g: Estado) => boolean }[]
   { id: 'tienda', txt: 'Renta un local y abre tu primera tienda', ok: g => tiendas(g).length > 0 },
   { id: 'empleado', txt: 'Contrata a tu primer empleado', ok: g => g.rh.gente.length > 0 },
   { id: 'mes', txt: 'Cierra un mes con ganancia', ok: g => g.co[0].hist.some(h => h.neta > 0) },
-  { id: 'dos', txt: 'Abre tu segunda tienda', ok: g => tiendas(g).length > 1 },
+  { id: 'dos', txt: 'Abre tu segunda tienda', ok: g => cuantas(g, 0) > 1 },
   { id: 'comprar', txt: 'Junta 1.5 millones y compra tu primer local', ok: g => tiendas(g).some(e => !e.rentado) },
-  { id: 'cinco', txt: 'Llega a 5 tiendas con ganancias', ok: g => tiendas(g).filter(rentable).length >= 5 },
+  { id: 'cinco', txt: 'Llega a 5 tiendas con ganancias', ok: g => sanas(g, 0) >= 5 },
   { id: 'taller', txt: 'Abre un taller que surta a tus tiendas', ok: g => g.emp.some(e => e.co === 0 && e.tipo === 'taller') },
   { id: 'plaza', txt: 'Abre una tienda en otra ciudad', ok: g => tiendas(g).some(e => e.ci !== g.sede) },
   { id: 'equipo', txt: 'Contrata a tu primera dirección ejecutiva', ok: g => Object.keys(g.rh.ej).length > 0 },
-  { id: 'diez', txt: 'Llega a 10 tiendas con ganancias', ok: g => tiendas(g).filter(rentable).length >= 10 },
+  { id: 'diez', txt: 'Llega a 10 tiendas con ganancias', ok: g => sanas(g, 0) >= 10 },
   { id: 'cuatro', txt: 'Ten tiendas en las cuatro ciudades', ok: g => new Set(tiendas(g).map(e => e.ci)).size === D.CIUDADES.length },
   { id: 'cedis', txt: 'Abre un centro de distribución para tus tiendas', ok: g => g.emp.some(e => e.co === 0 && e.tipo === 'cedis') },
+  { id: 'super', txt: 'Cambia cinco tiendas por tu primer supermercado', ok: g => tiendas(g).some(e => !!e.sup) },
   { id: 'oficina', txt: 'Abre tu oficina corporativa', ok: g => !!COR.oficina(g) },
   { id: 'fabrica', txt: 'Junta 10 millones y construye tu fábrica', ok: g => g.emp.some(e => e.co === 0 && e.tipo === 'fabrica') },
-  { id: 'granja', txt: 'Abre una granja que surta a tu fábrica', ok: g => g.emp.some(e => e.co === 0 && e.tipo === 'granja' && e.u.some(u => u?.t === 'venta' && u.sal > 0)) },
+  { id: 'granja', txt: 'Abre una granja que surta a tus negocios', ok: g => g.emp.some(e => e.co === 0 && e.tipo === 'granja' && e.u.some(u => u?.t === 'venta' && u.sal > 0)) },
   { id: 'bolsa', txt: 'Cotiza en la Bolsa', ok: g => !!g.bolsa?.cotiza },
   { id: 'cien', txt: 'Llega a 100 millones de patrimonio (descontando inflación)', ok: g => balance(g, 0).patrimonio / g.pl >= D.META },
 ]
@@ -789,6 +868,7 @@ function misiones(g: Estado) {
 
 // ---------- Diagnóstico para la interfaz ----------
 export function enlaces(e: Empresa): [number, number][] {
+  if (e.sup) return []
   const r: [number, number][] = []
   e.u.forEach((u, i) => { if (!u) return; for (const j of VEC[i]) { const v = e.u[j]; if (!v) continue
     if (u.t === 'compra' && v.t === 'produccion' && u.p && v.p && P[v.p].receta?.[u.p]) r.push([i, j])
@@ -800,6 +880,7 @@ export function enlaces(e: Empresa): [number, number][] {
 }
 export function problema(e: Empresa, i: number): string | null {
   const u = e.u[i]; if (!u) return null
+  if (e.sup) return u.t === 'publicidad' || u.p ? null : 'Elige un producto.'
   const ls = enlaces(e)
   if (u.t === 'publicidad') return ls.some(l => l[0] === i) ? null : 'Ponla junto a un departamento de Ventas.'
   if (!u.p) return 'Elige un producto.'

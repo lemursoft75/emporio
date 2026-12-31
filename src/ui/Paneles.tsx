@@ -1,3 +1,5 @@
+import { Analisis, Que } from './Estudio'
+import type { Termino } from '../motor/estudio'
 import { PanelMision } from './Campana'
 import { Rango } from './Rangos'
 import { Fragment, useState } from 'react'
@@ -199,7 +201,8 @@ function Linea({ v, que = 'Evolución del patrimonio', ver = corta }: { v: numbe
   const max = Math.max(...v), min = Math.min(0, ...v), y = (n: number) => 96 - ((n - min) / (max - min || 1)) * 88, pts = v.map((n, i) => `${(i / (v.length - 1)) * 320},${y(n)}`).join(' ')
   return <figure><svg viewBox="0 0 320 100" preserveAspectRatio="none" role="img" aria-label={que}><polygon points={`0,${y(0)} ${pts} 320,${y(0)}`} /><polyline points={pts} /></svg><figcaption><span>{ver(v[0])}</span><b>{ver(v.at(-1)!)}</b></figcaption></figure>
 }
-const Tabla = ({ f }: { f: [string, number, boolean?][] }) => <table><tbody>{f.map(([k, v, t]) => <tr key={k} className={t ? 'total' : ''}><th scope="row">{k}</th><td className={v < -0.5 ? 'mal' : ''}>{plata(v)}</td></tr>)}</tbody></table>
+const QUE: Record<string, Termino> = { Ventas: 'ventas', 'Costo de ventas': 'costo', 'Utilidad bruta': 'bruta', 'Nómina y prestaciones': 'nomina', Rentas: 'renta', 'Luz, servicios y merma': 'merma', 'Reparto y administración central': 'fijos', 'Sueldos de dirección': 'direccion', 'Reclutamiento y liquidaciones': 'liquidacion', Publicidad: 'publicidad', Depreciación: 'depreciacion', 'Utilidad de operación': 'operacion', Intereses: 'interes', 'Otros ingresos y gastos': 'otros', Impuestos: 'impuesto', 'Utilidad neta': 'neta', Inventario: 'inventario', 'Edificios y equipo': 'inversion', 'Activo total': 'activo', 'Préstamos (pasivo)': 'pasivo', 'Capital aportado': 'capital', 'Utilidades acumuladas': 'acumuladas', 'Inversión neta': 'inversion', 'Flujo de operación': 'flujo', 'Cambio en caja': 'flujo' }
+const Tabla = ({ f }: { f: [string, number, boolean?][] }) => <table><tbody>{f.map(([k, v, t]) => <tr key={k} className={t ? 'total' : ''}><th scope="row">{QUE[k] ? <Que id={QUE[k]}>{k}</Que> : k}</th><td className={v < -0.5 ? 'mal' : ''}>{plata(v)}</td></tr>)}</tbody></table>
 function Salud({ g }: Pick<Ctx, 'g'>) {
   const h = g.co[0].hist.slice(-3), n = h.length; if (!n || !g.emp.some(e => e.co === 0)) return null
   const m = (f: (l: Libro) => number) => h.reduce((a, x) => a + f(x.l), 0) / n, ventas = m(l => l.ventas), costo = m(l => l.costo), inv = h.reduce((a, x) => a + x.inv, 0) / n, pago = M.pagoCredito(g), neto = m(M.neta) + m(l => l.depreciacion) - pago.capital
@@ -216,12 +219,14 @@ function Salud({ g }: Pick<Ctx, 'g'>) {
     <p className={neto <= 0 ? 'mal' : 'nota'}>{neto <= 0 ? antes > 0 ? `Tu negocio deja ${plata(antes)} al mes antes de tu sueldo, y estás cobrando más que eso.` : 'El negocio pierde dinero aun sin tu sueldo: revisa productos, precios y personal.' : 'Promedio de los últimos tres meses. Guarda al menos dos meses de gastos fijos para imprevistos.'}</p></>
 }
 export function Finanzas({ g, cambio, aviso }: Ctx) {
-  const c = g.co[0], b = M.balance(g, 0), lim = M.limiteCredito(g, 0), [t, setT] = useState(0), [r, setR] = useState(0)
+  const c = g.co[0], b = M.balance(g, 0), lim = M.limiteCredito(g, 0), [t, setT] = useState(0), [r, setR] = useState(0), [ana, setAna] = useState(false)
   const mes = r === 0 ? [] : r === 1 ? c.hist.slice(-1) : c.hist.slice(-12)
   const l: Libro = r === 0 ? c.l : mes.reduce((a, h) => { for (const k in a) a[k as keyof Libro] += h.l[k as keyof Libro]; return a }, { ventas: 0, costo: 0, nomina: 0, renta: 0, operacion: 0, ejecutivos: 0, personal: 0, central: 0, publicidad: 0, depreciacion: 0, interes: 0, impuesto: 0, otros: 0 })
   const s = (k: 'dInv' | 'capex' | 'dDeuda' | 'dCaja' | 'dSocio') => r === 0 ? { dInv: b.inv - c.invIni, capex: c.capexMes, dDeuda: c.deudaMes, dCaja: c.caja - c.cajaIni, dSocio: c.socioMes }[k] : mes.reduce((a, h) => a + h[k], 0)
   const n = M.neta(l), bruta = l.ventas - l.costo, op = n + l.depreciacion - s('dInv'), monto = Math.max(50_000, Math.round(Math.max(lim, c.deuda) / 5 / 50_000) * 50_000)
-  return <><h2>Finanzas</h2>
+  const pestanas = <><h2>Finanzas</h2><div className="seg">{['Cuentas', 'Análisis'].map((x, i) => <button key={x} aria-pressed={ana === !!i} onClick={() => setAna(!!i)}>{x}</button>)}</div></>
+  if (ana) return <>{pestanas}<Analisis g={g} /></>
+  return <>{pestanas}
     <Linea v={c.hist.map(h => h.patrimonio)} />
     <div className="cifras"><div><b>{corta(b.patrimonio)}</b><span>patrimonio</span></div><div><b>{corta(b.caja)}</b><span>caja</span></div><div><b>{corta(b.deuda)}</b><span>deuda</span></div></div>
     <Salud g={g} />
@@ -230,12 +235,12 @@ export function Finanzas({ g, cambio, aviso }: Ctx) {
     {g.credito && <Arranque g={g} cambio={cambio} aviso={aviso} />}
     {(!g.bolsa?.cotiza || g.soc.socio) && <Socio g={g} cambio={cambio} aviso={aviso} />}
     <Bolsa g={g} cambio={cambio} aviso={aviso} Linea={Linea} />
-    <h3>Estados financieros</h3>
+    <h3>Estados financieros</h3><p className="nota">Toca un concepto subrayado para ver qué significa.</p>
     <div className="seg">{['Resultados', 'Balance', 'Flujo de caja'].map((x, i) => <button key={x} aria-pressed={t === i} onClick={() => setT(i)}>{x}</button>)}</div>
     {t !== 1 && <div className="seg chico">{['Este mes', 'Mes pasado', '12 meses'].map((x, i) => <button key={x} aria-pressed={r === i} onClick={() => setR(i)}>{x}</button>)}</div>}
-    {t === 0 && <Tabla f={[['Ventas', l.ventas], ['Costo de la mercancía', -l.costo], ['Ganancia bruta', bruta, true], ['Nómina y prestaciones', -l.nomina], ['Rentas', -l.renta], ['Luz, servicios y merma', -l.operacion], ['Reparto y administración central', -l.central], ['Sueldos de dirección', -l.ejecutivos], ['Reclutamiento y liquidaciones', -l.personal], ['Publicidad', -l.publicidad], ['Depreciación', -l.depreciacion], ['Liquidaciones y ventas de activos', l.otros], ['Intereses', -l.interes], ['Impuestos', -l.impuesto], ['Ganancia neta', n, true]]} />}
-    {t === 1 && <Tabla f={[['Caja', b.caja], ['Existencias', b.inv], ['Terrenos, locales y depósitos', b.suelo], ['Edificios y equipo', b.obra], ['Activos', b.activos, true], ['Préstamos', b.deuda], ['Capital aportado', b.capital], ['Ganancias acumuladas', b.retenidas], ['Pasivo y patrimonio', b.deuda + b.capital + b.retenidas, true]]} />}
-    {t === 2 && <Tabla f={[['Ganancia neta', n], ['Depreciación', l.depreciacion], ['Cambio en existencias', -s('dInv')], ['Flujo de operación', op, true], ['Inversión neta', -s('capex'), true], ['Préstamos netos', s('dDeuda'), true], ['Dueños: aportes menos pagos', s('dSocio'), true], ['Cambio en caja', s('dCaja'), true]]} />}
+    {t === 0 && <Tabla f={[['Ventas', l.ventas], ['Costo de ventas', -l.costo], ['Utilidad bruta', bruta, true], ['Nómina y prestaciones', -l.nomina], ['Rentas', -l.renta], ['Luz, servicios y merma', -l.operacion], ['Reparto y administración central', -l.central], ['Sueldos de dirección', -l.ejecutivos], ['Reclutamiento y liquidaciones', -l.personal], ['Publicidad', -l.publicidad], ['Depreciación', -l.depreciacion], ['Utilidad de operación', n - l.otros + l.interes + l.impuesto, true], ['Otros ingresos y gastos', l.otros], ['Intereses', -l.interes], ['Impuestos', -l.impuesto], ['Utilidad neta', n, true]]} />}
+    {t === 1 && <Tabla f={[['Caja', b.caja], ['Inventario', b.inv], ['Terrenos, locales y depósitos', b.suelo], ['Edificios y equipo', b.obra], ['Activo total', b.activos, true], ['Préstamos (pasivo)', b.deuda], ['Capital aportado', b.capital], ['Utilidades acumuladas', b.retenidas], ['Pasivo más capital contable', b.deuda + b.capital + b.retenidas, true]]} />}
+    {t === 2 && <Tabla f={[['Utilidad neta', n], ['Depreciación', l.depreciacion], ['Cambio en inventario', -s('dInv')], ['Flujo de operación', op, true], ['Inversión neta', -s('capex'), true], ['Préstamos netos', s('dDeuda'), true], ['Dueños: aportes menos pagos', s('dSocio'), true], ['Cambio en caja', s('dCaja'), true]]} />}
   </>
 }
 function Arranque({ g, cambio, aviso }: Pick<Ctx, 'g' | 'cambio' | 'aviso'>) {

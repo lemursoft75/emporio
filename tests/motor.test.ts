@@ -11,6 +11,7 @@ import * as B from '../src/motor/bolsa'
 import * as COR from '../src/motor/corporativo'
 import * as Pf from '../src/motor/perfil'
 import * as C from '../src/motor/conflictos'
+import * as EST from '../src/motor/estudio'
 import * as CA from '../src/motor/campana'
 import * as RG from '../src/motor/rangos'
 import { administrar, administrarRed, jugar, obedecer } from './bot'
@@ -546,4 +547,20 @@ describe('campaña', () => {
     let a = CA.sumar({}, g); g.mision!.estrellas = [true, true, false]; a = CA.sumar(a, g); expect(a.cortina).toEqual([true, true, true]); expect(CA.abierta(a, 1)).toBe(true); expect(CA.abierta(a, 2)).toBe(false)
   })
   it('terminada, el tiempo ya no corre', () => { const g = CA.empezar('cortina', 'X', 1); g.mision!.fin = 'mal'; M.dia(g); expect(g.dia).toBe(0) })
+})
+describe('estudio', () => {
+  const con = (n: number, s = 5, propio = 0.5) => { const g = M.nuevaPartida('merida', 'X', s, 'X', 0, propio); abrir(g, 'tienda', ['pan', 'embutidos', 'lacteos'].filter(p => P[p])); for (let m = 0; m < n; m++) { correr(g, 30); C.atender(g) } return g }
+  it('los efectos del mes suman exactamente el cambio de utilidad', () => {
+    for (const s of [3, 5, 9]) { const g = con(2, s); for (let m = 0; m < 24 && !g.fin; m++) { administrar(g, false); correr(g, 30); const p = EST.porque(g); if (!p) continue; const h = g.co[0].hist.slice(-2); expect(p.ahora).toBe(h[1].neta); expect(p.antes + p.causas.reduce((a, c) => a + c.v, 0) + p.resto).toBeCloseTo(p.ahora, 4); if (p.causas.length === 4) expect(Math.abs(p.resto)).toBeLessThanOrEqual(10 * Math.abs(p.causas[3].v) + 1) } }
+  })
+  it('las razones cuadran con los libros y con DuPont', () => {
+    const g = con(14), x = EST.razones(g)!, v = (id: string) => x.r.find(r => r.id === id)!.n, h = g.co[0].hist.slice(-12), S = (f: (m: M.Mes) => number) => h.reduce((a, m) => a + f(m), 0), u = h.at(-1)!; expect(x.meses).toBe(12)
+    expect(v('neto')).toBeCloseTo(S(m => m.neta) / S(m => m.l.ventas), 9); expect(v('roe')).toBeCloseTo(v('neto') * (S(m => m.l.ventas) / (u.patrimonio + u.deuda)) * ((u.patrimonio + u.deuda) / u.patrimonio), 9); expect(v('endeudamiento')).toBeCloseTo(u.deuda / (u.deuda + u.patrimonio), 9)
+  })
+  it('vender el punto de equilibrio deja la utilidad en cero, antes de impuestos', () => {
+    const g = con(8), pe = EST.razones(g)!.r.find(r => r.id === 'equilibrio')!.n, h = g.co[0].hist, S = (f: (m: M.Mes) => number) => h.reduce((a, m) => a + f(m), 0) / h.length, ventas = S(m => m.l.ventas), variable = (S(m => m.l.costo) + S(m => m.merma ?? 0)) / ventas
+    const fijo = ventas * (1 - variable) - S(m => m.neta + m.l.impuesto - m.l.otros); expect(pe * (1 - variable) - fijo).toBeCloseTo(0, 3)
+  })
+  it('lo que vence en un año respeta la gracia y no pasa del saldo', () => { const g = M.nuevaPartida('merida', 'X', 5, 'X', 0, 0.5), k = g.credito!; const a = EST.porVencer(g); expect(a).toBeGreaterThan(0); expect(a).toBeLessThan(k.cuota * 6); g.dia = 1200; expect(EST.porVencer(g)).toBeGreaterThan(a); k.saldo = 5000; expect(EST.porVencer(g)).toBeCloseTo(5000); g.credito = null; g.co[0].deuda = 700; expect(EST.porVencer(g)).toBe(700) })
+  it('sin ventas no truena y cada ficha se puede leer en cualquier momento', () => { const n = M.nuevaPartida('cancun', 'X', 5); expect(EST.razones(n)).toBeNull(); expect(EST.porque(n)).toBeNull(); for (const g of [n, con(1), con(6)]) for (const f of Object.values(EST.GLOSARIO)) { const t = f.ej?.(g); if (t) expect(t).not.toMatch(/NaN|undefined|Infinity/) } })
 })

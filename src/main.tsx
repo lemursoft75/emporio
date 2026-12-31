@@ -24,6 +24,7 @@ import { Instalar } from './ui/Instalar'
 import { AvisoVersion, Novedades, hayNovedades } from './ui/Version'
 import { Despedida } from './ui/Salir'
 import { ElegirMision, Encargo, Resultado, pendiente } from './ui/Campana'
+import { Partida } from './ui/Estudio'
 import { Marcas, metaLibre } from './ui/Rangos'
 import { superar } from './motor/rangos'
 import * as CA from './motor/campana'
@@ -147,7 +148,7 @@ function Juego({ g, salir, cerrar, otra }: { g: Estado; salir: () => void; cerra
   const alMenu = () => { if (!eliminada.current) guardar(g); salir() }
   const casos = g.rh.casos.length, alBuzon = () => { setVel(0); setIni(undefined); setBuzon(n => n + 1); setVista('equipo') }
   const pend = M.MISIONES.find(m => !g.hechas.includes(m.id)), ult = c.hist.at(-1)
-  return <div className={'juego' + (vista ? ' abierto' : '')}>
+  return <Partida.Provider value={g}><div className={'juego' + (vista ? ' abierto' : '')}>
     <header><button className="yo-foto" aria-label="Ver tu equipo" onClick={() => { setBuzon(0); setVista('equipo') }}><Retrato n={g.rh.dir.foto} img={g.rh.dir.img} de={g.rh.dir.nombre} s={48} /></button><VerLogo l={g.logo} s={44} /><div className="marca"><b>{c.nombre}</b><span>{M.ciudad(g).nombre}</span></div>
       <div className="caja"><b className={c.caja < 0 ? 'mal' : ''}>{corta(c.caja)}</b><span>{ult ? <>{corta(ult.neta)} <span className="largo">el </span>mes ant.</> : 'en caja'}</span></div>
       <Buzon n={casos} abrir={alBuzon} /><div className="tiempo"><span>{M.fecha(g.dia)}</span><div role="group" aria-label="Velocidad">{['Pausa', 'Normal', 'Rápido', 'Muy rápido'].map((t, i) => <button key={t} aria-label={t} aria-pressed={vel === i} onClick={() => setVel(i)}>{i ? <>{Array.from({ length: i }, (_, k) => <Glifo key={k} n="play" s={12} />)}</> : <Glifo n="pausa" s={18} />}</button>)}</div></div></header>
@@ -169,7 +170,7 @@ function Juego({ g, salir, cerrar, otra }: { g: Estado; salir: () => void; cerra
     {quitar && <Confirmar g={g} boton={g.mision ? 'Abandonar misión' : 'Eliminar y empezar de cero'} no={() => setQuitar(false)} si={() => { eliminada.current = true; borrar(g); salir() }} />}
     {termino && <Resultado g={g} otra={otra} menu={salir} />}
     {!g.mision && (g.fin || g.gano) && <div className="velo"><div role="dialog" aria-modal="true"><h2>{g.fin ? 'Tu compañía quebró' : '¡Construiste un emporio!'}</h2><p>{g.fin ? 'Pasaste 60 días con la caja en negativo. Prueba con menos deuda, mejor ubicación y solo el personal que haga falta. Tus récords se conservan.' : `Llegaste a 100 millones de patrimonio en ${Math.floor(g.dia / 360)} años y ${Math.floor((g.dia % 360) / 30)} meses. Ya eres Magnate del sureste, y arriba todavía quedan Titán y Leyenda.`}</p>{g.fin ? <button className="principal" onClick={() => { eliminada.current = true; borrar(); salir() }}>Empezar de cero</button> : <button className="principal" onClick={() => { g.gano = false; cambio() }}>Seguir jugando</button>}</div></div>}
-  </div>
+  </div></Partida.Provider>
 }
 function App() {
   const [g, setG] = useState<Estado | null>(null), [intro, setIntro] = useState(false), [fuera, setFuera] = useState(false), vez = useRef(0)

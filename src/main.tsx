@@ -41,15 +41,15 @@ const NAV = [['mapa', 'Mapa'], ['empresas', 'Empresas'], ['equipo', 'Equipo'], [
 
 function Confirmar({ g, si, no, boton }: { g: Estado; si: () => void; no: () => void; boton: string }) {
   const n = g.emp.filter(e => e.co === 0).length
-  return <div className="velo"><div role="alertdialog" aria-modal="true" aria-labelledby="t-borrar"><h2 id="t-borrar">{g.clase ? '¿Borrar la actividad de clase?' : g.mision ? '¿Abandonar la misión?' : '¿Eliminar la partida?'}</h2>
+  return <div className="velo"><div role="alertdialog" aria-modal="true" aria-labelledby="t-borrar"><h2 id="t-borrar">{g.clase ? '¿Eliminar la actividad de clase?' : g.mision ? '¿Eliminar la misión?' : '¿Eliminar la partida?'}</h2>
     <p>Vas a perder {g.clase ? <>lo que llevas en <b>{g.clase.titulo}</b> con </> : g.mision ? <>tu avance en <b>{CA.misionDe(g)!.nombre}</b> con </> : ''}<b>{g.co[0].nombre}</b>{g.abiertas.length > 1 ? ` y sus ${g.abiertas.length} plazas` : ` en ${M.sede(g).nombre}`}: {n === 1 ? '1 empresa' : `${n} empresas`}, {g.rh.gente.length === 1 ? '1 empleado' : `${g.rh.gente.length} empleados`} y {corta(g.co[0].caja)} en caja, hasta el {M.fecha(g.dia)}.</p><p className="mal"><b>No se puede recuperar, a menos que la hayas exportado.</b>{g.mision && ' Conservas las estrellas que ya ganaste.'}</p>
     <div className="fila"><button className="peligro" onClick={si}>{boton}</button><button autoFocus onClick={no}>Conservarla</button></div></div></div>
 }
 
 function Inicio({ jugar, verIntro, cerrar }: { jugar: (g: Estado, nueva?: boolean) => void; verIntro: () => void; cerrar: () => void }) {
   useEffect(() => { preparaIntro() }, [])
-  const [previa, setPrevia] = useState(cargar), [vieja, setVieja] = useState(hayVieja), [ask, setAsk] = useState<null | 'borrar' | 'nueva' | 'mision' | 'clase'>(null), [perfil] = useState(cargarPerfil), [enCurso] = useState(cargarMision), [avance] = useState(cargarAvance), [records] = useState(cargarRecords), [campana, setCampana] = useState(!!enCurso && !previa), [mi, setMi] = useState(() => enCurso?.mision?.id ?? (CA.CAMPANA.find((m, i) => CA.abierta(avance, i) && !CA.contar(avance[m.id])) ?? CA.CAMPANA[0]).id), [copia, setCopia] = useState<null | 'sale' | 'entra'>(null), [nov, setNov] = useState(hayNovedades), [ci, setCi] = useState(() => previa?.sede ?? 'merida'), [n, setN] = useState(perfil?.nombre ?? 'Mi Emporio'), [dir, setDir] = useState(perfil?.dir ?? ''), [foto, setFoto] = useState(perfil?.foto ?? 0), [img, setImg] = useState<string | undefined>(perfil?.img), [propio, setPropio] = useState(0.5), [modo, setModo] = useState<Modo>('aprendiz'), [logo, setLogo] = useState<Eleccion>(perfil?.logo ?? { n: 0 }), plaza = M.ciudadId(ci)
-  const [tarea] = useState(cargarClase), [act, setAct] = useState<Actividad | null>(() => CL.leer(location.hash)), [clase, setClase] = useState(!!act), [docente, setDocente] = useState(false)
+  const [previa, setPrevia] = useState(cargar), [vieja, setVieja] = useState(hayVieja), [ask, setAsk] = useState<null | 'borrar' | 'nueva' | 'mision' | 'clase'>(null), [perfil] = useState(cargarPerfil), [enCurso, setEnCurso] = useState(cargarMision), [avance] = useState(cargarAvance), [records] = useState(cargarRecords), [campana, setCampana] = useState(!!enCurso && !previa), [mi, setMi] = useState(() => enCurso?.mision?.id ?? (CA.CAMPANA.find((m, i) => CA.abierta(avance, i) && !CA.contar(avance[m.id])) ?? CA.CAMPANA[0]).id), [copia, setCopia] = useState<null | 'sale' | 'entra'>(null), [nov, setNov] = useState(hayNovedades), [ci, setCi] = useState(() => previa?.sede ?? 'merida'), [n, setN] = useState(perfil?.nombre ?? 'Mi Emporio'), [dir, setDir] = useState(perfil?.dir ?? ''), [foto, setFoto] = useState(perfil?.foto ?? 0), [img, setImg] = useState<string | undefined>(perfil?.img), [propio, setPropio] = useState(0.5), [modo, setModo] = useState<Modo>('aprendiz'), [logo, setLogo] = useState<Eleccion>(perfil?.logo ?? { n: 0 }), plaza = M.ciudadId(ci)
+  const [tarea, setTarea] = useState(cargarClase), [fuera, setFuera] = useState<Estado | null>(null), [act, setAct] = useState<Actividad | null>(() => CL.leer(location.hash)), [clase, setClase] = useState(!!act), [docente, setDocente] = useState(false)
   // El enlace del docente trae la actividad después del #.
   useEffect(() => { const f = () => { const a = CL.leer(location.hash); if (a) { setAct(a); setClase(true); setCampana(false); setTimeout(() => document.querySelector('.act')?.scrollIntoView({ block: 'center' }), 60) } if (location.hash) history.replaceState(null, '', location.pathname + location.search) }; f(); addEventListener('hashchange', f); return () => removeEventListener('hashchange', f) }, [])
   const donde = clase ? act?.ci ?? 'merida' : campana ? CA.CAMPANA.find(m => m.id === mi)!.ciudad : ci, fondo = useMemo(() => M.nuevaPartida(donde, '', 11), [donde])
@@ -68,6 +68,8 @@ function Inicio({ jugar, verIntro, cerrar }: { jugar: (g: Estado, nueva?: boolea
       <button type="button" className="suave" onClick={() => setCopia('entra')}>Importar una partida</button>
       <Instalar />
       {previa && <button type="button" className="suave" onClick={() => setAsk('borrar')}>Eliminar esta partida</button>}
+      {enCurso && <button type="button" className="suave" onClick={() => setFuera(enCurso)}>Eliminar la misión «{CA.misionDe(enCurso)!.nombre}»</button>}
+      {tarea && <button type="button" className="suave" onClick={() => setFuera(tarea)}>Eliminar la actividad «{tarea.clase!.titulo}»</button>}
       <button type="button" className="suave" onClick={cerrar}>Salir del juego</button>
       {vieja && <p className="nota">Tienes una partida de la versión anterior. Las reglas cambiaron por completo y no se puede continuar. <button type="button" className="enlace" onClick={() => { borrarVieja(); setVieja(false) }}>Borrarla</button></p>}
       {!campana && !clase && Object.keys(records).length > 0 && <details className="mis-records"><summary>Tus récords</summary><Marcas r={previa ? superar(records, previa) : records} /></details>}
@@ -91,8 +93,9 @@ function Inicio({ jugar, verIntro, cerrar }: { jugar: (g: Estado, nueva?: boolea
     </form>
     {nov && <Novedades cerrar={() => setNov(false)} />}{copia === 'sale' && previa && <Exportar g={previa} cerrar={() => setCopia(null)} />}{copia === 'entra' && <Importar listo={p => jugar(p)} cerrar={() => setCopia(null)} />}
     {docente && <Docente cerrar={() => setDocente(false)} />}
-    {ask === 'clase' && tarea && <Confirmar g={tarea} si={aClase} no={() => setAsk(null)} boton="Borrar y empezar" />}
-    {ask === 'mision' && enCurso && <Confirmar g={enCurso} si={mision} no={() => setAsk(null)} boton="Abandonar y empezar" />}
+    {fuera && <Confirmar g={fuera} boton={fuera.clase ? 'Eliminar actividad' : 'Eliminar misión'} no={() => setFuera(null)} si={() => { borrar(fuera); if (fuera.clase) setTarea(null); else setEnCurso(null); setFuera(null) }} />}
+    {ask === 'clase' && tarea && <Confirmar g={tarea} si={aClase} no={() => setAsk(null)} boton="Eliminar y empezar" />}
+    {ask === 'mision' && enCurso && <Confirmar g={enCurso} si={mision} no={() => setAsk(null)} boton="Eliminar y empezar" />}
     {(ask === 'nueva' || ask === 'borrar') && previa && <Confirmar g={previa} si={() => { if (ask === 'nueva') nueva(); else { borrar(); setPrevia(null); setAsk(null) } }} no={() => setAsk(null)} boton={ask === 'nueva' ? 'Eliminar y empezar de cero' : 'Eliminar partida'} />}</div>
 }
 
@@ -185,7 +188,7 @@ function Juego({ g, salir, cerrar, otra }: { g: Estado; salir: () => void; cerra
     {tenso && !conf && !cons?.abierto && !acabo && !quitar && <AvisoEstres g={g} cambio={cambio} ver={p => { crearPuesto(g, p); g.rh.alertas.shift(); setTenso(false); setBuzon(0); setIni(p); setVista('equipo'); cambio() }} seguir={() => { g.rh.alertas.shift(); setTenso(false); setVel(previo.current); previo.current = 0; cambio() }} />}
     {conf && !acabo && !quitar && <Conflicto g={g} cambio={cambio} seguir={() => { setConf(false); setVel(previo.current); previo.current = 0; cambio() }} />}
     {copia && <Exportar g={g} cerrar={() => setCopia(false)} />}
-    {quitar && <Confirmar g={g} boton={g.clase ? 'Borrar actividad' : g.mision ? 'Abandonar misión' : 'Eliminar y empezar de cero'} no={() => setQuitar(false)} si={() => { eliminada.current = true; borrar(g); salir() }} />}
+    {quitar && <Confirmar g={g} boton={g.clase ? 'Eliminar actividad' : g.mision ? 'Eliminar misión' : 'Eliminar y empezar de cero'} no={() => setQuitar(false)} si={() => { eliminada.current = true; borrar(g); salir() }} />}
     {termino && <Resultado g={g} avance={cargarAvance()} otra={otra} reporte={reporte} menu={salir} />}
     {g.clase?.fin && !quitar && <FinClase g={g} reporte={reporte} menu={alMenu} />}
     {!g.mision && !g.clase && (g.fin || g.gano) && <div className="velo"><div role="dialog" aria-modal="true"><h2>{g.fin ? 'Tu compañía quebró' : '¡Construiste un emporio!'}</h2><p>{g.fin ? 'Pasaste 60 días con la caja en negativo. Prueba con menos deuda, mejor ubicación y solo el personal que haga falta. Tus récords se conservan.' : `Llegaste a 100 millones de patrimonio en ${Math.floor(g.dia / 360)} años y ${Math.floor((g.dia % 360) / 30)} meses. Ya eres Magnate del sureste, y arriba todavía quedan Titán y Leyenda.`}</p>{g.fin ? <button className="principal" onClick={() => { eliminada.current = true; borrar(); salir() }}>Empezar de cero</button> : <button className="principal" onClick={() => { g.gano = false; cambio() }}>Seguir jugando</button>}<button className="ancho" onClick={reporte}>Hacer reporte en PDF</button></div></div>}

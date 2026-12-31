@@ -303,6 +303,6 @@ export function Objetivos({ g, cambio, aviso, reporte, salir, cerrarJuego, expor
     <h3>Reporte para la escuela</h3><p>Un PDF con tus estados financieros, razones y decisiones clave.</p><button onClick={reporte}>Hacer reporte en PDF</button>
     <h3>Consejos</h3>{g.clase ? <p>Nivel {modoDe(g).nombre}, fijado por tu docente.</p> : <div className="seg chico">{MODOS.map(m => <button key={m.id} aria-pressed={g.modo === m.id} onClick={() => { g.modo = m.id; cambio() }}>{m.nombre}</button>)}</div>}<p className="nota">{modoDe(g).texto}. El juego se pausa para que los leas.</p><button onClick={pedir}>Pedir consejo ahora</button>
     <h3>Noticias</h3><ul className="not">{g.avisos.slice(0, 14).map((a, i) => <li key={i} className={a.tono}><small>{M.fecha(a.dia)}</small>{a.txt}</li>)}</ul>
-    <div className="pie"><div className="fila"><button onClick={salir}>Guardar e ir al menú</button><button onClick={cerrarJuego}>Salir del juego</button><button onClick={exportar}>Exportar partida</button><button className="borrar" onClick={eliminar}>{g.clase ? 'Borrar actividad' : g.mision ? 'Abandonar misión' : 'Eliminar partida'}</button></div></div></>
+    <div className="pie"><div className="fila"><button onClick={salir}>Guardar e ir al menú</button><button onClick={cerrarJuego}>Salir del juego</button><button onClick={exportar}>Exportar partida</button><button className="borrar" onClick={eliminar}>{g.clase ? 'Eliminar actividad' : g.mision ? 'Eliminar misión' : 'Eliminar partida'}</button></div></div></>
 }
 export type { Depto }

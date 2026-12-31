@@ -1,9 +1,9 @@
 {
-  "id": "2026-12-31n",
+  "id": "2026-12-31o",
   "lista": [
-    "Nuevo: con tu centro de distribución puedes cambiar cinco tiendas por un supermercado propio. Tú eliges cuánto pagas a crédito.",
-    "Fábricas de seis giros: panificación, botanas, masa y tortillas, ropa, lácteos y salsas.",
-    "La granja ya no necesita fábrica: surte verdura fresca a tus tiendas y cosecha a tus talleres.",
-    "Productos nuevos: frutas y verduras, y salsas. La ropa ahora se vende en supermercados. Lo que ya tenías abierto sigue igual."
+    "Nuevo: toca una fábrica o tu centro de distribución para verlos por dentro, con tu personal trabajando.",
+    "En la fábrica, la banda avanza si produces, va lenta si se descompone una máquina y se para si falta materia prima o gente.",
+    "El supermercado ya tiene su propio edificio en el mapa.",
+    "Corregido: la fábrica de salsas no producía aunque tuviera tomate y chile. Ya produce normalmente."
   ]
 }

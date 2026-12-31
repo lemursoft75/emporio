@@ -220,5 +220,7 @@ header{position:relative}header .logo{margin-left:-10px}
 .cuerpo,.cuerpo img{display:block;width:auto;max-width:none}.cuerpo img:not(.frente),.cuerpo[data-modo=atras]>.frente,.cuerpo[data-modo=silla]>.frente{display:none}.cuerpo[data-modo=atras]>.atras,.cuerpo[data-modo=silla]>.silla{display:block}
 .gente[aria-pressed=true] .cuerpo{filter:drop-shadow(0 0 3px #ffd54a) drop-shadow(0 0 5px #ffd54a)}
 .cara{position:absolute;left:50%;bottom:calc(100% + 1px);transform:translateX(-50%);display:flex;align-items:center;background:var(--noche);color:#fff;border-radius:14px;padding:1px 8px 1px 1px;gap:4px;font-size:12px;line-height:1.4}.cara .inic{width:24px;height:24px;font-size:10px;border:1.5px solid #fff}
+.bulto{position:absolute;margin:0!important;translate:-50% -82%;pointer-events:none;animation:banda 4s linear infinite}.bulto svg{display:block;width:100%;height:auto}.bulto.lenta{animation-duration:10s}.bulto.parada{animation-play-state:paused}
+@keyframes banda{0%{opacity:0}12%,88%{opacity:1}100%{transform:translate(var(--x),var(--y));opacity:0}}@media(prefers-reduced-motion:reduce){.bulto{animation-play-state:paused}}
 .auxs{margin:14px 0}.auxs ul{margin:4px 0 8px;padding-left:20px}
 .seve{border:0;padding:0;margin:8px 0;display:flex;gap:18px;flex-wrap:wrap;background:none}.seve legend{font-weight:600;padding:0}.seve label{display:flex;align-items:center;gap:6px;min-height:44px}

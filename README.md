@@ -55,6 +55,10 @@ En una web propia (Netlify, por ejemplo) el juego se instala desde el navegador 
 
 Antes de publicar, actualiza `src/novedades.json` (cambia `id` para que se muestre una vez a cada persona). `./publicar.sh` compila y sube `dist` a la rama `gh-pages`. GitHub Pages la muestra en https://lemursoft75.github.io/emporio/.
 
+## Fábrica y centro por dentro
+
+`src/ui/Planta.tsx` reparte al personal y mueve la banda según `marcha` (produce, avería o parada). Los planos están en `src/ui/lugares.ts`; las seis fábricas comparten cuarto y solo cambian las máquinas. La maquiladora usa la base mientras no tenga imagen propia. Los dibujos salen de `arte/interior.py`.
+
 ## Supermercado y giros
 
 Un supermercado es una `tienda` con `sup`: pasillos que compran y venden solos, y cuenta como `SUPER.tiendas` en `cuantas` y `sanas`. `abrirSuper` recibe cinco tiendas de la ciudad, pasa gente y mercancía y crea el crédito de obra (`g.obras`). `estimarSuper` calcula lo que dejaría y lo que les quita a las demás tiendas. Si existe `src/arte/super.webp` el mapa lo usa; si no, dibuja una nave sencilla. Qué se ofrece en cada negocio está en `EN_TIENDA`, `EN_SUPER`, `EN_FABRICA`, `EN_TALLER` y `EN_GRANJA`.

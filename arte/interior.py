@@ -9,7 +9,10 @@ def guarda(im, a, nombre, alto=None, ancho=None, q=84):
     r = alto / p.height if alto else ancho / p.width
     p.convert('RGBa').resize((round(p.width * r), round(p.height * r)), Image.LANCZOS).convert('RGBA').save(f'{OUT}{nombre}.webp', quality=q, method=6); print(nombre, p.size, '->', (round(p.width * r), round(p.height * r)))
 # Cada local es un hexágono limpio: se recorta con regla para no perder lo blanco de adentro.
-LOCALES = {'tienda': [(99, 768), (966, 248), (1833, 768), (1833, 1149), (966, 1691), (99, 1149)], 'gerencias': [(101, 848), (966, 323), (1831, 848), (1831, 1097), (966, 1631), (101, 1099)], 'direccion': [(98, 850), (966, 355), (1834, 850), (1834, 1086), (966, 1600), (98, 1088)]}
+LOCALES = {'tienda': [(99, 768), (966, 248), (1833, 768), (1833, 1149), (966, 1691), (99, 1149)], 'gerencias': [(101, 848), (966, 323), (1831, 848), (1831, 1097), (966, 1631), (101, 1099)], 'direccion': [(98, 850), (966, 355), (1834, 850), (1834, 1086), (966, 1600), (98, 1088)],
+  'cedis': [(141, 748), (966, 302), (1791, 746), (1791, 1174), (966, 1639), (141, 1174)]}
+# Las fábricas comparten el mismo cuarto; sin imagen propia se usa la base.
+for n in ('base', 'pan', 'botanas', 'masa', 'lacteos', 'salsas'): LOCALES['f-' + n] = [(141, 801), (966, 339), (1791, 801), (1791, 1174), (966, 1639), (141, 1174)]
 for n, p in LOCALES.items():
     im = cv2.imread(f'{D}/{n}.jpg'); e = im.shape[1] / 1932; a = np.zeros(im.shape[:2], np.uint8)
     cv2.fillPoly(a, [(np.array(p) * e).astype(np.int32)], 255); guarda(im, a, n, ancho=1300, q=78)
@@ -46,8 +49,18 @@ for hoja, N, W, H in [('oficina-gente', O, [0, 330, 660, 1000, 1330, 1660, 2000]
         for c, n in enumerate(N[f]):
             q = im[int(H[f] * e):int(H[f + 1] * e), int(W[c] * e):int(W[c + 1] * e)].copy(); a = persona(q); s = 'mh'[f]
             if n in ('duena', 'dueno'): n = 'dueno'
+            if n == 'dir4': continue
             alto = 210 if n in ('auxs', 'dirs') else 230
             if n == 'dirs':
                 for k, h, sat, cl in TRAJE[s]: guarda(tinta(q, h, sat, cl, s == 'h'), a, f'{s}dirs{k}', alto=alto)
             else: guarda(q, a, s + n + ('b' if hoja == 'espaldas' else ''), alto=alto)
-
+# Personal de la fábrica y del centro de distribución: solo los dibujos que usa el juego.
+FA = [['hopera', 'mopera', 'hempaca', 'mempaca', 'hcarga', 'mcarga'], ['hmanda', 'mmanda', 'hmanto', 'mmanto', 'hcalidad', 'mcalidad']]
+CE = [['hcaja', 'mcaja', 'hpatin', 'mdiablo', 'hlector', 'mlector'], ['hchofer', 'mchofer', 'hmanda', 'mmanda', '', 'mrecibe']]
+SEIS = [0, 340, 650, 1010, 1340, 1680, 2000]
+for hoja, N, W, k, b in [('fabrica-gente', FA, SEIS, 'f', ''), ('fabrica-espaldas', FA, SEIS, 'f', 'b'), ('cedis-gente', CE, [0, 340, 645, 1020, 1350, 1680, 2000], 'c', '')]:
+    im = cv2.imread(f'{D}/{hoja}.jpg'); e = im.shape[1] / 2000
+    for f in range(2):
+        for c, n in enumerate(N[f]):
+            if not n or (hoja == 'fabrica-gente' and n[1:] in ('opera', 'empaca', 'manto')): continue
+            q = im[int(500 * f * e):int(500 * (f + 1) * e), int(W[c] * e):int(W[c + 1] * e)].copy(); guarda(q, persona(q), n[0] + k + n[1:] + b, alto=230)

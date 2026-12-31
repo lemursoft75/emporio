@@ -52,3 +52,6 @@ for n, w in [('campeche', 760), ('cancun', 700), ('villahermosa', 700)]:
     if n == 'campeche': cv2.fillPoly(a, [P((0, 1101), (62, 1131), (575, 1366), (575, 1500), (0, 1500))], 0)
     guarda(im, a, n, w)
 p = Image.open(f'{D}/portada.jpg').convert('RGB'); p.resize((1500, round(1500 * p.height / p.width)), Image.LANCZOS).save(OUT + 'portada.webp', quality=72, method=6)
+# El supermercado: sus muros claros se rellenan para no perderlos con el fondo.
+im = abre('super'); a = alfa(im, 3); e = im.shape[1] / 1932
+cv2.fillPoly(a, [(np.array([(373, 680), (966, 342), (1629, 716), (1629, 1052), (1790, 1140), (1790, 1172), (966, 1637), (142, 1172), (142, 1140), (373, 1015)]) * e).astype(np.int32)], 255); guarda(im, a, 'super', 320)

@@ -54,20 +54,11 @@ const casa = (g: Estado, t: M.Casilla, x: number, y: number) => { const f = (CAS
 const TALLERES: Record<string, string> = { granos: 'empacadora', botanas: 'botanas', pan: 'panaderia' }
 const local = (e: Empresa) => e.tipo === 'tienda' ? (e.co ? 'rival' : e.sup ? 'super' : 'tienda') : e.tipo === 'taller' ? TALLERES[e.u.find(u => u?.t === 'produccion' && u.p)?.p ?? ''] ?? 'empacadora' : e.tipo
 const KE = 0.9, KC = 0.97
-const alto = (e: Empresa) => (e.sup && !SP.super ? 70 : altoDe(local(e), 2 * A * KE))
-/** Nave comercial dibujada, mientras no haya un arte/super.webp. */
-function nave(c: C, x: number, y: number) {
-  const k = 0.93, a = A * k, b = B * k, h = 30
-  caja(c, x, y, k, h, '#f4efe4', '#cfd3da')
-  for (const [s, f] of [[-1, 0], [1, -0.2]]) {
-    poli(c, tono('#d81b63', f), x + s * a, y - h, x, y + b - h, x, y + b - h + 10, x + s * a, y - h + 10)
-    for (let i = 0; i < 4; i++) { const p = 0.14 + i * 0.2, q = p + 0.13, X = (t: number) => x + s * a * (1 - t), Y = (t: number) => y + b * t; poli(c, i === 3 ? '#26406b' : '#7fc4dd', X(p), Y(p) - 14, X(q), Y(q) - 14, X(q), Y(q) - 1, X(p), Y(p) - 1) }
-  }
-  for (const [dx, dy] of [[-12, -2], [10, -5], [0, 5]]) caja(c, x + dx, y - h + dy, 0.13, 6, '#aab1bd')
-}
+/** El supermercado incluye su estacionamiento: se agranda para que el edificio no parezca una tiendita. */
+const escala = (e: Empresa) => (e.sup ? 1.22 : KE)
+const alto = (e: Empresa) => altoDe(local(e), 2 * A * escala(e))
 function empresa(c: C, x: number, y: number, e: Empresa) {
-  if (e.sup && !SP.super) return nave(c, x, y)
-  sprite(c, local(e), x, y, KE)
+  sprite(c, local(e), x, y, escala(e))
   if (e.tipo === 'fabrica') { c.fillStyle = 'rgba(245,245,248,.7)'; for (const [dx, dy, r] of [[-10, -57, 3], [0, -62, 4], [6, -70, 6]]) { c.beginPath(); c.arc(x + dx, y + dy, r, 0, 7); c.fill() } }
 }
 /** Emblema de cada ciudad, sobre el agua: casillas de ancho, de largo y dónde termina. */

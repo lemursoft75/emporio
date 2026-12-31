@@ -35,7 +35,7 @@ export const PRODUCTOS: Producto[] = [
   con('chocolate', 'Chocolate', 90, 62000, 0.27, 2.6, 2.2, { cacao: 0.2, azucar: 0.4, leche: 0.3 }),
   con('galletas', 'Galletas', 54, 72000, 0.24, 1.8, 2.2, { trigo: 0.7, azucar: 0.5, leche: 0.1 }),
   con('helado', 'Helado', 108, 58000, 0.28, 2.6, 1.6, { leche: 1.3, azucar: 0.6 }),
-  con('salsa', 'Salsas y condimentos', 34, 64000, 0.27, 1.6, 1.8, { tomate: 0.8, chile: 0.12 }),
+  con('salsa', 'Salsas y condimentos', 34, 64000, 0.27, 1.6, 1.8, { tomate: 0.45, chile: 0.06 }),
   // La cosecha se vende tal cual: no pasa por una fábrica.
   con('verdura', 'Frutas y verduras', 32, 78000, 0.24, 2.2, 0.4, {}),
   { ...con('camiseta', 'Camiseta', 252, 42000, 0.36, 1.8, 2.4, { algodon: 1.5 }), soloSuper: true },

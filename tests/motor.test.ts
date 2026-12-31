@@ -2,6 +2,7 @@ import { camino, Escena, type Quien } from '../src/ui/andar'
 import * as LU from '../src/ui/lugares'
 import { pisos, reparteOficina } from '../src/ui/Oficina'
 import { reparte } from '../src/ui/Interior'
+import { marcha, reparteCedis, reparteFabrica } from '../src/ui/Planta'
 import { guia } from '../src/ui/guia'
 import * as CL from '../src/motor/clase'
 import { ancho, codigos, renglones } from '../src/ui/pdf'
@@ -25,8 +26,9 @@ import * as CA from '../src/motor/campana'
 import * as RG from '../src/motor/rangos'
 import { administrar, administrarRed, jugar, obedecer } from './bot'
 import { arreglar } from '../src/ui/util'
-import { CIUDADES, CONSUMO, EN_FABRICA, EN_GRANJA, EN_SUPER, EN_TALLER, EN_TIENDA, FABRICAS, P, SUPER } from '../src/motor/datos'
+import { CIUDADES, CONSUMO, EN_FABRICA, EN_GRANJA, EN_SUPER, EN_TALLER, EN_TIENDA, FABRICAS, P, proceso, SUPER } from '../src/motor/datos'
 
+const DIBUJOS = Object.keys(import.meta.glob('../src/interior/*.webp'))
 const cuadra = (g: M.Estado) => { for (const c of g.co) { const b = M.balance(g, c.id); expect(Math.abs(b.activos - b.deuda - b.capital - b.retenidas)).toBeLessThan(1) } }
 const lote = (g: M.Estado, t: any) => { let r: any, best = 1e9; for (let y = 0; y < M.N; y++) for (let x = 0; x < M.N; x++) if (M.permitido(g, t, x, y) && M.dist({ x, y }, M.CENTRO) < best) { best = M.dist({ x, y }, M.CENTRO); r = { x, y } } return r }
 /** Abre sin importar dinero ni requisitos, con el personal necesario. */
@@ -694,7 +696,7 @@ describe('la tienda por dentro', () => {
     expect(r[0].img).toBe('hmanda'); expect(r.filter(x => x.papel === 'quieto').length).toBe(1); expect(r.length).toBe(8); expect(reparte(l.slice(1, 5)).map(x => x.img).filter((x, i, a) => a.indexOf(x) !== i)).toEqual([])
   })
   it('todos los puntos se conectan, y la gente camina sin salirse del piso', () => {
-    for (const [lugar, base] of [[LU.TIENDA, 1691], [LU.GERENCIAS, 1631], [LU.DIRECCION, 1600]] as const) {
+    for (const [lugar, base] of [[LU.TIENDA, 1691], [LU.GERENCIAS, 1631], [LU.DIRECCION, 1600], [LU.CEDIS, 1639], ...Object.values(LU.FABRICA).map(l => [l, 1639] as const)] as const) {
       const ns = Object.keys(lugar.nodos); for (const a of ns) for (const b of ns) expect(camino(lugar, a, b).at(-1)).toBe(b)
       for (const m of Object.values(lugar.metas)) for (const [n] of m) expect(lugar.nodos[n]).toBeTruthy()
       const papeles = Object.keys(lugar.metas), l: Quien[] = [{ id: 'fijo', papel: 'quieto', mira: 1, en: LU.COBRA }, ...papeles.map((papel, i) => ({ id: 'p' + i, papel, mira: 1 as const })), ...(lugar === LU.DIRECCION ? LU.DESPACHOS.map((d, i) => ({ id: 'd' + i, papel: 'dirige', mira: 1 as const, ...d })) : [])], s = new Escena(lugar); s.pon(l)
@@ -704,6 +706,23 @@ describe('la tienda por dentro', () => {
         expect(paseo).toBeLessThanOrEqual(3) }
       expect(peor).toBeLessThan(8); expect(bajo).toBeLessThan(0); expect(pasos.fijo).toBe(0); for (const k in pasos) if (k !== 'fijo') expect(pasos[k], k).toBeGreaterThan(500); if (lugar === LU.TIENDA) expect(salio.size).toBe(1)
     }
+  })
+  it('la fábrica muestra lo que pasa: produce, se descompone o se queda sin materia prima', () => {
+    for (const [p, giro] of [['pan', 'pan'], ['botanas', 'botanas'], ['tortilla', 'masa'], ['queso', 'lacteos'], ['salsa', 'salsas'], ['camiseta', 'base']]) {
+      const g = M.nuevaPartida('merida', 'X', 5); g.co[0].caja = 5e7; const e = abrir(g, 'fabrica', [p]); expect(marcha(g, e)).toMatchObject({ p, giro, falla: false, anda: false })
+      let hizo = false; for (let i = 0; i < 8; i++) { M.dia(g); hizo ||= marcha(g, e).anda } e.mal = []; expect(hizo, p).toBe(true)
+      I.golpe(g, e, { ...I.crear(g, e, 'equipo')!, id: 99, dia: g.dia } as any); expect(marcha(g, e).falla).toBe(true)
+      g.co[0].caja = 0; for (const u of e.u) if (u?.t === 'compra') u.s.q = 0; const c = g.co[0]; for (let i = 0; i < 2; i++) { c.caja = 0; M.dia(g) } expect(marcha(g, e).anda, p).toBe(false)
+    }
+  })
+  it('ninguna receta cuesta más que lo que vale el producto terminado', () => { for (const p of [...EN_FABRICA, ...EN_TALLER]) expect(proceso(p), p.id).toBeGreaterThan(0) })
+  it('en la fábrica y el centro cada quien tiene un solo lugar y alguien revisa la avería', () => {
+    const l = Array.from({ length: 16 }, (_, i) => ({ id: i, nombre: i % 2 ? 'Rosa Uc' : 'Noé Uc', oficio: i ? 'obrero' : 'encargado' }) as R.Empleado)
+    for (const r of [reparteFabrica(l, false), reparteFabrica(l, true), reparteCedis(l)]) {
+      expect(r.gente.length + r.fuera).toBe(16); expect(new Set(r.gente.map(p => p.id)).size).toBe(r.gente.length); const en = r.gente.filter(p => p.en).map(p => p.en!.join()); expect(new Set(en).size).toBe(en.length)
+      for (const p of r.gente) { expect(DIBUJOS).toContain(`../src/interior/${p.img}.webp`); if (p.atras) expect(DIBUJOS).toContain(`../src/interior/${p.atras}.webp`) }
+    }
+    expect(reparteFabrica(l, true).gente.filter(p => p.img.includes('manto')).length).toBe(1); expect(reparteFabrica(l, false).gente.some(p => p.img.includes('manto'))).toBe(false)
   })
   it('los auxiliares cuestan sueldo, bajan el estrés de su gerente y tienen límite', () => {
     const g = M.nuevaPartida('merida', 'X', 5); g.co[0].caja = 5e6; for (let i = 0; i < 12; i++) abrir(g, 'tienda', ['pan', 'granos'])

@@ -61,7 +61,7 @@ Antes de publicar, actualiza `src/novedades.json` (cambia `id` para que se muest
 
 El supermercado (`SUPERMERCADO` en `lugares.ts`, `reparteSuper` y `compradores` en `Interior.tsx`) tiene cuatro cajas; solo se paga en las que tienen quien cobre.
 
-Los talleres comparten cuarto (`TALLER`) y la granja usa `GRANJA`. En el taller solo aparecen clientes si les vende a los vecinos.
+Los seis talleres comparten cuarto (`TALLER`; `MESA` recorta lo que cambia) y la granja usa `GRANJA`. En el taller solo aparecen clientes si les vende a los vecinos.
 
 ## Primer negocio
 

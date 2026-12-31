@@ -761,9 +761,9 @@ describe('la tienda por dentro', () => {
   })
   it('en el taller y la granja cada quien tiene su lugar', () => {
     const l = Array.from({ length: 12 }, (_, i) => ({ id: i, nombre: i % 2 ? 'Rosa Uc' : 'Noé Uc', oficio: i ? 'obrero' : 'encargado' }) as R.Empleado)
-    for (const pan of [true, false]) for (const falla of [true, false]) { const { gente, fuera } = reparteTaller(l, pan, falla), f = gente.filter(p => p.papel === 'quieto').map(p => String(p.en))
+    for (const cuarto of ['pan', 'botanas', 'masa', 'lacteos', 'salsas', 'ropa']) for (const falla of [true, false]) { const { gente, fuera } = reparteTaller(l, cuarto, falla), f = gente.filter(p => p.papel === 'quieto').map(p => String(p.en))
       expect(gente.length + fuera).toBe(12); expect(new Set(f).size).toBe(f.length); expect(gente.some(p => p.img.includes('manto'))).toBe(falla); for (const p of gente) if (p.papel !== 'quieto') expect(LU.TALLER.pan.metas[p.papel]).toBeTruthy() }
-    expect(reparteTaller(l.slice(1, 2), true, true).gente[0].img).toContain('manto')
+    expect(reparteTaller(l.slice(1, 2), 'pan', true).gente[0].img).toContain('manto')
     const r = reparteGranja(l); expect(r.gente.length + r.fuera).toBe(12); for (const p of r.gente) expect(LU.GRANJA.metas[p.papel]).toBeTruthy()
   })
   it('la fábrica muestra lo que pasa: produce, se descompone o se queda sin materia prima', () => {

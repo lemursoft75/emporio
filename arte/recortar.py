@@ -1,5 +1,5 @@
 """Recorta las hojas de edificios a sprites con fondo transparente.
-Uso: python3 arte/recortar.py CARPETA_CON_HOJAS  (hoja1, hoja2, casas-campeche, casas-cancun, casas-villahermosa, campeche, cancun, villahermosa, portada, super, fabrica-nueva .jpg)"""
+Uso: python3 arte/recortar.py CARPETA_CON_HOJAS  (hoja1, hoja2, casas-campeche, casas-cancun, casas-villahermosa, campeche, cancun, villahermosa, portada, super, fabrica-nueva, tortilleria, queseria, salsas, costura .jpg)"""
 import sys, cv2, numpy as np
 from PIL import Image
 D, OUT = sys.argv[1], 'src/arte/'
@@ -59,3 +59,13 @@ cv2.fillPoly(a, [(np.array([(373, 680), (966, 342), (1629, 716), (1629, 1052), (
 # La fábrica nueva: contorno a mano, sin el humo, que lo pone el juego.
 im = abre('fabrica-nueva'); e = im.shape[1] / 1932; a = np.zeros(im.shape[:2], np.uint8)
 cv2.fillPoly(a, [(np.array([(102, 1115), (250, 1036), (250, 935), (415, 848), (408, 732), (395, 722), (855, 466), (855, 330), (880, 321), (905, 332), (905, 438), (965, 403), (1128, 408), (1128, 494), (1278, 496), (1280, 580), (1325, 582), (1330, 590), (1345, 565), (1380, 558), (1425, 580), (1428, 592), (1555, 692), (1546, 712), (1546, 945), (1600, 932), (1696, 985), (1696, 1045), (1830, 1118), (1830, 1152), (966, 1641), (102, 1150)]) * e).astype(np.int32)], 255); guarda(im, a, 'fabrica', 320)
+# Talleres de tortilla, queso, salsa y costura: el mismo edificio; se pinta la fachada turquesa para distinguirlos en el mapa.
+TALLER = [(97, 1118), (258, 1024), (258, 1008), (285, 996), (273, 990), (273, 745), (255, 730), (255, 698), (273, 690), (273, 662), (880, 312), (880, 262), (900, 260), (925, 235), (966, 227), (1000, 232), (1038, 260), (1040, 290), (1260, 424), (1260, 420), (1294, 405), (1328, 420), (1330, 464), (1658, 662), (1658, 1016), (1834, 1118), (1834, 1150), (966, 1692), (97, 1148)]
+MUROS = [[(273, 664), (640, 880), (672, 905), (966, 1077), (966, 1195), (925, 1178), (925, 1148), (655, 988), (617, 962), (375, 818), (366, 850), (393, 880), (393, 1030), (273, 1015)], [(620, 1000), (655, 1012), (665, 1190), (620, 1188)],
+  [(966, 1077), (1262, 905), (1290, 868), (1658, 664), (1658, 965), (1545, 1000), (1543, 872), (1564, 850), (1550, 822), (1312, 965), (1312, 1205), (1266, 1205), (1266, 1035), (1286, 1005), (1275, 988), (1008, 1148), (1008, 1175), (1000, 1375), (966, 1375)]]
+for n, tinte, sat in (('tortilleria', 48, 105), ('queseria', 106, 120), ('salsas', 4, 150), ('costura', 142, 95)):
+    im = abre(n); e = im.shape[1] / 1932; a = np.zeros(im.shape[:2], np.uint8); z = a.copy()
+    cv2.fillPoly(a, [(np.array(TALLER) * e).astype(np.int32)], 255)
+    for m in MUROS: cv2.fillPoly(z, [(np.array(m) * e).astype(np.int32)], 1)
+    v = cv2.cvtColor(im, cv2.COLOR_BGR2HSV); m = z > 0; v[..., 0][m] = tinte; v[..., 1][m] = np.clip(v[..., 1][m] * 0.35 + sat * 0.75, 0, 255)
+    guarda(cv2.cvtColor(v, cv2.COLOR_HSV2BGR), a, n, 260)

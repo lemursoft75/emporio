@@ -17,7 +17,7 @@ import { Glifo, Icono } from './iconos'
 import { MiLogo } from './Logo'
 import { corta, num, pct, plata, precio } from './util'
 import { Interior } from './Interior'
-import { Planta, seVe } from './Planta'
+import { Planta } from './Planta'
 import { Oficina } from './Oficina'
 import { Aspira } from './Personas'
 import { Apoyo, Bolsa } from './Bolsa'
@@ -139,7 +139,7 @@ export function VistaEmpresa({ e, ...c }: Ctx & { e: Empresa }) {
     <p>{mia ? `Mes en curso: ` : `De ${g.co[e.co].nombre}. Mes en curso: `}<b className={signo(M.resultado(e.mes))}>{plata(M.resultado(e.mes))}</b>{ult !== undefined && <> · Mes pasado: <b className={signo(ult)}>{plata(ult)}</b></>}</p>
     {mia && e.mal?.some(x => x.hasta >= g.dia) && <p className="nota">Ahora: {[...new Set(e.mal.filter(x => x.hasta >= g.dia).map(x => x.txt))].join('; ')}.</p>}
     {mia && e.tipo === 'oficina' && <Oficina g={g} />}
-    {mia && (e.tipo === 'fabrica' || e.tipo === 'cedis' || (e.tipo === 'taller' && seVe(e)) || e.tipo === 'granja') && <Planta key={e.id} g={g} e={e} />}
+    {mia && (e.tipo === 'fabrica' || e.tipo === 'cedis' || e.tipo === 'taller' || e.tipo === 'granja') && <Planta key={e.id} g={g} e={e} />}
     {esApoyo(e) && <Apoyo g={g} e={e} />}
     {mia && e.sup && <p className="nota">Cuenta como {D.SUPER.tiendas} tiendas. Cada pasillo compra, guarda y vende un producto.</p>}
     {mia && e.tipo === 'tienda' && <Interior key={e.id} g={g} e={e} />}

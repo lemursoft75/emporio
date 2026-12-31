@@ -6,7 +6,7 @@ import type { Empleado } from '../motor/rh'
 import { Escenario, type Persona } from './Escenario'
 import { Icono } from './iconos'
 import { compradores, sexo, tu } from './Interior'
-import { AMASA, CEDIS, COBRA_TALLER, EMPACA, ENTREGA, FABRICA, GRANJA, MAQUINA, OPERA, RECIBE, SIN_ENTRADA, TALLER, TRAMOS, type Lugar } from './lugares'
+import { AMASA, CEDIS, COBRA_TALLER, COSE, EMPACA, ENTREGA, FABRICA, GRANJA, MAQUINA, OPERA, RECIBE, SIN_ENTRADA, TALLER, TRAMOS, type Lugar } from './lugares'
 
 const GIRO: Record<string, string> = { pan: 'pan', galletas: 'pan', botanas: 'botanas', tortilla: 'masa', queso: 'lacteos', helado: 'lacteos', salsa: 'salsas', camiseta: 'ropa', jeans: 'ropa' }
 /** Qué hace la fábrica: su producto, si ayer usó materia prima y si tiene una máquina descompuesta. */
@@ -41,11 +41,11 @@ export function reparteCedis(l: Empleado[]): Reparto {
 }
 
 /** En el taller, primero quien prepara; luego caja, horno o freidora, máquina, acarreo y entrega. Con una avería, alguien revisa la máquina. */
-export function reparteTaller(l: Empleado[], pan: boolean, falla: boolean): Reparto {
-  const { m, resto } = mandos(l), gente: Persona[] = [], hace = (q: Empleado) => sexo(q) + (pan ? 'span' : 'scarne')
+export function reparteTaller(l: Empleado[], cuarto: string, falla: boolean): Reparto {
+  const { m, resto } = mandos(l), gente: Persona[] = [], hace = (q: Empleado) => sexo(q) + (cuarto === 'pan' ? 'span' : cuarto === 'botanas' ? 'scarne' : 'caja')
   const pon = (q: Empleado, x: Omit<Persona, 'id' | 'nombre'>) => gente.push({ id: `t${q.id}`, nombre: q.nombre, ...x })
   if (m) pon(m, { papel: 'manda', mira: -1, img: sexo(m) + 'manda' })
-  const maquina = (q: Empleado) => pon(q, { papel: 'quieto', mira: 1, lado: -1, en: MAQUINA, img: `${sexo(q)}f${falla ? 'manto' : 'opera'}b` })
+  const maquina = (q: Empleado) => pon(q, { papel: 'quieto', mira: 1, lado: -1, en: cuarto === 'ropa' ? COSE : MAQUINA, img: `${sexo(q)}f${falla ? 'manto' : 'opera'}b` })
   const prepara = (n: number) => (q: Empleado) => pon(q, { papel: 'quieto', mira: -1, lado: 1, en: AMASA[n], img: hace(q) })
   const puestos: ((q: Empleado) => void)[] = [
     falla ? maquina : prepara(0), q => pon(q, { papel: 'quieto', mira: 1, en: COBRA_TALLER, img: sexo(q) + 'caja' }), q => pon(q, { papel: 'hornea', mira: -1, img: hace(q) }), falla ? prepara(0) : maquina,
@@ -64,13 +64,11 @@ function Banda({ l, p, insumo, sola, paso }: { l: Lugar; p: string; insumo?: str
   return <>{TRAMOS.flatMap(([a, b, z], i) => (i === 0 && sola ? [] : [0, 1].map(k => <span key={`${i}${k}`} className={`bulto ${paso}`} aria-hidden="true" style={{ left: `${((a[0] - x0) / w) * 100}%`, top: `${((a[1] - y0) / h) * 100}%`, zIndex: z, width: u(50), '--x': u(b[0] - a[0]), '--y': u(b[1] - a[1]), animationDelay: `${-k * (paso === 'lenta' ? 5 : 2) - i * 0.7}s` } as CSSProperties}><Icono p={i || !insumo ? p : insumo} /></span>)))}</>
 }
 
-/** Los talleres de tortilla, queso, salsa y costura todavía no tienen dibujo por dentro. */
-export const seVe = (e: Empresa) => !['masa', 'lacteos', 'salsas', 'ropa'].includes(GIRO[e.u.find(u => u?.t === 'produccion' && u.p)?.p ?? ''])
 /** Fábrica, taller, granja o centro de distribución por dentro, con quienes trabajan hoy. */
 export function Planta({ g, e }: { g: Estado; e: Empresa }) {
   const [ver, setVer] = useState<string | null>(null), todos = R.enEmpresa(g, e), hoy = todos.filter(q => !R.ausente(g, q)), faltan = todos.filter(q => R.ausente(g, q)), fab = e.tipo === 'fabrica', soy = e.tipo === 'taller' && g.rh.dueno === e.id
-  const m = marcha(g, e), tal = e.tipo === 'taller', gra = e.tipo === 'granja', cuarto = m.giro === 'pan' ? 'pan' : 'botanas'
-  const { gente: equipo, fuera } = fab ? reparteFabrica(hoy, m.falla) : tal ? reparteTaller(hoy, cuarto === 'pan', m.falla) : gra ? reparteGranja(hoy) : reparteCedis(hoy), l = fab ? FABRICA[m.giro] : tal ? TALLER[cuarto] : gra ? GRANJA : CEDIS
+  const m = marcha(g, e), tal = e.tipo === 'taller', gra = e.tipo === 'granja', cuarto = TALLER[m.giro] ? m.giro : 'botanas'
+  const { gente: equipo, fuera } = fab ? reparteFabrica(hoy, m.falla) : tal ? reparteTaller(hoy, cuarto, m.falla) : gra ? reparteGranja(hoy) : reparteCedis(hoy), l = fab ? FABRICA[m.giro] : tal ? TALLER[cuarto] : gra ? GRANJA : CEDIS
   // Los abarrotes vecinos vienen a comprar si el taller les vende.
   const vende = tal && (soy || hoy.length > 0) && e.u.some(u => u?.t === 'venta' && u.p && !u.interno && u.hoy > 0), gente = vende ? [...compradores(e, 16).filter(p => p.papel === 'cliente' && p.talla === 1).slice(0, 3), ...equipo] : equipo, q = todos.find(p => `t${p.id}` === ver), anda = m.anda && hoy.length > 0
   if (soy) equipo.push(tu(g, ENTREGA, -1))

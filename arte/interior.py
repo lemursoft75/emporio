@@ -9,7 +9,7 @@ def guarda(im, a, nombre, alto=None, ancho=None, q=84):
     r = alto / p.height if alto else ancho / p.width
     p.convert('RGBa').resize((round(p.width * r), round(p.height * r)), Image.LANCZOS).convert('RGBA').save(f'{OUT}{nombre}.webp', quality=q, method=6); print(nombre, p.size, '->', (round(p.width * r), round(p.height * r)))
 # Cada local es un hexágono limpio: se recorta con regla para no perder lo blanco de adentro.
-LOCALES = {'tienda': [(99, 768), (966, 248), (1833, 768), (1833, 1149), (966, 1691), (99, 1149)], 'gerencias': [(101, 848), (966, 323), (1831, 848), (1831, 1097), (966, 1631), (101, 1099)], 'direccion': [(98, 850), (966, 355), (1834, 850), (1834, 1086), (966, 1600), (98, 1088)],
+LOCALES = {'tienda': [(99, 768), (966, 248), (1833, 768), (1833, 1149), (966, 1691), (99, 1149)], 't-pan': [(99, 768), (966, 248), (1833, 768), (1833, 1149), (966, 1691), (99, 1149)], 't-botanas': [(99, 768), (966, 248), (1833, 768), (1833, 1149), (966, 1691), (99, 1149)], 'gerencias': [(101, 848), (966, 323), (1831, 848), (1831, 1097), (966, 1631), (101, 1099)], 'direccion': [(98, 850), (966, 355), (1834, 850), (1834, 1086), (966, 1600), (98, 1088)],
   'super-dentro': [(78, 806), (966, 347), (1854, 806), (1854, 1096), (966, 1586), (78, 1096)],
   'cedis': [(141, 748), (966, 302), (1791, 746), (1791, 1174), (966, 1639), (141, 1174)]}
 # Las fábricas comparten el mismo cuarto; sin imagen propia se usa la base.
@@ -83,3 +83,14 @@ for hoja, N, W, H, pre, suf in [('super-gente', SU, [0, 330, 660, 1000, 1330], [
     for f in range(2):
         for c, n in enumerate(N[f]):
             q = im[int(H[f] * e):int(H[f + 1] * e), int(W[c] * e):int(W[c + 1] * e)].copy(); a = persona(q); guarda(q, a if pre else carrito(q, a), n[0] + pre + n[1:] if pre else n + suf, alto=230 if pre else 262)
+# Granja: contorno a mano y se quita el blanco que se cuela entre los alambres de la cerca.
+im = cv2.imread(f'{D}/granja.jpg'); e = im.shape[1] / 1932; a = np.zeros(im.shape[:2], np.uint8)
+cv2.fillPoly(a, [(np.array([(100, 1150), (99, 875), (130, 680), (280, 600), (640, 395), (870, 370), (960, 330), (1000, 330), (1090, 380), (1260, 480), (1600, 660), (1680, 680), (1800, 780), (1830, 870), (1831, 1142), (966, 1690)]) * e).astype(np.int32)], 255)
+n, et, st, _ = cv2.connectedComponentsWithStats(((im.min(2) >= 226) & (np.ptp(im, 2) < 14)).astype(np.uint8), connectivity=4); arriba = int(900 * e)
+for i in range(1, n):
+    if st[i, 4] > 12 and (st[i, 4] > 3000 or st[i, 1] < arriba and (et[:, :][:arriba] == i).any() and st[i, 4] > 200): a[et == i] = 0
+n, et, st, _ = cv2.connectedComponentsWithStats((a > 0).astype(np.uint8), connectivity=8); a = np.where(et == 1 + st[1:, 4].argmax(), a, 0).astype(np.uint8); a = cv2.GaussianBlur(cv2.erode(a, np.ones((3, 3), np.uint8)), (3, 3), 0)
+ys, xs = np.where(a > 0); print('caja de la granja', [round(v / e) for v in (xs.min(), ys.min(), np.ptp(xs) + 1, np.ptp(ys) + 1)]); guarda(im, a, 'granja', ancho=1300, q=78)
+im = cv2.imread(f'{D}/super-gente.jpg'); e = im.shape[1] / 2000
+for f, s in enumerate('mh'):
+    for x0, x1, n in [(1330, 1680, 'saco'), (1680, 2000, 'cubeta')]: q = im[int(333 * f * e):int(333 * (f + 1) * e), int(x0 * e):int(x1 * e)].copy(); guarda(q, persona(q), s + 'g' + n, alto=230)

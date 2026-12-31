@@ -2,7 +2,7 @@ import { camino, Escena, type Quien } from '../src/ui/andar'
 import * as LU from '../src/ui/lugares'
 import { pisos, reparteOficina } from '../src/ui/Oficina'
 import { compradores, reparte, reparteSuper } from '../src/ui/Interior'
-import { marcha, reparteCedis, reparteFabrica } from '../src/ui/Planta'
+import { marcha, reparteCedis, reparteFabrica, reparteGranja, reparteTaller } from '../src/ui/Planta'
 import { guia } from '../src/ui/guia'
 import * as CL from '../src/motor/clase'
 import { ancho, codigos, renglones } from '../src/ui/pdf'
@@ -696,7 +696,7 @@ describe('la tienda por dentro', () => {
     expect(r[0].img).toBe('hmanda'); expect(r.filter(x => x.papel === 'quieto').length).toBe(1); expect(r.length).toBe(8); expect(reparte(l.slice(1, 5)).map(x => x.img).filter((x, i, a) => a.indexOf(x) !== i)).toEqual([])
   })
   it('todos los puntos se conectan, y la gente camina sin salirse del piso', () => {
-    for (const [lugar, base] of [[LU.TIENDA, 1691], [LU.GERENCIAS, 1631], [LU.DIRECCION, 1600], [LU.CEDIS, 1639], [LU.SUPERMERCADO, 1586], ...Object.values(LU.FABRICA).map(l => [l, 1639] as const)] as const) {
+    for (const [lugar, base] of [[LU.TIENDA, 1691], [LU.GERENCIAS, 1631], [LU.DIRECCION, 1600], [LU.CEDIS, 1639], [LU.SUPERMERCADO, 1586], [LU.GRANJA, 1690], ...Object.values(LU.TALLER).map(l => [l, 1691] as const), ...Object.values(LU.FABRICA).map(l => [l, 1639] as const)] as const) {
       const ns = Object.keys(lugar.nodos); for (const a of ns) for (const b of ns) expect(camino(lugar, a, b).at(-1)).toBe(b)
       for (const m of Object.values(lugar.metas)) for (const [n] of m) expect(lugar.nodos[n]).toBeTruthy()
       const papeles = Object.keys(lugar.metas), l: Quien[] = [{ id: 'fijo', papel: 'quieto', mira: 1, en: LU.COBRA }, ...papeles.map((papel, i) => ({ id: 'p' + i, papel, mira: 1 as const })), ...(lugar === LU.DIRECCION ? LU.DESPACHOS.map((d, i) => ({ id: 'd' + i, papel: 'dirige', mira: 1 as const, ...d })) : [])], s = new Escena(lugar); s.pon(l)
@@ -704,7 +704,7 @@ describe('la tienda por dentro', () => {
       for (let i = 0; i < 6000; i++) { const antes = new Map([...s.actores].map(([k, a]) => [k, [a.x, a.y]])); s.avanza(l, 0.05); let paseo = 0
         for (const [k, a] of s.actores) { const [x, y] = antes.get(k)!, d = Math.hypot(a.x - x, a.y - y); if (a.ve > 0) peor = Math.max(peor, d); pasos[k] = (pasos[k] ?? 0) + d; if (!a.ve) salio.add(k); if (k[0] === 'd' && !a.sentado) paseo++; bajo = Math.max(bajo, a.y - (base - 25 - Math.abs(a.x - 966) * 0.56)) }
         expect(paseo).toBeLessThanOrEqual(3) }
-      expect(peor).toBeLessThan(8); expect(bajo).toBeLessThan(0); expect(pasos.fijo).toBe(0); for (const k in pasos) if (k !== 'fijo') expect(pasos[k], k).toBeGreaterThan(500); if (lugar === LU.TIENDA || lugar === LU.SUPERMERCADO) expect(salio.size).toBe(lugar === LU.TIENDA ? 1 : 2)
+      expect(peor).toBeLessThan(8); expect(bajo).toBeLessThan(0); expect(pasos.fijo).toBe(0); for (const k in pasos) if (k !== 'fijo') expect(pasos[k], k).toBeGreaterThan(500); expect([...salio].filter(k => k[0] === 'p').length).toBe(lugar === LU.SUPERMERCADO ? 2 : lugar.metas.cliente ? 1 : 0)
     }
   })
   it('en el supermercado se paga solo en cajas atendidas, y nadie sale repetido', () => {
@@ -715,6 +715,13 @@ describe('la tienda por dentro', () => {
     const q: Quien[] = [...reparteSuper(l.slice(1, 2)).gente, ...compradores({ id: 1 } as M.Empresa, 16)], s = new Escena(LU.SUPERMERCADO); s.pon(q)
     const van = new Set<string>(); for (let i = 0; i < 6000; i++) { s.avanza(q, 0.05); for (const [k, a] of s.actores) if (i > 3000 && !k.startsWith('bolsas') && a.meta?.startsWith('caja')) van.add(a.meta) }
     expect([...van]).toEqual(['caja1'])
+  })
+  it('en el taller y la granja cada quien tiene su lugar', () => {
+    const l = Array.from({ length: 12 }, (_, i) => ({ id: i, nombre: i % 2 ? 'Rosa Uc' : 'Noé Uc', oficio: i ? 'obrero' : 'encargado' }) as R.Empleado)
+    for (const pan of [true, false]) for (const falla of [true, false]) { const { gente, fuera } = reparteTaller(l, pan, falla), f = gente.filter(p => p.papel === 'quieto').map(p => String(p.en))
+      expect(gente.length + fuera).toBe(12); expect(new Set(f).size).toBe(f.length); expect(gente.some(p => p.img.includes('manto'))).toBe(falla); for (const p of gente) if (p.papel !== 'quieto') expect(LU.TALLER.pan.metas[p.papel]).toBeTruthy() }
+    expect(reparteTaller(l.slice(1, 2), true, true).gente[0].img).toContain('manto')
+    const r = reparteGranja(l); expect(r.gente.length + r.fuera).toBe(12); for (const p of r.gente) expect(LU.GRANJA.metas[p.papel]).toBeTruthy()
   })
   it('la fábrica muestra lo que pasa: produce, se descompone o se queda sin materia prima', () => {
     for (const [p, giro] of [['pan', 'pan'], ['botanas', 'botanas'], ['tortilla', 'masa'], ['queso', 'lacteos'], ['salsa', 'salsas'], ['camiseta', 'ropa'], ['jeans', 'ropa']]) {

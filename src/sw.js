@@ -11,7 +11,7 @@ self.addEventListener('message', e => {
 /** Con internet se abre la versión más nueva; sin internet, lenta o con el sitio caído, la guardada. */
 async function pagina(e) {
   const c = await caches.open(JUEGO), copia = await c.match('./')
-  const red = fetch(e.request).then(async r => { if (r.ok && !r.redirected) await c.put('./', r.clone()); return r })
+  const red = fetch(e.request.url, { cache: 'no-cache' }).then(async r => { if (r.ok && !r.redirected) await c.put('./', r.clone()); return r })
   if (!copia) return red
   e.waitUntil(red.catch(() => {}))
   const r = await Promise.race([red.catch(() => null), new Promise(s => setTimeout(s, 4000, null))])

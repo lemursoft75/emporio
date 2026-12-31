@@ -3,7 +3,7 @@ import { Capacitor } from '@capacitor/core'
 
 /** Instalar desde el navegador y abrir sin conexión. Solo en la web propia: ni en el visor de Claude ni en la app de Android. */
 interface Aviso extends Event { prompt: () => Promise<void>; userChoice: Promise<{ outcome: string }> }
-const propia = import.meta.env.PROD && window.self === window.top && isSecureContext && 'serviceWorker' in navigator && !Capacitor.isNativePlatform()
+export const propia = import.meta.env.PROD && window.self === window.top && isSecureContext && 'serviceWorker' in navigator && !Capacitor.isNativePlatform()
 const instalada = matchMedia('(display-mode: standalone)').matches || (navigator as { standalone?: boolean }).standalone === true
 const iphone = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)
 let aviso: Aviso | null = null, lista = false

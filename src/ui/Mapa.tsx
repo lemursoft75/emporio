@@ -62,18 +62,9 @@ function cedis(c: C, x: number, y: number) {
   for (const t of [0.2, 0.5, 0.8]) { const X = x + a * t, Y = y - 4 + b * (1 - t); poli(c, '#3a4468', X - 4, Y + 1.8, X + 4, Y - 1.8, X + 4, Y - 13.8, X - 4, Y - 10.2) }
   for (const [dx, dy, col] of [[12, 13, '#2436a8'], [27, 6, '#f7c948']] as [number, number, string][]) { caja(c, x + dx, y + dy, 0.15, 9, '#ffffff'); caja(c, x + dx + 5, y + dy + 2.5, 0.09, 6, col) }
 }
-/** Torre de cristal con el color de la compañía. */
-function oficina(c: C, x: number, y: number) {
-  caja(c, x, y, 0.8, 7, '#d8dce8'); caja(c, x, y - 7, 0.6, 58, '#5c8fd6', '#dfe6f2')
-  const a = A * 0.6, b = B * 0.6; c.strokeStyle = 'rgba(255,255,255,.6)'; c.lineWidth = 1.2; c.beginPath()
-  for (let h = 9; h < 58; h += 9) { c.moveTo(x - a, y - 7 - h); c.lineTo(x, y + b - 7 - h); c.lineTo(x + a, y - 7 - h) }
-  for (const t of [1 / 3, 2 / 3]) for (const s of [-1, 1]) { c.moveTo(x + s * a * t, y - 7 + b * (1 - t)); c.lineTo(x + s * a * t, y - 65 + b * (1 - t)) }
-  c.stroke(); caja(c, x, y - 65, 0.28, 7, '#e5246f')
-}
-const alto = (e: Empresa) => e.tipo === 'cedis' ? 48 : e.tipo === 'oficina' ? 92 : altoDe(local(e), 2 * A * KE)
+const alto = (e: Empresa) => e.tipo === 'cedis' ? 48 : altoDe(local(e), 2 * A * KE)
 function empresa(c: C, x: number, y: number, e: Empresa) {
   if (e.tipo === 'cedis') return cedis(c, x, y)
-  if (e.tipo === 'oficina') return oficina(c, x, y)
   sprite(c, local(e), x, y, KE)
   if (e.tipo === 'fabrica') { c.fillStyle = 'rgba(245,245,248,.7)'; for (const [dx, dy, r] of [[-10, -57, 3], [0, -62, 4], [6, -70, 6]]) { c.beginPath(); c.arc(x + dx, y + dy, r, 0, 7); c.fill() } }
 }

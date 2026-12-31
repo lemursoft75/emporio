@@ -1,5 +1,5 @@
 // Deja Emporio guardado en el dispositivo para abrirlo sin conexión. `vite.config.ts` pone las versiones y lo copia a dist.
-const JUEGO = 'emporio-juego-39e6c6c9d6', MEDIOS = 'emporio-medios-05fb95dd7a'
+const JUEGO = 'emporio-juego-4f1b5e9e74', MEDIOS = 'emporio-medios-05fb95dd7a'
 const BASE = ['./', './manifest.webmanifest', './icono-192.png', './icono-512.png', './icono-mascara.png', './apple-touch-icon.png'], GRANDES = ['./musica.mp3', './inicio.mp4']
 self.addEventListener('install', e => { self.skipWaiting(); e.waitUntil(caches.open(JUEGO).then(c => c.addAll(BASE.map(u => new Request(u, { cache: 'no-cache' }))))) })
 self.addEventListener('activate', e => e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k.startsWith('emporio-') && k !== JUEGO && k !== MEDIOS).map(k => caches.delete(k)))).then(() => self.clients.claim())))
@@ -11,7 +11,7 @@ self.addEventListener('message', e => {
 /** Con internet se abre la versión más nueva; sin internet, lenta o con el sitio caído, la guardada. */
 async function pagina(e) {
   const c = await caches.open(JUEGO), copia = await c.match('./')
-  const red = fetch(e.request).then(async r => { if (r.ok && !r.redirected) await c.put('./', r.clone()); return r })
+  const red = fetch(e.request.url, { cache: 'no-cache' }).then(async r => { if (r.ok && !r.redirected) await c.put('./', r.clone()); return r })
   if (!copia) return red
   e.waitUntil(red.catch(() => {}))
   const r = await Promise.race([red.catch(() => null), new Promise(s => setTimeout(s, 4000, null))])

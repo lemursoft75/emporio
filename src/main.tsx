@@ -20,6 +20,7 @@ import { Consejos, Tablero, type Fallo } from './ui/Asesor'
 import { MODOS, consejos, tocaConsejo, type Consejo, type Destino, type Modo } from './motor/asesor'
 import { Ciudades, Empresas, Finanzas, Mercado, Objetivos, Plaza, Terreno, VistaEmpresa } from './ui/Paneles'
 import { Exportar, Importar } from './ui/Copia'
+import { Instalar } from './ui/Instalar'
 import { borrar, borrarVieja, cargar, corta, guardar, hayVieja, pct, plata } from './ui/util'
 
 type Vista = null | 'plaza' | 'equipo' | 'empresas' | 'mercado' | 'finanzas' | 'objetivos' | { x: number; y: number; ini?: { tipo: Tipo; ps: string[] } } | { id: number }
@@ -45,6 +46,7 @@ function Inicio({ jugar, verIntro }: { jugar: (g: Estado, nueva?: boolean) => vo
       {previa && <button type="button" className="principal" onClick={() => jugar(previa)}>Continuar con {previa.co[0].nombre}<small>{CIUDADES.find(c => c.id === previa.sede)?.nombre}, {M.fecha(previa.dia)}</small></button>}
       {previa && <button type="button" className="suave" onClick={() => setCopia('sale')}>Exportar esta partida</button>}
       <button type="button" className="suave" onClick={() => setCopia('entra')}>Importar una partida</button>
+      <Instalar />
       {previa && <button type="button" className="suave" onClick={() => setAsk('borrar')}>Eliminar esta partida</button>}
       {vieja && <p className="nota">Tienes una partida de la versión anterior. Las reglas cambiaron por completo y no se puede continuar. <button type="button" className="enlace" onClick={() => { borrarVieja(); setVieja(false) }}>Borrarla</button></p>}
       <label htmlFor="director">Tu nombre, como director general</label><input id="director" className="campo" maxLength={26} placeholder="Escribe tu nombre" autoComplete="off" value={dir} onChange={e => setDir(e.target.value)} />

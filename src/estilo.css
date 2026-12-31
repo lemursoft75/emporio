@@ -176,3 +176,4 @@ header{position:relative}header .logo{margin-left:-10px}
 .via{border:1px solid var(--raya);border-radius:12px;padding:12px;margin:10px 0}.via h4{margin:0 0 4px}.via button{width:100%}
 .velo>.copia{width:100%;max-height:100%;overflow-y:auto}.copia>button,.copia>.subir{width:100%;margin-top:8px}.copia .subir span{display:block;text-align:center}.copia textarea{width:100%;font:13px/1.4 monospace;padding:10px;border:1px solid var(--raya);border-radius:10px;resize:none;word-break:break-all}.copia label[for]{display:block;margin:14px 0 6px;font-weight:650}
 .velo .nota{color:var(--gris)}.copia .subir span{display:flex;align-items:center;justify-content:center}button.peligro:hover:not(:disabled){background:var(--mal);color:#fff}
+.suave+.nota{margin-top:10px}

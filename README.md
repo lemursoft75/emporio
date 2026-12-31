@@ -44,3 +44,7 @@ Una partida incluye las cuatro ciudades. `Estado.ciudad` es la que está en uso 
 ## Estrés y jerarquía
 
 `src/motor/estres.ts` calcula el estrés del dueño, la dirección, las gerencias, las jefaturas y los supervisores: de dónde viene, qué provoca arriba de 85 % y de 95 %, y qué salidas hay. Los puestos de apoyo son `ger:<departamento>` y `jef:<departamento>`; `dg` es la Dirección General, que se abre al llegar a la presidencia (10 tiendas o 3 fábricas).
+
+## Instalar y jugar sin conexión
+
+En una web propia (Netlify, por ejemplo) el juego se instala desde el navegador y abre sin internet. `src/sw.js` guarda los archivos, `src/ui/Instalar.tsx` pone el botón y `vite.config.ts` cambia la versión en cada compilación. Hay que subir **toda** la carpeta `dist`. En el visor de Claude y en la app de Android se desactiva solo. Íconos: `arte/icono.py`.

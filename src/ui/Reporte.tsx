@@ -2,11 +2,11 @@ import { useEffect, useState } from 'react'
 import type { Estado } from '../motor/motor'
 import { modoBajar, type Bajar } from './Copia'
 import { hayReporte, nombreReporte, reporte, type Alumno } from './hojas'
+import { cargarDatos, guardarDatos } from './util'
 
-const K = 'emporio.alumno', VACIO: Alumno = { nombre: '', grupo: '', materia: '', texto: '' }
 /** La reflexión se conserva al cerrar la ventana, mientras el juego siga abierto. */
 let borrador = ''
-const lee = (): Alumno => { try { const a = JSON.parse(localStorage.getItem(K) ?? '{}'), s = (v: unknown) => (typeof v === 'string' ? v : ''); return { nombre: s(a.nombre), grupo: s(a.grupo), materia: s(a.materia), texto: borrador } } catch { return VACIO } }
+const lee = (): Alumno => ({ ...cargarDatos(), texto: borrador })
 const archivo = (n: string, t: string) => new File([t], n, { type: 'application/pdf' })
 const sePuede = () => { try { return !!navigator.canShare?.({ files: [archivo('a.pdf', '%PDF-1.4')] }) } catch { return false } }
 
@@ -14,7 +14,7 @@ export function Reporte({ g, cerrar }: { g: Estado; cerrar: () => void }) {
   const [a, setA] = useState(lee), [bajar, setBajar] = useState<Bajar | null>(null), [listo, setListo] = useState(false), [comparte] = useState(sePuede), [msg, setMsg] = useState(''), [mal, setMal] = useState('')
   useEffect(() => { let vivo = true; modoBajar().then(b => { if (vivo) { setBajar(() => b); setListo(true) } }); return () => { vivo = false } }, [])
   const pon = (k: keyof Alumno) => (e: { target: { value: string } }) => { if (k === 'texto') borrador = e.target.value; setA({ ...a, [k]: e.target.value }) }, hay = hayReporte(g), movil = comparte && matchMedia('(pointer:coarse)').matches
-  const hacer = () => { setMsg(''); setMal(''); try { localStorage.setItem(K, JSON.stringify({ nombre: a.nombre, grupo: a.grupo, materia: a.materia })) } catch { /* sin espacio: el reporte sale igual */ } return reporte(g, a, new Date()) }
+  const hacer = () => { setMsg(''); setMal(''); guardarDatos({ nombre: a.nombre, grupo: a.grupo, materia: a.materia }); return reporte(g, a, new Date()) }
   const guardar = async () => { try { await bajar!(nombreReporte(g), hacer(), 'application/pdf'); setMsg('Listo. Busca el PDF en tus descargas.') } catch (e) { if ((e as { code?: string }).code !== 'declined') setMal('No se pudo guardar el PDF aquí.') } }
   const compartir = async () => { try { await navigator.share({ files: [archivo(nombreReporte(g), hacer())] }); setMsg('Listo.') } catch (e) { if ((e as Error).name !== 'AbortError') setMal('No se pudo compartir. Prueba con «Guardar PDF».') } }
   const bs = [comparte && <button key="c" className={movil ? 'principal' : ''} onClick={compartir}>Compartir o guardar en Archivos</button>, bajar && <button key="g" className={movil ? '' : 'principal'} onClick={guardar}>Guardar PDF</button>]

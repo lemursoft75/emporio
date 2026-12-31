@@ -1,3 +1,4 @@
+import * as CL from '../src/motor/clase'
 import { ancho, codigos, renglones } from '../src/ui/pdf'
 import { claveDe, hayReporte, reporte } from '../src/ui/hojas'
 import * as BI from '../src/motor/bitacora'
@@ -639,5 +640,29 @@ describe('reporte escolar', () => {
     const n = g.bitacora!.d.length; for (let i = 0; i < 4; i++) M.rival(g, 1); expect(g.bitacora!.d).toHaveLength(n)
     correr(g, 300); BI.anotar(g, 'Finanzas', 'x', 1, () => 'x'); const d = g.bitacora!.d.at(-1)!; expect(BI.efecto(g, d)).toBeNull(); correr(g, 120); const f = BI.efecto(g, d)!, h = g.co[0].hist; expect(f.antes).toBeCloseTo((h[7].neta + h[8].neta + h[9].neta) / 3, 4); expect(f.despues).toBeCloseTo((h[11].neta + h[12].neta + h[13].neta) / 3, 4)
     for (let i = 0; i < 900; i++) BI.anotar(g, 'Precios', 'p' + i, 1, () => 'p'); expect(g.bitacora!.d.length).toBeLessThanOrEqual(400); expect(g.bitacora!.d[0].ramo).toBe('Crecimiento'); expect(BI.clave(g, 24)).toHaveLength(24); cuadra(g)
+  })
+})
+describe('modo de clase', () => {
+  const act: CL.Actividad = { s: 12345, ci: 'cancun', propio: 0.5, meses: 12, modo: 'avanzado', titulo: 'Práctica 1: «equilibrio» 😀', nota: 'Entrega el lunes.\nTrae tu PDF.' }
+  const juega = (alumno: string, a = act) => { const g = CL.empezar(a, 'E', 'D', 0, 1, alumno); for (let d = 0; d < a.meses * 30 + 40; d++) { if (d % 15 === 0) administrar(g, false, true); M.dia(g); C.atender(g) } return g }
+  it('el código va y vuelve, también dentro de un mensaje, y rechaza lo dañado', () => {
+    const c = CL.codigo(act); expect(CL.leer(c)).toEqual(act); expect(CL.leer(`Hola:\nhttps://x.mx/#clase=${c}\nSuerte`)).toEqual(act); expect(CL.leer(c.slice(0, 30) + '\n' + c.slice(30))).toEqual(act)
+    expect(CL.leer(c.slice(0, -1) + (c.endsWith('A') ? 'B' : 'A'))).toBeNull(); expect(CL.leer(c.replace('.W', '.X'))).toBeNull(); expect(CL.leer('')).toBeNull(); expect(CL.leer(CL.codigo({ ...act, ci: 'marte' }))).toBeNull(); expect(CL.leer(CL.codigo({ ...act, meses: 7 }))).toBeNull()
+  })
+  it('todos tienen la misma inflación y los mismos sucesos, jueguen como jueguen', () => {
+    const largo = { ...act, meses: 24 }, p = CL.empezar(largo, 'E', 'D', 0, 1, 'p'), q = CL.empezar(largo, 'E', 'D', 0, 1, 'q'); let v = 0; expect(p.mapa).toEqual(q.mapa)
+    const suc = (g: M.Estado) => M.en(g, g.sede, () => g.ev.filter(e => e.tipo !== 'desastre'))
+    for (let d = 0; d < 720; d++) { if (d % 15 === 0) administrar(p, false, true); M.dia(p); C.atender(p); if (p.fin || q.fin) break; M.dia(q); if (p.dia % 30 === 0) { expect(p.pl).toBe(q.pl); expect(suc(p)).toEqual(suc(q)); v += suc(p).length } }
+    expect(p.dia).toBeGreaterThan(300); expect(v).toBeGreaterThan(0); cuadra(p); expect(CL.empezar({ ...largo, s: 9 }, 'E', 'D', 0, 1, 'a').mapa).not.toEqual(p.mapa)
+  })
+  it('termina a tiempo, se congela, y cada alumno tiene su propia clave', () => {
+    const a = juega('a'), b = juega('b'); expect(a.clase!.fin).toBe('tiempo'); expect(a.dia).toBe(360); expect(a.modo).toBe('avanzado'); expect(a.rango).toBeUndefined(); expect(claveDe(a)).not.toBe(claveDe(b)); M.dia(a); expect(a.dia).toBe(360); expect(reporte(a, { nombre: 'A', grupo: '', materia: '', texto: '' }, new Date())).toContain('(Intento)')
+    const g = CL.empezar(act, 'E', 'D', 0, 1, 'c'); g.co[0].caja = -1e9; for (let i = 0; i < 70; i++) M.dia(g); expect(g.clase!.fin).toBe('quiebra')
+  })
+  it('los resultados van y vuelven, se juntan sin repetir y avisan de copias', () => {
+    const g = juega('a'), r = CL.resultado(g, 'Ana Ñu'), c = CL.codigoResultado(r); expect(Math.abs(r.patrimonio - r.puso - r.utilidad)).toBeLessThan(5)
+    const mala = c.slice(0, -4) + (c.endsWith('AAAA') ? 'BBBB' : 'AAAA'), x = CL.leerResultados(`Resultado de Ana:\n${c}\n\nOtro ${mala} y ${CL.codigoResultado({ ...r, nombre: 'Beto' })}`); expect(x.bien[0]).toEqual(r); expect(x.bien).toHaveLength(2); expect(x.mal).toBe(1); expect(CL.repetida(x.bien[0], x.bien)!.nombre).toBe('Beto')
+    expect(CL.juntar(x.bien, [{ ...r, mes: 3 }])).toHaveLength(2); expect(CL.juntar([{ ...r, mes: 3 }], [r])[0].mes).toBe(r.mes); expect(CL.mediana([5, 1, 3, 100])).toBe(4)
+    expect(CL.tabla([{ ...r, nombre: '=HYPERLINK("x")', empresa: 'A, "B"' }], ',').split('\r\n')[1].startsWith(`"'=HYPERLINK(""x"")","A, ""B"""`)).toBe(true)
   })
 })

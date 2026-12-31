@@ -7,6 +7,7 @@ import * as INC from './incidentes'
 import * as EST from './estres'
 import * as CAM from './campana'
 import * as RAN from './rangos'
+import * as CLA from './clase'
 import * as SOC from './socios'
 import * as COR from './corporativo'
 import * as BOL from './bolsa'
@@ -68,6 +69,7 @@ export interface Estado {
   /** merma del mes en curso, en pesos */ merma: number
   fin: null | 'quiebra'; gano: boolean
   /** rango más alto del juego libre */ rango?: number
+  /** solo en actividades de clase */ clase?: CLA.EnClase
   /** solo en partidas de la campaña */ mision?: CAM.EnMision
   rh: RH.Equipo
   soc: SOC.Sociedad
@@ -598,7 +600,7 @@ function publicidad(g: Estado) {
 
 // ---------- Un día ----------
 export function dia(g: Estado) {
-  if (g.fin || g.mision?.fin) return
+  if (g.fin || g.mision?.fin || g.clase?.fin) return
   g.dia++
   for (const e of g.emp) for (const u of e.u) if (u) u.hoy = 0
   enTodas(g, () => operar(g)); enTodas(g, () => mercado(g)); publicidad(g)
@@ -618,7 +620,7 @@ export function dia(g: Estado) {
       if (c.rojo >= 60) { g.fin = 'quiebra'; avisar(g, 'Quiebra: 60 días con la caja en negativo.', 'mal') }
     }
   }
-  CAM.revisar(g)
+  CAM.revisar(g); CLA.revisar(g)
 }
 /** Producción, compras y gastos del día en la ciudad en uso. */
 function operar(g: Estado) {
@@ -688,7 +690,7 @@ function cierreMes(g: Estado) {
     c.retenidas += n; c.l = libro0(); c.capexMes = c.deudaMes = c.socioMes = 0; c.cajaIni = b.caja; c.invIni = b.inv
   }
   g.merma = 0
-  const f = Math.max(0.998, 1 + (ci.inflacion / 12) * (0.5 + azar(g))); g.pl *= f
+  const f = Math.max(0.998, 1 + (ci.inflacion / 12) * (0.5 + CLA.comun(g, 0, () => azar(g)))); g.pl *= f
   for (const e of g.emp) for (const u of e.u) if (u) {
     if (u.t === 'venta' && u.modo === 'inflacion') u.precio *= f
     if (u.t === 'publicidad') u.gasto *= f
@@ -696,8 +698,8 @@ function cierreMes(g: Estado) {
   RH.abrirPuestos(g); RH.cierre(g, f)
   if (g.dia % 360 === 0) SOC.repartir(g)
   BOL.cierre(g)
-  if (azar(g) < 0.22) suceso(g)
-  enTodas(g, () => { clima(g); if (g.dia % 60 === 0) rival(g, 1) })
+  CLA.comun(g, 1, () => { if (azar(g) < 0.22) suceso(g) })
+  enTodas(g, () => CLA.comun(g, 2 + D.CIUDADES.findIndex(c => c.id === g.ciudad), () => { clima(g); if (g.dia % 60 === 0) rival(g, 1) }))
 }
 /** Huracanes e inundaciones, y aviso antes de la temporada baja. */
 function clima(g: Estado) {
@@ -724,7 +726,7 @@ function suceso(g: Estado) {
     avisar(g, sube ? `Mala cosecha: importar ${p.nombre.toLowerCase()} cuesta 45 % más por 3 meses.` : `Cosecha récord: importar ${p.nombre.toLowerCase()} cuesta 25 % menos por 3 meses.`, 'info')
   } else {
     const p = elegir(g, D.CONSUMO), sube = azar(g) < 0.6
-    const donde = g.abiertas.length > 1 ? elegir(g, g.abiertas) : g.sede, pre = en(g, donde, () => { g.ev.push({ tipo: 'dem', p: p.id, m: sube ? 1.4 : 0.75, fin: g.dia + 90 }); return lugar(g) })
+    const donde = g.abiertas.length > 1 && !g.clase ? elegir(g, g.abiertas) : g.sede, pre = en(g, donde, () => { g.ev.push({ tipo: 'dem', p: p.id, m: sube ? 1.4 : 0.75, fin: g.dia + 90 }); return lugar(g) })
     avisar(g, pre + (sube ? `Está de moda: la demanda de ${p.nombre.toLowerCase()} sube 40 % por 3 meses.` : `Baja la demanda de ${p.nombre.toLowerCase()}: 25 % menos por 3 meses.`), 'info')
   }
 }

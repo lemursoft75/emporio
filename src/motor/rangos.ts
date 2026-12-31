@@ -11,7 +11,7 @@ export const patrimonioReal = (g: Estado) => M.balance(g, 0).patrimonio / g.pl
 export const rangoDe = (v: number) => RANGOS.reduce((a, r, i) => (v >= r.desde ? i : a), 0)
 /** El rango más alto alcanzado se conserva aunque después baje el patrimonio. */
 export function revisar(g: Estado) {
-  if (g.mision) return
+  if (g.mision || g.clase) return
   const n = rangoDe(patrimonioReal(g)); if (g.rango === undefined) { g.rango = n; return }
   if (n > g.rango) { g.rango = n; M.avisar(g, `Subiste de rango: ahora eres ${RANGOS[n].nombre}.`, 'bien') }
 }
@@ -28,7 +28,7 @@ export function medir(g: Estado): Record<Clave, number> {
 }
 /** Une las marcas guardadas con las de esta partida. Las misiones no cuentan. */
 export function superar(r: Records, g: Estado): Records {
-  if (g.mision) return r
+  if (g.mision || g.clase) return r
   const m = medir(g), n = { ...r }
   for (const { id } of RECORDS) if (m[id] > (n[id]?.v ?? 0)) n[id] = { v: m[id], quien: g.co[0].nombre }
   return n

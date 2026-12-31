@@ -6,6 +6,7 @@ import { modoDe } from '../motor/asesor'
 import { clave, efecto, pesos } from '../motor/bitacora'
 import { flujo, GLOSARIO, porque, razones, resultados, situacion, sumar, type Renglon } from '../motor/estudio'
 import * as B from '../motor/bolsa'
+import { claveAlumno, duracion } from '../motor/clase'
 import { ancho, CARTA, Pdf, renglones, type Color, type Letra } from './pdf'
 
 export interface Alumno { nombre: string; grupo: string; materia: string; texto: string }
@@ -15,7 +16,7 @@ export const TOPE_DECISIONES = 24
 const pc = (v: number, d = 1) => (Math.round(v * 100 * 10 ** d) / 10 ** d + 0).toLocaleString('es-MX', { maximumFractionDigits: d }) + ' %'
 export const compacta = (v: number) => { const a = Math.abs(v), s = v < 0 ? '-$' : '$', f = (x: number) => x.toLocaleString('es-MX', { maximumFractionDigits: x < 10 ? 1 : 0 }); return a >= 999_500 ? `${s}${f(a / 1e6)} M` : a >= 1000 ? `${s}${f(a / 1000)} mil` : `${s}${Math.round(a)}` }
 /** Identifica la partida: dos reportes de la misma partida la comparten. */
-export const claveDe = (g: Estado) => { let h = 2166136261; for (const c of [g.sede, g.mision?.id ?? 'libre', ...M.en(g, g.sede, () => g.mapa).map(q => q.t[0] + q.h.toFixed(2))].join()) h = Math.imul(h ^ c.charCodeAt(0), 16777619); return (h >>> 0).toString(36).toUpperCase().padStart(7, '0') }
+export const claveDe = (g: Estado) => { if (g.clase) return claveAlumno(g); let h = 2166136261; for (const c of [g.sede, g.mision?.id ?? 'libre', ...M.en(g, g.sede, () => g.mapa).map(q => q.t[0] + q.h.toFixed(2))].join()) h = Math.imul(h ^ c.charCodeAt(0), 16777619); return (h >>> 0).toString(36).toUpperCase().padStart(7, '0') }
 export const nombreReporte = (g: Estado) => `reporte-${g.co[0].nombre.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-zA-Z0-9]+/g, '-').replace(/^-|-$/g, '').toLowerCase() || 'emporio'}.pdf`
 /** Hay algo que reportar: al menos un mes cerrado con ventas. */
 export const hayReporte = (g: Estado) => g.co[0].hist.some(m => m.l.ventas > 0)
@@ -41,7 +42,7 @@ export function reporte(g: Estado, a: Alumno, hoy: Date): string {
   // ---------- Portada ----------
   pdf.caja(0, 0, CARTA.w, 92, AZUL); pdf.texto('Reporte de negocio', X, 46, { t: 24, b: true, c: [1, 1, 1] }); pdf.texto(renglones(`${c.nombre}, simulado en Emporio`, W, { t: 12 })[0], X, 68, { t: 12, c: [1, 1, 1] }); y = 108
   const n = Math.floor(g.dia / 30), datos: [string, string][] = [['Nombre', a.nombre || 'Sin nombre'], ['Grupo', a.grupo], ['Materia', a.materia], ['Fecha', hoy.toLocaleDateString('es-MX', { day: 'numeric', month: 'long', year: 'numeric' })],
-    ['Partida', m ? `Campaña, misión «${m.nombre}»` : 'Juego libre'], ['Ciudad de inicio', M.sede(g).nombre], ['Tiempo simulado', n >= 12 ? `${n >= 24 ? `${Math.floor(n / 12)} años` : '1 año'}${n % 12 ? ` y ${n % 12} ${n % 12 === 1 ? 'mes' : 'meses'}` : ''}` : `${n} ${n === 1 ? 'mes' : 'meses'}`], ['Nivel de ayuda', modoDe(g).nombre], ['Clave de partida', claveDe(g)]]
+    ['Partida', g.clase ? `Clase: ${g.clase.titulo}` : m ? `Campaña, misión «${m.nombre}»` : 'Juego libre'], ['Ciudad de inicio', M.sede(g).nombre], ['Tiempo simulado', n >= 12 ? `${n >= 24 ? `${Math.floor(n / 12)} años` : '1 año'}${n % 12 ? ` y ${n % 12} ${n % 12 === 1 ? 'mes' : 'meses'}` : ''}` : `${n} ${n === 1 ? 'mes' : 'meses'}`], ['Nivel de ayuda', modoDe(g).nombre], ['Clave de partida', claveDe(g)], ...(g.clase ? [['Actividad', g.clase.id], ['Intento', `${g.clase.intento} en este dispositivo`]] as [string, string][] : [])]
   const vis = datos.filter(d => d[1].trim()), mitad = Math.ceil(vis.length / 2), y0 = y; let fin = y
   ;[vis.slice(0, mitad), vis.slice(mitad)].forEach((l, i) => { y = y0; const x0 = X + (i * W) / 2; for (const [k, v] of l) { pdf.texto(k, x0, y + 10, { t: 9, c: GRIS }); const rs = renglones(v, W / 2 - 100, { t: 10, b: true }).slice(0, 3); for (const r of rs) { pdf.texto(r, x0 + 88, y + 10, { t: 10, b: true, c: TINTA }); y += 14 } y += 2 } fin = Math.max(fin, y) }); y = fin
 
@@ -50,6 +51,7 @@ export function reporte(g: Estado, a: Alumno, hoy: Date): string {
   cifras.forEach(([v, t, mal], i) => { const w = W / 3, x0 = X + (i % 3) * w, y1 = y + Math.floor(i / 3) * 42; pdf.caja(x0 + (i % 3 ? 3 : 0), y1, w - (i % 3 === 1 ? 6 : 3), 37, CLARO); pdf.texto(v, x0 + 11, y1 + 17, { t: 14, b: true, c: mal ? MAL : TINTA }); pdf.texto(t, x0 + 11, y1 + 30, { t: 8.5, c: GRIS }) }); y += 92
   const ciudades = g.abiertas.map(id => M.ciudadId(id).nombre), socio = B.parteSocio(g), pub = B.partePublico(g)
   parrafo(`${c.nombre} opera en ${ciudades.length > 1 ? ciudades.slice(0, -1).join(', ') + ' y ' + ciudades.at(-1) : ciudades[0]}. ${neta12 >= 0 ? `Por cada $100 que vendió, le quedaron ${pesos(S12.l.ventas > 0 ? (neta12 / S12.l.ventas) * 100 : 0)} de utilidad.` : `Perdió ${pesos(-neta12)} en el periodo.`}${socio || pub ? ` El dueño conserva ${pc(B.parteTuya(g), 0)} de la compañía${socio ? `, un socio tiene ${pc(socio, 0)}` : ''}${pub ? `${socio ? ' y' : ','} el público inversionista tiene ${pc(pub, 0)}` : ''}.` : ''}${g.fin ? ' La compañía quebró: pasó 60 días con la caja en negativo.' : ''}`)
+  if (g.clase) parrafo(`Actividad de clase con límite de ${duracion(g.clase.meses)}. ${g.clase.fin === 'tiempo' ? 'Se completó.' : g.clase.fin ? 'Terminó antes, por quiebra.' : 'Sigue en curso.'}${g.clase.nota ? ` Instrucciones: ${g.clase.nota}` : ''}`)
   if (m) { const e = g.mision!; parrafo(`Misión: ${m.meta} Límite: ${m.limite} meses. ${e.fin === 'bien' ? `Se cumplió, con ${e.estrellas?.filter(Boolean).length ?? 0} de 3 estrellas.` : e.fin === 'mal' ? `No se logró. ${e.motivo ?? ''}` : 'Sigue en curso.'}`); if (e.fin === 'bien') parrafo(`Concepto practicado: ${GLOSARIO[m.tema].nombre.toLowerCase()}. ${m.leccion(g)}`) }
 
   // ---------- 2. Evolución ----------

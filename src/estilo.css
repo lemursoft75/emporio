@@ -201,3 +201,8 @@ header{position:relative}header .logo{margin-left:-10px}
 .consejos .resumen{background:var(--claro);border:0;border-radius:12px;padding:12px;margin-bottom:10px}
 .copia .final{display:block;width:100%;aspect-ratio:4/3;object-fit:cover;border-radius:12px;margin-bottom:14px}
 .velo .ancho{width:100%;margin-top:8px}.copia input.campo{width:100%}.copia .dos-campos{display:grid;grid-template-columns:1fr 1fr;gap:10px}.copia textarea.libre{font:inherit}
+.seg.tres button{padding:8px 6px}@media(max-width:400px){.seg.tres small{font-size:12px}}
+.act{background:var(--claro);color:var(--noche);border-radius:12px;padding:12px;margin:8px 0}.act b,.act small{display:block}.act p{margin:8px 0 0}.act button{margin-top:8px}.act button.enlace{color:var(--azul)}
+.inicio fieldset textarea{width:100%;border-radius:10px;border:0;padding:10px;font:14px/1.4 ui-monospace,monospace;color:var(--noche)}.inicio fieldset>label{display:block;margin-bottom:6px}.inicio .aviso-mal{background:#fff;color:var(--mal);border-radius:10px;padding:8px 10px}.inicio fieldset>button.suave{width:100%}
+.velo>.aula{max-width:560px}.aula form>label,.aula>label{display:block;font-weight:650;margin:12px 0 4px}.aula select{width:100%;min-height:46px;background:#fff}.aula button:not(.seg button):not(.fila button){width:100%;margin-top:8px}.aula details{margin-top:14px}
+.grupo{padding:0;margin:12px 0;list-style:none;counter-reset:g}.grupo li{counter-increment:g;border-bottom:1px solid var(--raya);padding:9px 0}.grupo li>div{display:flex;justify-content:space-between;gap:10px}.grupo li b:before{content:counter(g) ". ";color:var(--gris)}.grupo small{display:block;color:var(--gris)}.grupo small.mal{color:var(--mal)}

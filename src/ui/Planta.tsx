@@ -64,6 +64,8 @@ function Banda({ l, p, insumo, sola, paso }: { l: Lugar; p: string; insumo?: str
   return <>{TRAMOS.flatMap(([a, b, z], i) => (i === 0 && sola ? [] : [0, 1].map(k => <span key={`${i}${k}`} className={`bulto ${paso}`} aria-hidden="true" style={{ left: `${((a[0] - x0) / w) * 100}%`, top: `${((a[1] - y0) / h) * 100}%`, zIndex: z, width: u(50), '--x': u(b[0] - a[0]), '--y': u(b[1] - a[1]), animationDelay: `${-k * (paso === 'lenta' ? 5 : 2) - i * 0.7}s` } as CSSProperties}><Icono p={i || !insumo ? p : insumo} /></span>)))}</>
 }
 
+/** Los talleres de tortilla, queso, salsa y costura todavía no tienen dibujo por dentro. */
+export const seVe = (e: Empresa) => !['masa', 'lacteos', 'salsas', 'ropa'].includes(GIRO[e.u.find(u => u?.t === 'produccion' && u.p)?.p ?? ''])
 /** Fábrica, taller, granja o centro de distribución por dentro, con quienes trabajan hoy. */
 export function Planta({ g, e }: { g: Estado; e: Empresa }) {
   const [ver, setVer] = useState<string | null>(null), todos = R.enEmpresa(g, e), hoy = todos.filter(q => !R.ausente(g, q)), faltan = todos.filter(q => R.ausente(g, q)), fab = e.tipo === 'fabrica'

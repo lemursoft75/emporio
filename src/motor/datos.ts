@@ -55,7 +55,7 @@ export const EN_SUPER = CONSUMO.filter(p => !p.retirado), EN_TIENDA = EN_SUPER.f
 export const FABRICAS: Record<string, string> = { pan: 'Panificadora', galletas: 'Panificadora', botanas: 'Fábrica de botanas', tortilla: 'Masa y tortillas', camiseta: 'Maquiladora de ropa', jeans: 'Maquiladora de ropa', queso: 'Procesadora de lácteos', helado: 'Procesadora de lácteos', salsa: 'Salsas y condimentos' }
 export const EN_FABRICA = CONSUMO.filter(p => FABRICAS[p.id])
 /** Talleres que se pueden abrir: surten a tus tiendas y supermercados. */
-export const EN_TALLER = CONSUMO.filter(p => ['botanas', 'pan'].includes(p.id))
+export const EN_TALLER = CONSUMO.filter(p => ['botanas', 'pan', 'tortilla', 'queso', 'salsa', 'camiseta'].includes(p.id))
 /** Lo que se siembra o se cría: la verdura va directo al mostrador; lo demás, a talleres y fábricas. */
 export const EN_GRANJA = [P.verdura, ...['trigo', 'maiz', 'leche', 'azucar', 'tomate', 'chile', 'algodon'].map(p => P[p])]
 /** Supermercado: se entregan cinco tiendas de la misma ciudad y se paga terreno y obra. Cuenta como cinco. */
@@ -97,6 +97,16 @@ export const TALLER: Record<string, { nombre: string; inversion: number; gente: 
   granos: { nombre: 'Empacadora', inversion: 105_000, gente: 2 },
   botanas: { nombre: 'Taller de botanas', inversion: 220_000, gente: 2 },
   pan: { nombre: 'Panadería', inversion: 320_000, gente: 2 },
+  tortilla: { nombre: 'Tortillería', inversion: 260_000, gente: 2 },
+  queso: { nombre: 'Quesería', inversion: 300_000, gente: 2 },
+  salsa: { nombre: 'Taller de salsas', inversion: 210_000, gente: 2 },
+  camiseta: { nombre: 'Taller de costura', inversion: 250_000, gente: 2 },
+}
+/** De taller a fábrica: el taller demuestra que dominas el giro y se convierte en la fábrica. */
+export const MUDANZA = {
+  /** meses que debe llevar el taller */ meses: 12, /** parte de su tope que debe vender */ uso: 0.7, /** meses recientes sin perder dinero */ sanos: 6,
+  /** el préstamo nunca pasa de la mitad del valor de la fábrica */ credito: [0, 0.25, 0.5], plazo: 96, gracia: 6, extra: 0.02, tope: 0.6,
+  /** lo que hay que tener además para arrancar: nómina y materia prima */ nomina: 3, materia: 450_000,
 }
 /** Un local que ya fue abarrotes o farmacia: piso, cortina y estantes listos. */
 export const OBRA_LISTA = 60_000

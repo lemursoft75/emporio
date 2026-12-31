@@ -63,6 +63,10 @@ El supermercado (`SUPERMERCADO` en `lugares.ts`, `reparteSuper` y `compradores` 
 
 Los talleres comparten cuarto (`TALLER`) y la granja usa `GRANJA`. En el taller solo aparecen clientes si les vende a los vecinos.
 
+## De taller a fábrica
+
+Una fábrica nace de un taller del mismo giro (`giroDe`). `requisitosFabrica` pide en la ciudad un taller con 12 meses, 70 % de su tope vendido y ganancia en los últimos 6; `cotizarFabrica` calcula valor, préstamo (máximo la mitad) y lo necesario para arrancar; `abrirFabrica` pasa gente y mercancía y cierra el taller. Con el giro ya dominado, la siguiente fábrica no pide otro taller. Los números están en `MUDANZA`. El rival conserva la regla de 10 tiendas y 10 millones.
+
 ## Supermercado y giros
 
 Un supermercado es una `tienda` con `sup`: pasillos que compran y venden solos, y cuenta como `SUPER.tiendas` en `cuantas` y `sanas`. `abrirSuper` recibe cinco tiendas de la ciudad, pasa gente y mercancía y crea el crédito de obra (`g.obras`). `estimarSuper` calcula lo que dejaría y lo que les quita a las demás tiendas. Si existe `src/arte/super.webp` el mapa lo usa; si no, dibuja una nave sencilla. Qué se ofrece en cada negocio está en `EN_TIENDA`, `EN_SUPER`, `EN_FABRICA`, `EN_TALLER` y `EN_GRANJA`.

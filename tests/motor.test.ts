@@ -34,7 +34,7 @@ const lote = (g: M.Estado, t: any) => { let r: any, best = 1e9; for (let y = 0; 
 /** Abre sin importar dinero ni requisitos, con el personal necesario. */
 const abrir = (g: M.Estado, t: any, ps: string[]) => {
   const s = lote(g, t), c = g.co[0], antes = c.caja; c.caja = 1e9
-  const falsas = t === 'tienda' ? [] : Array.from({ length: 10 }, () => ({ co: 0, tipo: 'tienda', ci: g.ciudad, hist: [1, 1, 1], u: [], x: -1, y: -1 }) as any); if (t === 'granja') falsas.push({ co: 0, tipo: 'fabrica', ci: g.ciudad, hist: [], u: [], x: -1, y: -1 })
+  const falsas = t === 'tienda' ? [] : Array.from({ length: 10 }, () => ({ co: 0, tipo: 'tienda', ci: g.ciudad, hist: [1, 1, 1], u: [], x: -1, y: -1 }) as any); if (t === 'fabrica') falsas.push({ co: 0, tipo: 'fabrica', nombre: '', ci: g.ciudad, suelo: 0, obra: 0, dep: 0, hist: [], u: [{ t: 'produccion', p: ps[0], s: { q: 0, c: 0, b: 0, ql: 0 } }], x: -1, y: -1 }); if (t === 'granja') falsas.push({ co: 0, tipo: 'fabrica', ci: g.ciudad, hist: [], u: [], x: -1, y: -1 })
   g.emp.push(...falsas); const e = M.construir(g, 0, t, s.x, s.y, ps)!; g.emp = g.emp.filter(q => !falsas.includes(q))
   R.contratarVarios(g, e, t === 'tienda' ? 2 : R.necesita(g, e)); const puesto = 1e9 - c.caja; c.caja = antes; c.capital += puesto; return e
 }
@@ -100,12 +100,38 @@ describe('recursos humanos', () => {
     const g = M.nuevaPartida('merida', 'X', 5); abrir(g, 'tienda', ['pan']); const q = g.rh.gente[0]
     g.rh.clima = 85; const bien = R.riesgo(g, q); g.rh.clima = 25; expect(R.riesgo(g, q)).toBeGreaterThan(bien * 5)
   })
-  it('la fábrica exige 10 tiendas rentables y 10 millones', () => {
-    const g = M.nuevaPartida('merida', 'X', 5); g.co[0].caja = 2e7; const s = M.sitio(g, 'fabrica', false)!
-    expect(M.construir(g, 0, 'fabrica', s.x, s.y, ['pan'])).toBeNull()
-    for (let i = 0; i < 10; i++) abrir(g, 'tienda', ['cafe']).hist = [5, 5, 5]
-    g.co[0].caja = 9.9e6; expect(M.construir(g, 0, 'fabrica', s.x, s.y, ['pan'])).toBeNull()
-    g.co[0].caja = 1e7; expect(M.construir(g, 0, 'fabrica', s.x, s.y, ['pan'])).not.toBeNull()
+})
+describe('de taller a fábrica', () => {
+  const con = (p = 'pan', ci = 'merida') => {
+    const g = M.nuevaPartida(ci, 'X', 5), c = g.co[0]; c.caja += 3e7; c.capital += 3e7; c.cajaIni = c.caja
+    abrir(g, 'tienda', ['refresco', p === 'camiseta' ? 'pan' : p, 'embutidos']).hist = [1, 1, 1]; const z = M.sitio(g, 'taller')!, t = M.construir(g, 0, 'taller', z.x, z.y, [p])!
+    R.contratarVarios(g, t, R.necesita(g, t)); for (const u of t.u) if (u?.t === 'venta') u.modo = 'gerente'; return { g, t, s: M.sitio(g, 'fabrica', false)! }
+  }
+  const sano = (g: M.Estado, n: number) => { g.rh.reponer = true; for (let i = 0; i < n; i++) { g.rh.dir.estres = 30; g.rh.clima = 65; C.atender(g); M.dia(g) } }
+  it('sin taller no hay fábrica, aunque sobren tiendas y dinero', () => {
+    const g = M.nuevaPartida('merida', 'X', 5); for (let i = 0; i < 10; i++) abrir(g, 'tienda', ['cafe']).hist = [5, 5, 5]; g.co[0].caja = 5e7; const s = M.sitio(g, 'fabrica', false)!
+    expect(M.construir(g, 0, 'fabrica', s.x, s.y, ['pan'])).toBeNull(); expect(M.requisitosFabrica(g, 'pan').some(r => r.ok)).toBe(false)
+  })
+  it('un taller bien llevado cumple en un año, y solo para su giro', () => {
+    for (const p of ['pan', 'camiseta']) { const { g } = con(p); sano(g, 330); expect(M.requisitosFabrica(g, p).every(r => r.ok)).toBe(false); sano(g, 40); expect(M.requisitosFabrica(g, p).filter(r => !r.ok), p).toEqual([]); expect(M.requisitosFabrica(g, 'salsa').every(r => r.ok)).toBe(false) }
+    const { g } = con(); sano(g, 370); expect(M.requisitosFabrica(g, 'galletas').every(r => r.ok)).toBe(true)
+  }, 20000)
+  it('se muda con su gente, sin liquidar a nadie, y el balance cuadra', () => {
+    for (const parte of [0, 0.5]) {
+      const { g, t, s } = con(); sano(g, 370); const ids = R.enEmpresa(g, t).map(q => q.id), q = M.cotizarFabrica(g, s.x, s.y, 'pan', parte), c = g.co[0], antes = c.caja, pers = c.l.personal, e = M.abrirFabrica(g, s.x, s.y, 'pan', parte)!
+      expect(e.tipo).toBe('fabrica'); expect(g.emp).not.toContain(t); expect(R.enEmpresa(g, e).map(z => z.id)).toEqual(ids); expect(c.l.personal).toBe(pers); expect(Math.abs(antes - c.caja - q.contado)).toBeLessThan(2); cuadra(g)
+      expect(g.obras?.length ?? 0).toBe(parte ? 1 : 0); if (parte) expect(g.obras![0].saldo).toBeLessThanOrEqual(q.total * 0.5)
+      R.contratarVarios(g, e, R.necesita(g, e) - ids.length); sano(g, 300); cuadra(g); expect(e.hist.slice(-3).reduce((a, v) => a + v, 0)).toBeGreaterThan(0); if (parte) expect(g.obras![0].saldo).toBeLessThan(q.credito)
+      // Con el giro dominado, la segunda ya no pide otro taller.
+      c.caja += 2e7; c.capital += 2e7; const z = M.sitio(g, 'fabrica', false)!; expect(M.abrirFabrica(g, z.x, z.y, 'galletas', 0)!.nombre).toBe('Panificadora 2'); expect(M.requisitosFabrica(g, 'queso').length).toBeGreaterThan(0); cuadra(g)
+    }
+  }, 20000)
+  it('el préstamo nunca pasa de la mitad y hay que tener para arrancar', () => {
+    const { g, s } = con(); sano(g, 370); const q = M.cotizarFabrica(g, s.x, s.y, 'pan', 0.9); expect(q.credito).toBeLessThanOrEqual(q.total / 2); expect(q.credito).toBeGreaterThan(q.total * 0.49)
+    const pide = q.contado + q.arranque + M.reservaBanco(g); g.co[0].caja = pide - 1; expect(M.abrirFabrica(g, s.x, s.y, 'pan', 0.5)).toBeNull(); g.co[0].caja = pide + 1; expect(M.abrirFabrica(g, s.x, s.y, 'pan', 0)).toBeNull(); expect(M.abrirFabrica(g, s.x, s.y, 'pan', 0.5)).not.toBeNull()
+  })
+  it('no se repite un taller en la misma ciudad y el rival no necesita uno', () => {
+    const { g } = con(); const z = M.sitio(g, 'taller')!; expect(M.construir(g, 0, 'taller', z.x, z.y, ['pan'])).toBeNull(); expect(M.construir(g, 0, 'taller', z.x, z.y, ['queso'])).not.toBeNull(); expect(M.requisitos(g, 1, 'fabrica', false)).toHaveLength(2)
   })
 })
 describe('sueldo del dueño', () => {
@@ -786,7 +812,7 @@ describe('supermercado', () => {
 })
 describe('giros', () => {
   it('cada negocio ofrece lo suyo', () => {
-    const id = (l: { id: string }[]) => l.map(p => p.id); expect(id(EN_TALLER).sort()).toEqual(['botanas', 'pan']); expect(new Set(Object.values(FABRICAS)).size).toBe(6)
+    const id = (l: { id: string }[]) => l.map(p => p.id); expect(id(EN_TALLER).sort()).toEqual(['botanas', 'camiseta', 'pan', 'queso', 'salsa', 'tortilla']); expect(new Set(Object.values(FABRICAS)).size).toBe(6)
     for (const p of ['zapatos', 'bolso']) for (const l of [EN_TIENDA, EN_SUPER, EN_FABRICA]) expect(id(l)).not.toContain(p)
     for (const p of ['camiseta', 'jeans']) { expect(id(EN_TIENDA)).not.toContain(p); expect(id(EN_SUPER)).toContain(p) } expect(EN_SUPER.length).toBe(15); expect(SUPER.tiendas).toBe(5)
   })

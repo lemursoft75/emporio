@@ -17,7 +17,7 @@ import { Glifo, Icono } from './iconos'
 import { MiLogo } from './Logo'
 import { corta, num, pct, plata, precio } from './util'
 import { Interior } from './Interior'
-import { Planta } from './Planta'
+import { Planta, seVe } from './Planta'
 import { Oficina } from './Oficina'
 import { Aspira } from './Personas'
 import { Apoyo, Bolsa } from './Bolsa'
@@ -55,24 +55,23 @@ export function Terreno({ x, y, ini, ...c }: Ctx & { x: number; y: number; ini?:
     const n = { agua: ci.borde === 'rio' ? 'Río' : 'Mar', selva: 'Selva', via: 'Calle', edificio: 'Edificio sin locales libres', parque: 'Parque', puerto: ci.llegada.replace(/^./, l => l.toUpperCase()), lote: 'Terreno', campo: 'Campo' }[t.t]
     return <><h2>{n}</h2><p>{t.t === 'puerto' ? 'Aquí llega la mercancía de los mayoristas. Cuanto más cerca estés, menos pagas de flete.' : 'Aquí no puedes abrir nada. Busca un edificio con letrero rosa para rentar un local.'}</p></>
   }
-  const lista = tipo === 'taller' ? D.EN_TALLER : tipo === 'granja' ? D.EN_GRANJA : tipo === 'fabrica' ? D.EN_FABRICA : D.EN_TIENDA, max = M.MAX_PLANTILLA[tipo], total = M.costoTotal(g, tipo, x, y, ps), res = M.reservaBanco(g), caja = g.co[0].caja
+  const lista = tipo === 'taller' ? D.EN_TALLER : tipo === 'granja' ? D.EN_GRANJA : D.EN_TIENDA, max = M.MAX_PLANTILLA[tipo], total = M.costoTotal(g, tipo, x, y, ps), res = M.reservaBanco(g), caja = g.co[0].caja
   const reqs = M.requisitos(g, 0, tipo, renta), falta = reqs.some(r => !r.ok), mes = M.rentaMes(g, x, y), n = M.plantilla(tipo, ps).length
   const toca = (p: string) => setPs(ps.includes(p) ? ps.filter(q => q !== p) : max === 1 ? [p] : ps.length < max ? [...ps, p] : [...ps.slice(1), p])
   return <>
     <h2>{M.yaListo(g, x, y) ? 'Local ya acondicionado' : renta ? 'Local en renta' : t.t === 'campo' ? 'Terreno rural' : 'Terreno en venta'}</h2>
     <div className="cifras"><div><b>{corta(renta ? mes : M.precioSuelo(g, x, y))}</b><span>{renta ? 'renta al mes' : 'precio del suelo'}</span></div>{tipo === 'tienda' && <div><b>{Math.round(M.transito(x, y) * 100)}</b><span>tránsito de clientes</span></div>}<div><b>{M.dist({ x, y }, M.PUERTO)}</b><span>calles {ci.llegada === 'central de carga' ? 'a la' : 'al'} {ci.llegada}</span></div></div>
     {(tipos.length > 1 || cabeSuper) && <div className="seg">{tipos.map(k => <button key={k} aria-pressed={!sup && tipo === k} onClick={() => { setTipo(k); setPs([]); setSup(false) }}><Glifo n={k} /> {D.TIPOS[k].nombre}</button>)}{cabeSuper && <button aria-pressed={sup} onClick={() => setSup(true)}><Glifo n="super" /> Supermercado</button>}</div>}
-    {sup ? <Super {...c} x={x} y={y} /> : <>
+    {sup ? <Super {...c} x={x} y={y} /> : tipo === 'fabrica' ? <><p>{D.TIPOS.fabrica.texto}</p><Nave {...c} x={x} y={y} ini={ini?.tipo === 'fabrica' ? ini.ps[0] : undefined} /></> : <>
     <p>{D.TIPOS[tipo].texto}{tipo === 'tienda' && M.yaListo(g, x, y) && ' Aquí ya hubo un abarrotes: el piso, la cortina y los estantes están listos.'}</p>
-    {reqs.length > 0 && <><h3>{tipo === 'tienda' ? 'Para comprar y construir necesitas' : `Para abrir ${{ fabrica: 'una fábrica', granja: 'una granja', taller: 'un taller', cedis: 'un centro de distribución', oficina: 'tu oficina corporativa' }[tipo]} necesitas`}</h3><Lista r={reqs} /></>}
+    {reqs.length > 0 && <><h3>{tipo === 'tienda' ? 'Para comprar y construir necesitas' : `Para abrir ${{ granja: 'una granja', taller: 'un taller', cedis: 'un centro de distribución', oficina: 'tu oficina corporativa' }[tipo]} necesitas`}</h3><Lista r={reqs} /></>}
     {falta && tipo === 'tienda' && <p>Mientras tanto, renta: busca edificios con letrero rosa.</p>}
     {tipo === 'cedis' && !falta && <NotaCedis g={g} />}
     {!falta && <>
       {max > 0 && <><h3>{max === 1 ? 'Elige el producto' : `Elige hasta ${max} productos`}</h3>
-      <div className="prods">{lista.map(p => <button key={p.id} aria-pressed={ps.includes(p.id)} onClick={() => toca(p.id)}><Icono p={p.id} s={32} /><span>{tipo === 'taller' ? D.TALLER[p.id].nombre : p.nombre}</span>{tipo === 'fabrica' && D.FABRICAS[p.id] !== p.nombre && <small>{D.FABRICAS[p.id]}</small>}{tipo === 'taller' && <small>{corta(D.TALLER[p.id].inversion * g.pl * ci.inversion)}</small>}{tipo === 'tienda' && <small className={p.gancho ? 'gan' : ''}>deja {Math.round(p.margen * 100)} %</small>}</button>)}</div></>}
+      <div className="prods">{lista.map(p => <button key={p.id} aria-pressed={ps.includes(p.id)} disabled={tipo === 'taller' && !!M.yaTiene(g, p.id)} onClick={() => toca(p.id)}><Icono p={p.id} s={32} /><span>{tipo === 'taller' ? D.TALLER[p.id].nombre : p.nombre}</span>{tipo === 'taller' && <small>{M.yaTiene(g, p.id) ? 'ya tienes' : corta(D.TALLER[p.id].inversion * g.pl * ci.inversion)}</small>}{tipo === 'tienda' && <small className={p.gancho ? 'gan' : ''}>deja {Math.round(p.margen * 100)} %</small>}</button>)}</div></>}
       {tipo === 'tienda' && <p className={ps.length > 1 && ps.reduce((a, p) => a + P[p].margen, 0) / ps.length < 0.155 ? 'mal' : 'nota'}>{ps.length > 1 && ps.reduce((a, p) => a + P[p].margen, 0) / ps.length < 0.155 ? 'Casi todo deja muy poco: con esta mezcla es difícil pagar renta y sueldos.' : 'Refrescos y tortillas dejan poco, pero atraen gente que compra lo demás. Combina uno con productos que dejen más.'}</p>}
       {tipo === 'taller' && ps[0] && <NotaTaller g={g} p={ps[0]} />}
-      {tipo === 'fabrica' && ps[0] && <p className="receta">Necesita {Object.keys(P[ps[0]].receta!).map(m => P[m].nombre.toLowerCase()).join(', ')}. Los comprará a mayoristas hasta que tengas una granja.{P[ps[0]].soloSuper && ' La ropa se vende al mayoreo y en tus supermercados; los abarrotes no la manejan.'}</p>}
       {tipo === 'granja' && <p className="nota">Todo lo que cosechas se queda en tus negocios. La verdura va directo a tus tiendas; lo demás lo usan tus talleres y fábricas. En cada casilla de ventas puedes permitir que también le venda a otros.</p>}
       <dl><dt>{renta ? `Depósito, ${D.DEPOSITO} meses de renta` : 'Terreno'}</dt><dd>{plata(renta ? mes * D.DEPOSITO : M.precioSuelo(g, x, y))}</dd><dt>{tipo === 'taller' ? 'Equipo y adaptación' : tipo === 'oficina' && renta ? 'Adaptar y amueblar' : renta ? 'Adaptar: enfriadores, estantes y caja' : 'Construcción'}</dt><dd>{plata(M.costoObra(g, tipo, x, y, ps))}</dd>{max > 0 && <><dt>Equipar {n} departamentos</dt><dd>{plata(n * M.costoDepto(g, tipo))}</dd></>}<dt>Te queda en caja</dt><dd className={caja < total + res ? 'mal' : ''}>{plata(caja - total)}</dd>{res > 0 && <><dt>De eso, reserva que pide tu banco</dt><dd>{plata(res)}</dd></>}</dl>
       {tipo === 'tienda' && <p className="nota">Guarda dinero para mercancía, sueldos y la renta de los primeros meses.</p>}
@@ -104,6 +103,23 @@ function Super({ g, x, y, cambio, abrir, aviso }: Ctx & { x: number; y: number }
       <div className="pie"><button className="principal" disabled={!!faltan || corto > 0 || !q.presta} onClick={() => { const e = M.abrirSuper(g, x, y, ids, parte); if (e) { cambio(); abrir(e); aviso(`${e.nombre} abierto. Revisa si le falta personal.`) } }}>Cambiar {D.SUPER.tiendas} tiendas y pagar {corta(q.contado)}</button>{faltan > 0 ? <p className="mal">Elige {faltan} {faltan === 1 ? 'tienda' : 'tiendas'} más.</p> : corto > 0 && <p className="mal">Te faltan {corta(corto)}.</p>}</div>
     </> : <p className="nota">Con tus terrenos de hoy costaría cerca de {corta(q.total)}, menos lo que valgan tus cinco tiendas. Puedes pagar una parte a crédito.</p>}</>
 }
+/** Mudar un taller a fábrica: requisitos del giro, préstamo de hasta la mitad y gasto fijo. */
+function Nave({ g, x, y, ini, cambio, abrir, aviso }: Ctx & { x: number; y: number; ini?: string }) {
+  const listos = D.EN_FABRICA.filter(q => M.requisitosFabrica(g, q.id).every(r => r.ok)), [p, setP] = useState(() => ini ?? listos[0]?.id ?? D.EN_FABRICA.find(q => M.tallerPara(g, q.id))?.id ?? 'pan'), [parte, setParte] = useState(0.5)
+  const reqs = M.requisitosFabrica(g, p), t = M.tallerPara(g, p), q = M.cotizarFabrica(g, x, y, p, parte), f = M.fijosFabrica(g, p), res = M.reservaBanco(g), caja = g.co[0].caja, pide = q.contado + q.arranque + res, corto = pide - caja, ok = reqs.every(r => r.ok)
+  const n = Math.min(6, t?.hist.length ?? 0), deja = n ? t!.hist.slice(-n).reduce((a, v) => a + v, 0) / n : 0
+  return <><p>Una fábrica no empieza de cero: nace de un taller que ya domina el producto y no se da abasto. El taller se convierte en la fábrica, con su personal y su mercancía.</p>
+    <h3>¿Qué vas a producir?</h3><div className="prods">{D.EN_FABRICA.map(k => <button key={k.id} aria-pressed={p === k.id} onClick={() => setP(k.id)}><Icono p={k.id} s={32} /><span>{k.nombre}</span><small>{listos.includes(k) ? 'Ya puedes' : D.FABRICAS[k.id]}</small></button>)}</div>
+    <p className="receta">Necesita {Object.keys(P[p].receta!).map(m => P[m].nombre.toLowerCase()).join(', ')}. Los comprará a mayoristas hasta que tengas una granja.{P[p].soloSuper && ' La ropa se vende al mayoreo y en tus supermercados; los abarrotes no la manejan.'}</p>
+    <h3>Para abrirla necesitas</h3>{reqs.length ? <Lista r={reqs} /> : <p>Ya dominas este giro: tienes una fábrica trabajando.</p>}
+    <h3>¿Cuánto pides prestado?</h3><div className="seg">{D.MUDANZA.credito.map(k => <button key={k} aria-pressed={parte === k} onClick={() => setParte(k)}>{k ? pct(k) : 'Nada'}</button>)}</div><p className="nota">El banco presta como máximo la mitad de lo que vale la fábrica.</p>
+    <dl><dt>Terreno</dt><dd>{plata(q.suelo)}</dd><dt>Nave</dt><dd>{plata(q.obra)}</dd><dt>Maquinaria</dt><dd>{plata(q.equipo)}</dd><dt><b>Vale la fábrica</b></dt><dd><b>{plata(q.total)}</b></dd>{q.taller > 0 && <><dt>Recuperas del taller</dt><dd>−{plata(q.taller)}</dd></>}{q.credito > 0 && <><dt>Préstamo al {pct(q.tasa)} anual</dt><dd>−{plata(q.credito)}</dd></>}<dt><b>Pagas hoy</b></dt><dd><b>{plata(q.contado)}</b></dd><dt>Para arrancar: {D.MUDANZA.nomina} meses de sueldos y materia prima</dt><dd>{plata(q.arranque)}</dd>{res > 0 && <><dt>Reserva que pide tu banco</dt><dd>{plata(res)}</dd></>}<dt><b>Debes tener en caja</b></dt><dd className={corto > 0 ? 'mal' : ''}><b>{plata(pide)}</b></dd></dl>
+    {q.credito > 0 && <p className="nota">Los primeros {D.MUDANZA.gracia} meses pagas {plata(q.interes)} de intereses. Después, {plata(q.cuota)} al mes hasta completar {D.MUDANZA.plazo / 12} años.</p>}
+    <h3>Lo que gastará cada mes, venda o no</h3><dl><dt>Sueldos de {f.gente} personas</dt><dd>{plata(f.nomina)}</dd><dt>Luz, agua y servicios</dt><dd>{plata(f.luz)}</dd><dt>Desgaste de nave y máquinas</dt><dd>{plata(f.desgaste)}</dd>{q.credito > 0 && <><dt>Pago del préstamo, tras la gracia</dt><dd>{plata(q.cuota)}</dd></>}<dt><b>Total</b></dt><dd><b>{plata(f.nomina + f.luz + f.desgaste + q.cuota)}</b></dd></dl>
+    <p className="nota">{t && n > 0 && `${t.nombre} te deja hoy ${plata(deja)} al mes. `}La fábrica puede producir unas diez veces más que un taller, pero solo conviene si vende ese volumen: a tus negocios y a mayoristas.</p>
+    {!q.presta && <p className="mal">El banco no te presta tanto: deberías más de {pct(D.MUDANZA.tope)} de lo que tienes. Pide menos o paga otras deudas.</p>}
+    <div className="pie"><button className="principal" disabled={!ok || corto > 0 || !q.presta} onClick={() => { const e = M.abrirFabrica(g, x, y, p, parte); if (e) { cambio(); abrir(e); aviso(`${e.nombre} lista. Contrata al personal que falta.`) } }}>{t ? 'Mudar el taller' : 'Construir'} y pagar {corta(q.contado)}</button>{!ok ? <p className="mal">Todavía no cumples los requisitos de este giro.</p> : corto > 0 && <p className="mal">Te faltan {corta(corto)}.</p>}</div></>
+}
 function NotaCedis({ g }: { g: Estado }) {
   const q = cuentasCedis(g, g.ciudad), ya = g.emp.some(e => e.co === 0 && e.tipo === 'cedis')
   return ya ? <p className="nota">Otro centro sirve si el primero ya no alcanza para todas tus tiendas o si tienes varias en esta ciudad.</p> : <p className={q.ahorro > q.gasto ? 'nota' : 'mal'}>Con tus compras de hoy ahorrarías cerca de {plata(q.ahorro)} al mes y operarlo costaría unos {plata(q.gasto)}.{q.ahorro > q.gasto ? '' : ' Todavía no se paga solo: espera a vender más.'}</p>
@@ -111,7 +127,7 @@ function NotaCedis({ g }: { g: Estado }) {
 function NotaTaller({ g, p }: { g: Estado; p: string }) {
   const n = M.tiendasDe(g, 0).filter(e => e.u.some(u => u?.t === 'venta' && u.p === p)).length, gente = D.TALLER[p].gente
   return <><p className="receta">Compra {Object.keys(P[p].receta!).map(m => P[m].nombre.toLowerCase()).join(' y ')} y ocupa {gente === 1 ? '1 persona' : `${gente} personas`}.</p>
-    <p className={n < 2 ? 'mal' : 'nota'}>{n === 0 ? `Ninguna de tus tiendas vende ${P[p].nombre.toLowerCase()}: dependerías solo de abarrotes vecinos.` : n < 3 ? `${n === 1 ? 'Solo 1 de tus tiendas vende' : `${n} de tus tiendas venden`} ${P[p].nombre.toLowerCase()}. El equipo estaría ocioso parte del día: lo pagan las ventas a vecinos.` : `${n} de tus tiendas venden ${P[p].nombre.toLowerCase()}: hay volumen para aprovecharlo.`}</p></>
+    <p className={n < 2 ? 'mal' : 'nota'}>{n === 0 ? `Ninguna de tus tiendas vende ${P[p].nombre.toLowerCase()}: dependerías solo de ${P[p].soloSuper ? 'boutiques y mercados' : 'abarrotes'} de la zona.` : n < 3 ? `${n === 1 ? 'Solo 1 de tus tiendas vende' : `${n} de tus tiendas venden`} ${P[p].nombre.toLowerCase()}. El equipo estaría ocioso parte del día: lo pagan las ventas a vecinos.` : `${n} de tus tiendas venden ${P[p].nombre.toLowerCase()}: hay volumen para aprovecharlo.`}</p></>
 }
 
 // ---------- Empresa ----------
@@ -123,7 +139,7 @@ export function VistaEmpresa({ e, ...c }: Ctx & { e: Empresa }) {
     <p>{mia ? `Mes en curso: ` : `De ${g.co[e.co].nombre}. Mes en curso: `}<b className={signo(M.resultado(e.mes))}>{plata(M.resultado(e.mes))}</b>{ult !== undefined && <> · Mes pasado: <b className={signo(ult)}>{plata(ult)}</b></>}</p>
     {mia && e.mal?.some(x => x.hasta >= g.dia) && <p className="nota">Ahora: {[...new Set(e.mal.filter(x => x.hasta >= g.dia).map(x => x.txt))].join('; ')}.</p>}
     {mia && e.tipo === 'oficina' && <Oficina g={g} />}
-    {mia && (e.tipo === 'fabrica' || e.tipo === 'cedis' || e.tipo === 'taller' || e.tipo === 'granja') && <Planta key={e.id} g={g} e={e} />}
+    {mia && (e.tipo === 'fabrica' || e.tipo === 'cedis' || (e.tipo === 'taller' && seVe(e)) || e.tipo === 'granja') && <Planta key={e.id} g={g} e={e} />}
     {esApoyo(e) && <Apoyo g={g} e={e} />}
     {mia && e.sup && <p className="nota">Cuenta como {D.SUPER.tiendas} tiendas. Cada pasillo compra, guarda y vende un producto.</p>}
     {mia && e.tipo === 'tienda' && <Interior key={e.id} g={g} e={e} />}
@@ -175,7 +191,7 @@ function Celda({ e, u, k, on, mia, tocar }: { e: Empresa; u: Unidad | null; k: n
 }
 function Editor({ g, cambio, aviso, e, i, u, mia }: Ctx & { e: Empresa; i: number; u: Unidad; mia: boolean }) {
   const mal = M.problema(e, i), cap = M.capacidad(e, u), [elige, setElige] = useState(!u.p && u.t !== 'publicidad')
-  const opciones = e.tipo === 'granja' ? D.EN_GRANJA : e.tipo !== 'tienda' && u.t === 'compra' ? D.MATERIAS.filter(p => p.id !== 'caucho') : e.tipo === 'taller' ? D.EN_TALLER : e.tipo === 'fabrica' ? D.EN_FABRICA : e.sup ? D.EN_SUPER : D.EN_TIENDA
+  const opciones = e.tipo === 'granja' ? D.EN_GRANJA : e.tipo !== 'tienda' && u.t === 'compra' ? D.MATERIAS.filter(p => p.id !== 'caucho') : e.tipo === 'taller' || e.tipo === 'fabrica' ? (e.tipo === 'taller' ? D.EN_TALLER : D.EN_FABRICA).filter(p => !M.giroDe(e) || D.FABRICAS[p.id] === M.giroDe(e)) : e.sup ? D.EN_SUPER : D.EN_TIENDA
   const costo = M.costoNivel(g, e.tipo, u, !!e.sup), paso = u.precio >= 100 ? 1 : u.precio >= 10 ? 0.1 : 0.01
   const fija = (v: number) => { const de = u.precio, k = `precio:${e.id}:${i}:${u.p}`, ya = g.bitacora?.d.some(q => q.k === k && Math.floor(q.dia / 30) === Math.floor(g.dia / 30)); u.precio = M.redondear(Math.max(0.01, v)); if (u.modo === 'gerente') u.modo = 'inflacion'; if (u.precio !== de || ya) anotar(g, 'Precios', k, ya ? 0 : de, (_, t) => `Precio de ${P[u.p!].nombre.toLowerCase()} en ${e.nombre}: de ${precio(t)} a ${precio(u.precio)}`); cambio() }
   return <section className="editor">
@@ -212,7 +228,7 @@ export function Empresas({ g, abrir }: Ctx) {
     {!es.length && <p>{co ? 'Todavía no ha abierto nada.' : 'Aún no tienes empresas. Vuelve al mapa y toca un edificio con letrero rosa.'}</p>}
     {D.CIUDADES.filter(c => es.some(e => e.ci === c.id)).map(c => { const aqui = es.filter(e => e.ci === c.id), tot = aqui.reduce((a, e) => a + (e.hist.at(-1) ?? M.resultado(e.mes)), 0); return <Fragment key={c.id}>{g.abiertas.length > 1 && <h3 className="partido">{c.nombre} <b className={signo(tot)}>{corta(tot)}</b></h3>}
     <div className="lista">{aqui.map(e => { const v = e.hist.at(-1) ?? M.resultado(e.mes), mal = !co && e.u.some((_, i) => M.problema(e, i)); return <button key={e.id} onClick={() => abrir(e)}><span className="fila izq"><Glifo n={e.tipo} /><span>{e.nombre}</span>{mal && <span className="mal"><Glifo n="alerta" s={18} /></span>}</span><span className="fila izq mini">{[...new Set(e.u.filter(u => u?.t === (e.tipo === 'tienda' ? 'venta' : 'produccion') && u.p).map(u => u!.p!))].map(p => <Icono key={p} p={p} s={24} />)}<b className={esApoyo(e) ? '' : signo(v)}>{corta(v)}</b></span></button> })}</div></Fragment> })}
-    {!!es.length && !co && <p>{M.sanas(g, 0)} de tus tiendas dan ganancia{es.some(e => e.sup) ? ' (un supermercado cuenta como cinco)' : ''}. Con 10, y 10 millones en caja, puedes construir una fábrica.</p>}
+    {!!es.length && !co && <p>{M.sanas(g, 0)} de tus tiendas dan ganancia{es.some(e => e.sup) ? ' (un supermercado cuenta como cinco)' : ''}.</p>}
     {!!es.length && <p className="nota">Resultado del último mes cerrado, o del mes en curso si es nueva.{es.some(esApoyo) && ' El centro de distribución y el corporativo solo gastan: su ahorro se ve en tus tiendas.'}</p>}</>
 }
 function Temporada({ g }: { g: Estado }) {

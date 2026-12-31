@@ -143,12 +143,12 @@ export const CAMPANA: Mision[] = [
   {
     cap: 3, tema: 'integracion', leccion: g => { const n = (t: D.Tipo) => g.emp.filter(e => e.co === 0 && e.tipo === t).length; return `Controlas toda la cadena: ${cuantas(n('granja'), 'granja')}, ${cuantas(n('fabrica'), 'fábrica')} y ${cuantas(n('tienda'), 'tienda')}. Cada eslabón se queda con el margen que antes pagabas a otros, pero también con sus gastos fijos: solo conviene con volumen.` },
     id: 'milpa', nombre: 'De la milpa al mostrador', ciudad: 'merida', propio: 1, limite: 96, pronto: 72,
-    historia: 'Diez tiendas, diez millones y una idea que no te deja dormir: que nada de lo que vendes pase por manos ajenas. Ni la milpa.',
+    historia: 'Diez tiendas, una panadería que ya no se da abasto, diez millones y una idea que no te deja dormir: que nada de lo que vendes pase por manos ajenas. Ni la milpa.',
     meta: 'Ten granja, fábrica, centro de distribución y tiendas propias trabajando, y llega a 100 millones de patrimonio.',
     final: 'Empezaste levantando una cortina en Mérida. Hoy, desde la semilla hasta el ticket, todo lleva tu nombre. Y todavía pasas a la primera tienda a revisar que no falte cambio.',
-    pista: 'La fábrica pide 10 tiendas con ganancias y 10 millones en caja, así que no gastes antes de construirla. Después la granja y el centro de distribución. Las tiendas en otras ciudades son las que más suben tu patrimonio.',
+    pista: 'Tu panadería ya cumplió un año y vende casi todo lo que puede: múdala a una panificadora en cuanto puedas. El banco te presta hasta la mitad. Después la granja y el centro de distribución. Las tiendas en otras ciudades son las que más suben tu patrimonio.',
     reto: 'Nunca caigas en números rojos.', logrado: g => !g.mision?.rojo,
-    prepara: g => montar(g, { tiendas: Array.from({ length: 10 }, () => M.surtido(g)), gente: 2, caja: GRANDES.milpa, mandos: true }),
+    prepara: g => montar(g, { tiendas: Array.from({ length: 10 }, () => M.surtido(g)), gente: 2, caja: GRANDES.milpa, mandos: true, taller: 'pan' }),
     metas: g => { const hay = (t: D.Tipo) => g.emp.some(e => e.co === 0 && e.tipo === t && (t === 'cedis' ? R.rendimiento(g, e) > 0 : e.u.some(u => u?.t === 'venta' && u.sal > 0))), v = patrimonioReal(g), q = (t: D.Tipo, txt: string) => ({ txt, va: hay(t) ? 'sí' : 'todavía no', ok: hay(t) }); return [
       q('fabrica', 'Fábrica trabajando'), q('granja', 'Granja trabajando'), q('cedis', 'Centro de distribución con personal'), { txt: 'Patrimonio de 100 millones, sin inflación', va: `va en ${(v / 1e6).toLocaleString('es-MX', { maximumFractionDigits: 1 })}`, ok: v >= D.META }] },
   },
@@ -176,7 +176,7 @@ function limpiar(g: Estado) {
   }
   g.avisos = []
 }
-interface Arranque { tiendas: string[][]; /** empleados por tienda */ gente: number; caja: number; /** parte del capital de la ciudad que se debe */ credito?: number; /** tiendas de Altamar */ rival?: number; /** cada tienda ya tiene supervisor */ mandos?: boolean }
+interface Arranque { /** taller con un año de trabajo */ taller?: string; tiendas: string[][]; /** empleados por tienda */ gente: number; caja: number; /** parte del capital de la ciudad que se debe */ credito?: number; /** tiendas de Altamar */ rival?: number; /** cada tienda ya tiene supervisor */ mandos?: boolean }
 /** Compañía que ya opera: tiendas abiertas con su gente, y a veces un rival grande. */
 function montar(g: Estado, a: Arranque) {
   const c = g.co[0], v = g.co[1], suyo = v.caja; c.caja = v.caja = 5e7
@@ -184,6 +184,12 @@ function montar(g: Estado, a: Arranque) {
   for (let i = 0; i < (a.rival ?? 0); i++) { const s = M.sitio(g, 'tienda')!, e = M.construir(g, 1, 'tienda', s.x, s.y, M.surtido(g))!; for (const u of e.u) if (u?.t === 'venta') u.modo = 'gerente' }
   for (const q of g.rh.gente) q.desde = -400
   if (a.mandos) for (const e of M.tiendasDe(g, 0)) { const q = R.enEmpresa(g, e)[0]; if (q) R.ascender(g, q) }
+  if (a.taller) {
+    const t0 = M.tiendasDe(g, 0)[0], h = t0.hist; t0.hist = [1, 1, 1]; const s = M.sitio(g, 'taller')!, e = M.construir(g, 0, 'taller', s.x, s.y, [a.taller])!; t0.hist = h
+    R.contratarVarios(g, e, R.necesita(g, e)); e.hist = Array(12).fill(24_000); e.dep = e.obra * 0.1
+    for (const u of e.u) if (u?.t === 'venta' && u.p) { u.modo = 'gerente'; u.sal = (D.CAP.taller / D.P[u.p].ref) * 0.92 }
+    for (const q of R.enEmpresa(g, e)) q.desde = -360
+  }
   M.llenar(g)
   c.caja = a.caja; v.caja = suyo; if (a.credito) g.credito = M.creditoInicial(M.ciudad(g), 1 - a.credito)
   limpiar(g)

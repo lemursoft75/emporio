@@ -64,7 +64,7 @@ export interface Estado {
   ev: Evento[]; avisos: Aviso[]; hechas: string[]
   mkt: Mercados
   credito: Credito | null
-  /** créditos para construir supermercados */ obras?: (Credito & { de: string })[]
+  /** créditos para construir supermercados y fábricas */ obras?: (Credito & { de: string })[]
   logo: Logo | null
   /** cada cuánto recibe consejos */ modo: Modo
   /** consejos omitidos y el día en que se omitieron */ omitidos: Record<string, number>
@@ -335,13 +335,16 @@ export function requisitos(g: Estado, co: number, tipo: Tipo, rentado: boolean):
     const k = cuantas(g, co), l = [{ txt: `Tener ${D.GRANDE} tiendas (llevas ${k})`, ok: k >= D.GRANDE }]
     return tipo === 'oficina' && mias.some(e => e.tipo === 'oficina') ? [...l, { txt: 'Solo puedes tener una', ok: false }] : l
   }
-  if (mias.some(e => e.tipo === 'fabrica')) return []
+  // La tuya depende del producto: ver `requisitosFabrica`.
+  if (co === 0 || mias.some(e => e.tipo === 'fabrica')) return []
   const n = sanas(g, co)
   return [{ txt: `Tener ${D.TIENDAS_FABRICA} tiendas con ganancias (llevas ${n})`, ok: n >= D.TIENDAS_FABRICA }, { txt: 'Tener 10 millones de pesos en caja', ok: c.caja >= D.CAJA_FABRICA }]
 }
 
 export function construir(g: Estado, co: number, tipo: Tipo, x: number, y: number, ps: string[]): Empresa | null {
   if (!g.abiertas.includes(g.ciudad) || !permitido(g, tipo, x, y)) return null
+  if (co === 0 && tipo === 'fabrica') return abrirFabrica(g, x, y, ps[0], 0)
+  if (co === 0 && tipo === 'taller' && yaTiene(g, ps[0])) return null
   const rentado = seRenta(g, x, y)
   if (g.co[co].caja < costoTotal(g, tipo, x, y, ps) + (co === 0 ? reservaBanco(g) : 0) || requisitos(g, co, tipo, rentado).some(r => !r.ok)) return null
   const base = tipo === 'taller' ? D.TALLER[ps[0]]?.nombre ?? 'Taller' : tipo === 'cedis' ? 'Distribución' : tipo === 'oficina' ? 'Corporativo' : tipo === 'fabrica' ? D.FABRICAS[ps[0]] ?? 'Fábrica' : D.TIPOS[tipo].nombre
@@ -398,6 +401,59 @@ export function ponerDepto(g: Estado, e: Empresa, i: number, t: Depto, p: string
   if (e.u[i] || g.co[e.co].caja < costoDepto(g, e.tipo, !!e.sup) || !D.TIPOS[e.tipo].deptos.includes(t)) return false
   invertir(g, e, costoDepto(g, e.tipo, !!e.sup)); e.u[i] = unidad(g, e.tipo, t, p); return true
 }
+// ---------- De taller a fábrica ----------
+const mioDe = (g: Estado, tipo: Tipo, giro?: string) => g.emp.filter(e => e.co === 0 && e.tipo === tipo && !!giro && giroDe(e) === giro)
+/** Giro industrial de un taller o una fábrica. */
+export const giroDe = (e: Empresa) => D.FABRICAS[e.u.find(u => u?.t === 'produccion' && u.p)?.p ?? '']
+/** Un taller vende casi lo mismo con una tienda que con cinco: no hace falta repetirlo en la misma ciudad. */
+export const yaTiene = (g: Estado, p: string) => [...mioDe(g, 'taller', D.FABRICAS[p]), ...mioDe(g, 'fabrica', D.FABRICAS[p])].find(e => e.ci === g.ciudad)
+/** Parte de su tope que vende un taller. */
+export const usoTaller = (e: Empresa) => e.u.reduce((a, u) => a + (u?.t === 'venta' && u.p ? u.sal * P[u.p].ref / D.CAP.taller : 0), 0)
+/** El taller de esta ciudad que se convertiría en la fábrica. */
+export const tallerPara = (g: Estado, p: string) => mioDe(g, 'taller', D.FABRICAS[p]).filter(e => e.ci === g.ciudad).sort((a, b) => b.hist.length - a.hist.length)[0]
+export function requisitosFabrica(g: Estado, p: string): { txt: string; ok: boolean }[] {
+  const giro = D.FABRICAS[p], t = tallerPara(g, p), k = D.MUDANZA; if (mioDe(g, 'fabrica', giro).length) return []
+  const base = D.EN_TALLER.find(q => D.FABRICAS[q.id] === giro)!, uso = t ? usoTaller(t) : 0, gana = t ? t.hist.slice(-k.sanos).reduce((a, v) => a + v, 0) : 0
+  return [{ txt: `Tener en ${ciudad(g).nombre} un taller de este giro: ${D.TALLER[base.id].nombre.toLowerCase()}`, ok: !!t },
+    { txt: `Que lleve ${k.meses} meses trabajando${t ? ` (lleva ${t.hist.length})` : ''}`, ok: !!t && t.hist.length >= k.meses },
+    { txt: `Que venda al menos ${Math.round(k.uso * 100)} % de su tope${t ? ` (va en ${Math.min(100, Math.floor(uso * 100))} %)` : ''}`, ok: uso >= k.uso },
+    { txt: `Que haya ganado dinero en los últimos ${k.sanos} meses`, ok: !!t && t.hist.length >= k.sanos && gana > 0 }]
+}
+/** Lo que gasta la fábrica cada mes, venda o no. */
+export function fijosFabrica(g: Estado, p: string) {
+  const l = plantilla('fabrica', [p]), gente = l.reduce((a, [, t]) => a + (t === 'produccion' ? 6 : 1), 0), T = D.TIPOS.fabrica
+  const nomina = gente * RH.sueldoOficio(g, 'obrero', g.ciudad) * g.rh.politica * (1 + D.CARGA)
+  return { gente, nomina, luz: (T.diario + l.length * T.diarioDepto) * 30 * ciudad(g).luz * g.pl, desgaste: (T.costo + l.length * T.depto) * g.pl / T.vida }
+}
+export interface CuentaFabrica { suelo: number; obra: number; equipo: number; total: number; /** lo que se recupera del taller */ taller: number; credito: number; tasa: number; interes: number; cuota: number; contado: number; /** nómina y materia prima para empezar */ arranque: number; presta: boolean }
+export function cotizarFabrica(g: Estado, x: number, y: number, p: string, parte: number): CuentaFabrica {
+  const k = D.MUDANZA, t = tallerPara(g, p), suelo = precioSuelo(g, x, y), obra = costoObra(g, 'fabrica', x, y, [p]), equipo = plantilla('fabrica', [p]).length * costoDepto(g, 'fabrica'), total = suelo + obra + equipo
+  const credito = Math.floor((total * Math.max(0, Math.min(0.5, parte))) / 1000) * 1000, tasa = sede(g).interes * RH.efectos(g, 0).interes + k.extra, i = tasa / 12, b = balance(g, 0), taller = t ? valorVenta(g, t) : 0
+  return { suelo, obra, equipo, total, taller, credito, tasa, interes: credito * i, cuota: Math.ceil((credito * i) / (1 - (1 + i) ** (k.gracia - k.plazo))), contado: total - taller - credito,
+    arranque: Math.round((fijosFabrica(g, p).nomina * k.nomina + k.materia * g.pl) / 1000) * 1000, presta: !credito || b.deuda + credito <= (b.activos + credito) * k.tope }
+}
+export function abrirFabrica(g: Estado, x: number, y: number, p: string, parte: number): Empresa | null {
+  if (!g.abiertas.includes(g.ciudad) || !D.FABRICAS[p] || !permitido(g, 'fabrica', x, y) || requisitosFabrica(g, p).some(r => !r.ok)) return null
+  const c = g.co[0], q = cotizarFabrica(g, x, y, p, parte), t = tallerPara(g, p); if (!q.presta || c.caja < q.contado + q.arranque + reservaBanco(g)) return null
+  const base = D.FABRICAS[p], nombre = `${base} ${Math.max(0, ...g.emp.filter(e => e.co === 0 && e.tipo === 'fabrica' && e.nombre.startsWith(base)).map(e => +(e.nombre.match(/(\d+)$/)?.[1] ?? 0))) + 1}`
+  const e: Empresa = { id: g.sig++, co: 0, tipo: 'fabrica', nombre, ci: g.ciudad, x, y, u: Array(9).fill(null), suelo: q.suelo, obra: 0, dep: 0, rentado: false, pot: 0, mes: cuentas0(), hist: [] }
+  if (q.credito) {
+    c.caja += q.credito; c.deudaMes += q.credito; if (g.mision) g.mision.pidio = true
+    ;(g.obras ??= []).push({ de: nombre, monto: q.credito, saldo: q.credito, tasa: q.tasa, cuota: q.cuota, gracia: Math.floor(g.dia / 30) + D.MUDANZA.gracia })
+  }
+  c.caja -= q.suelo; c.capexMes += q.suelo; invertir(g, e, q.obra); g.emp.push(e)
+  for (const [i, d, m] of plantilla('fabrica', [p])) ponerDepto(g, e, i, d, m)
+  if (t) {
+    for (const u of t.u) if (u?.p && u.s.q > 0) { const v = e.u.find(w => w?.p === u.p && w.t === u.t); if (v) { meter(v.s, u.s.q, u.s.c, u.s.b, u.s.ql); u.s = { q: 0, c: 0, b: 0, ql: 0 } } }
+    const de = t.u.find(u => u?.t === 'venta' && u.p), a = e.u.find(u => u?.t === 'venta'); if (de && a) a.modo = de.modo
+    RH.pasar(g, t, e); venderEmpresa(g, t)
+  }
+  anotar(g, 'Crecimiento', `abre:${e.id}`, q.total, (_, v) => `${nombre} en ${ciudad(g).nombre}, inversión de ${pesos(v)}${t ? `: ${t.nombre} se convirtió en fábrica` : ''}`)
+  avisar(g, `Abriste ${nombre} en ${ciudad(g).nombre}.${t ? ` El personal de ${t.nombre} ya trabaja ahí; contrata a quienes faltan.` : ''}`, 'bien')
+  if (!g.emp.some(f => f.id === g.rh.dueno)) g.rh.dueno = e.id
+  RH.abrirPuestos(g); return e
+}
+
 // ---------- Supermercado ----------
 /** Tiendas de la ciudad en uso que se pueden entregar, de la que menos deja a la que más. */
 export const entregables = (g: Estado) => { const v = (e: Empresa) => e.hist.slice(-3).reduce((a, b) => a + b, 0); return tiendasDe(g, 0).filter(e => e.ci === g.ciudad && !e.sup).sort((a, b) => v(a) - v(b)) }
@@ -855,7 +911,7 @@ export const MISIONES: { id: string; txt: string; ok: (g: Estado) => boolean }[]
   { id: 'cedis', txt: 'Abre un centro de distribución para tus tiendas', ok: g => g.emp.some(e => e.co === 0 && e.tipo === 'cedis') },
   { id: 'super', txt: 'Cambia cinco tiendas por tu primer supermercado', ok: g => tiendas(g).some(e => !!e.sup) },
   { id: 'oficina', txt: 'Abre tu oficina corporativa', ok: g => !!COR.oficina(g) },
-  { id: 'fabrica', txt: 'Junta 10 millones y construye tu fábrica', ok: g => g.emp.some(e => e.co === 0 && e.tipo === 'fabrica') },
+  { id: 'fabrica', txt: 'Muda tu taller a una fábrica', ok: g => g.emp.some(e => e.co === 0 && e.tipo === 'fabrica') },
   { id: 'granja', txt: 'Abre una granja que surta a tus negocios', ok: g => g.emp.some(e => e.co === 0 && e.tipo === 'granja' && e.u.some(u => u?.t === 'venta' && u.sal > 0)) },
   { id: 'bolsa', txt: 'Cotiza en la Bolsa', ok: g => !!g.bolsa?.cotiza },
   { id: 'cien', txt: 'Llega a 100 millones de patrimonio (descontando inflación)', ok: g => balance(g, 0).patrimonio / g.pl >= D.META },

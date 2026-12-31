@@ -50,3 +50,7 @@ Una partida incluye las cuatro ciudades. `Estado.ciudad` es la que está en uso 
 `dist` es para la web propia; `claude/index.html`, para el visor de Claude.
 
 En una web propia (Netlify, por ejemplo) el juego se instala desde el navegador y abre sin internet. `src/sw.js` guarda los archivos, `src/ui/Instalar.tsx` pone el botón y `vite.config.ts` cambia la versión en cada compilación. Hay que subir **toda** la carpeta `dist`. En el visor de Claude y en la app de Android se desactiva solo. Íconos: `arte/icono.py`.
+
+## Publicar
+
+`./publicar.sh` compila y sube `dist` a la rama `gh-pages`. GitHub Pages la muestra en https://lemursoft75.github.io/emporio/.

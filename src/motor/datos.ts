@@ -130,7 +130,7 @@ export const OFICIOS: Record<Oficio, { nombre: string; sueldo: number }> = {
 /** Seguro social, aguinaldo y demás prestaciones sobre el sueldo. */
 export const CARGA = 0.25
 /** Ventas diarias que atiende bien una persona. */
-export const VENTA_PERSONA = 5500
+export const VENTA_PERSONA = 5680
 export const COSTO_VACANTE = 1500
 export const COSTO_ALTA = 2500
 /** Cuánto suben las ventas de lo demás si la tienda tiene un producto gancho. */

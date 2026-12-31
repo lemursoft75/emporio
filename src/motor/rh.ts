@@ -115,7 +115,7 @@ const rinde = (hab: number) => 0.75 + hab / 200
 export function dado(g: Estado) { let t = (g.rh.sem = (g.rh.sem + 0x6d2b79f5) | 0); t = Math.imul(t ^ (t >>> 15), 1 | t); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296 }
 export const ausente = (g: Estado, q: Empleado) => (q.ausente ?? -1) >= g.dia
 /** Personas que de verdad trabajan hoy: sin ausentes, y quien anda de malas rinde menos. */
-const manos = (g: Estado, e: Empresa) => enEmpresa(g, e).reduce((a, q) => a + (ausente(g, q) ? 0 : rinde(q.hab) * ((q.tenso ?? 0) > g.dia ? 0.9 : 1)), 0) + ((g.rh.extra[e.id] ?? -1) >= g.dia ? 0.6 : 0)
+const manos = (g: Estado, e: Empresa) => enEmpresa(g, e).reduce((a, q) => a + (ausente(g, q) ? 0 : rinde(q.hab) * ((q.tenso ?? 0) > g.dia ? 0.95 : 1)), 0) + ((g.rh.extra[e.id] ?? -1) >= g.dia ? 0.6 : 0)
 /** Personas que hacen falta para no perder ventas ni producción (sin contar al dueño). */
 export function necesita(g: Estado, e: Empresa) {
   if (esApoyo(e)) return gente(g, e.tipo)

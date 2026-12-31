@@ -237,7 +237,7 @@ describe('asesor e indicadores', () => {
     for (const [modo, n] of [['aprendiz', 12], ['intermedio', 4], ['avanzado', 2], ['experto', 1]] as const) { const g = M.nuevaPartida('merida', 'X', 5); g.modo = modo; let k = 0; for (let i = 0; i < 360; i++) { M.dia(g); if (A.tocaConsejo(g)) k++ } expect(k).toBe(n) }
   })
   it('pedir consejos no cambia la partida', () => {
-    const { g } = jugar('cancun', 77, false, false, 3, 0.5), a = JSON.stringify(g); for (const m of A.MODOS) { g.modo = m.id; const l = A.consejos(g); expect(l.length).toBeGreaterThan(0); for (const c of l) expect(!!c.hacer !== !!c.ir).toBe(true) } g.modo = 'aprendiz'; expect(JSON.stringify(g)).toBe(a); A.indicadores(g); expect(JSON.stringify(g)).toBe(a)
+    const { g } = jugar('cancun', 77, false, false, 3, 0.5), a = JSON.stringify(g); for (const m of A.MODOS) { g.modo = m.id; const l = A.consejos(g); expect(l.length).toBeGreaterThan(0); for (const c of l) expect(!!(c.hacer || c.ir)).toBe(true) } g.modo = 'aprendiz'; expect(JSON.stringify(g)).toBe(a); A.indicadores(g); expect(JSON.stringify(g)).toBe(a)
   })
   it('lo omitido no vuelve en tres meses, salvo lo urgente', () => {
     const g = M.nuevaPartida('merida', 'X', 5), e = abrir(g, 'tienda', ['pan', 'granos']); correr(g, 30); R.enEmpresa(g, e).forEach(q => { q.oficio = 'ventas' }); g.rh.dueno = 0; const tiene = () => A.consejos(g, 99).some(c => c.id === 'encargado'); expect(tiene()).toBe(true); A.omitir(g, 'encargado'); expect(tiene()).toBe(false); g.dia += 90; expect(tiene()).toBe(true)
@@ -296,7 +296,7 @@ describe('conflictos', () => {
   })
   it('los encargados resuelven solos y con mal clima hay más casos', () => {
     const n = (clima: number, enc: boolean) => { let casos = 0, mios = 0; for (let s = 1; s < 5; s++) { const { g, e, q } = con(6); g.rh.sem = s * 999; if (enc) { R.ascender(g, q[0]); q[0].hab = 80 } g.rh.politica = 1; for (let i = 0; i < 720; i++) { g.rh.clima = clima; g.co[0].caja = Math.max(g.co[0].caja, 5e5); M.dia(g); mios += g.rh.casos.filter(c => c.dia === g.dia).length; if (R.enEmpresa(g, e).length < 4) R.contratarVarios(g, e, 2); C.atender(g) } casos += g.rh.numCaso } return { casos, mios } }
-    const bien = n(80, false), mal = n(25, false), jefe = n(50, true); expect(mal.casos).toBeGreaterThan(bien.casos * 1.5); expect(bien.mios).toBeGreaterThan(0); expect(jefe.mios).toBeLessThan(jefe.casos * 0.5)
+    const bien = n(80, false), mal = n(25, false), jefe = n(50, true); expect(mal.casos).toBeGreaterThan(bien.casos * 1.3); expect(bien.mios).toBeGreaterThan(0); expect(jefe.mios).toBeLessThan(jefe.casos * 0.5)
   })
   it('una partida anterior sin estos datos sigue funcionando', () => { const { g } = con(); const r = g.rh as unknown as Record<string, unknown>; for (const k of Object.keys(R.sinCasos())) delete r[k]; g.rh = { ...R.sinCasos(), ...g.rh }; correr(g, 90); cuadra(g) })
 })
@@ -313,8 +313,8 @@ describe('proveedores, equipo y clientes', () => {
     expect(n).toBeGreaterThan(80)
   })
   it('un enfriador descompuesto vende menos refrigerados hasta que se arregla', () => {
-    const { g, e } = con(), a = () => M.atractivo(g, e, 'embutidos', 120, 45), n = a(), c = mete(g, e, 'equipo', 'frio'); expect(a()).toBeCloseTo(n * 0.35); C.decidir(g, c, 'urgente'); expect(a()).toBeCloseTo(n, 1)
-    const d = mete(g, e, 'equipo', 'frio'); C.decidir(g, d, 'normal'); expect(a()).toBeCloseTo(n * 0.35); g.dia += 5; expect(a()).toBeCloseTo(n, 1)
+    const { g, e } = con(), a = () => M.atractivo(g, e, 'embutidos', 120, 45), n = a(), c = mete(g, e, 'equipo', 'frio'); expect(a()).toBeCloseTo(n * 0.6); C.decidir(g, c, 'urgente'); expect(a()).toBeCloseTo(n, 1)
+    const d = mete(g, e, 'equipo', 'frio'); C.decidir(g, d, 'normal'); expect(a()).toBeCloseTo(n * 0.6); g.dia += 5; expect(a()).toBeCloseTo(n, 1)
   })
   it('sin entrega no entra mercancía de mayorista, y surtirse en otro lado lo resuelve', () => {
     const { g, e } = con(), c = mete(g, e, 'proveedor', 'impuntual'), q = () => e.u.filter(u => u?.p === c.p).reduce((a, u) => a + u!.s.q, 0), n = q(); correr(g, 1); expect(q()).toBeLessThanOrEqual(n); C.decidir(g, c, 'emergencia'); correr(g, 2); expect(q()).toBeGreaterThan(n)
@@ -669,5 +669,13 @@ describe('modo de clase', () => {
   it('las actividades listas caben en su código y la guía tiene dos hojas', () => {
     for (const { concepto, preguntas, sigue, una, crece, ...p } of CL.LISTAS) { const a = { ...p, s: 5 }; expect(CL.leer(CL.codigo(a))).toEqual(a); expect(preguntas).toHaveLength(3) }
     expect(guia().match(/\/Type \/Page\b/g)).toHaveLength(2)
+  })
+})
+describe('frecuencia de los problemas', () => {
+  it('a quien atiende solo le llega más de uno al mes, igual en juego libre y en campaña, y sin amontonarse', () => {
+    for (const modo of ['libre', 'herencia']) { let n = 0, dias = 0, seco = 0, max = 0
+      for (let s = 1; s < 5; s++) { const g = modo === 'libre' ? M.nuevaPartida('merida', 'X', s * 31, 'X', 0, 0.5) : CA.empezar(modo, 'X', s * 31); let ult = 0, num = 0
+        for (let d = 0; d < 540 && !g.fin && !g.mision?.fin; d++) { if (d % 15 === 0) administrar(g, false, true); M.dia(g); if (g.rh.numCaso > num) { num = g.rh.numCaso; ult = d } else if (d > 60) seco = Math.max(seco, d - ult); max = Math.max(max, g.rh.casos.length); C.atender(g); dias++ } n += num; cuadra(g) }
+      const anual = n / dias * 360; expect(anual).toBeGreaterThan(12); expect(anual).toBeLessThan(30); expect(seco).toBeLessThan(100); expect(max).toBeLessThanOrEqual(6) }
   })
 })

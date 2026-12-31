@@ -20,10 +20,10 @@ const quitaEfectos = (e: Empresa, c: Caso) => { e.mal = (e.mal ?? []).filter(x =
 const FRIOS = ['refresco', 'embutidos', 'queso', 'helado'], PERECE = ['embutidos', 'queso', 'helado']
 type Falla = { tit: string; costo: number; txt: string; k: 'venta' | 'personal' | 'produccion'; m: number; ahora: string }
 const FALLA: Record<string, Falla> = {
-  frio: { tit: 'Enfriador descompuesto', costo: 2600, txt: 'El enfriador dejó de enfriar', k: 'venta', m: 0.35, ahora: 'enfriador descompuesto' },
-  caja: { tit: 'Caja registradora descompuesta', costo: 1300, txt: 'La caja registradora se trabó con gente formada', k: 'personal', m: 0.7, ahora: 'caja registradora descompuesta' },
-  compu: { tit: 'Falla la computadora', costo: 1700, txt: 'La computadora no enciende y están cobrando con libreta', k: 'personal', m: 0.85, ahora: 'cobran con libreta' },
-  mueble: { tit: 'Se venció un anaquel', costo: 800, txt: 'Se venció un anaquel y la mercancía quedó en el piso', k: 'venta', m: 0.93, ahora: 'anaquel roto' },
+  frio: { tit: 'Enfriador descompuesto', costo: 1700, txt: 'El enfriador dejó de enfriar', k: 'venta', m: 0.6, ahora: 'enfriador descompuesto' },
+  caja: { tit: 'Caja registradora descompuesta', costo: 800, txt: 'La caja registradora se trabó con gente formada', k: 'personal', m: 0.85, ahora: 'caja registradora descompuesta' },
+  compu: { tit: 'Falla la computadora', costo: 1000, txt: 'La computadora no enciende y están cobrando con libreta', k: 'personal', m: 0.92, ahora: 'cobran con libreta' },
+  mueble: { tit: 'Se venció un anaquel', costo: 500, txt: 'Se venció un anaquel y la mercancía quedó en el piso', k: 'venta', m: 0.96, ahora: 'anaquel roto' },
   maquina: { tit: 'Máquina descompuesta', costo: 6500, txt: 'La máquina principal se paró a media producción', k: 'produccion', m: 0.4, ahora: 'máquina descompuesta' },
   bomba: { tit: 'Falla la bomba de agua', costo: 15000, txt: 'La bomba de agua se quemó y no hay riego', k: 'produccion', m: 0.5, ahora: 'sin bomba de agua' },
 }
@@ -51,6 +51,8 @@ const comprados = (g: Estado, e: Empresa) => [...new Set(e.u.filter(u => u?.t ==
 
 // ---------- Aparición ----------
 export type Nuevo = Omit<Caso, 'id' | 'dia'>
+/** Parte de la existencia que falta o llega mala. Los problemas son frecuentes, así que cada uno cuesta poco. */
+const FALTA = 0.25, MALO = 0.22
 /** Arma un problema de ese tipo en la empresa, o null si ahí no puede pasar. Los daños se aplican en `golpe`. */
 export function crear(g: Estado, e: Empresa, tipo: 'proveedor' | 'equipo' | 'cliente'): Nuevo | null {
   const de = <T,>(l: T[]) => l[Math.floor(R.dado(g) * l.length)], base = { tipo, emp: e.id, a: -1, justo: false }
@@ -64,20 +66,20 @@ export function crear(g: Estado, e: Empresa, tipo: 'proveedor' | 'equipo' | 'cli
   // Lo que pasa por tu centro llega revisado y con existencias de reserva.
   const rep = reparto(g, e); if (rep && R.dado(g) < CEDIS.fallas * rep) return null
   const p = de(ps), sub = de(e.tipo === 'tienda' ? ['impuntual', 'incompleto', 'defectuoso', 'exhibicion'] : ['impuntual', 'incompleto', 'defectuoso']), n = producto(p), v = valor(e, p)
-  const txt = { impuntual: `El camión con ${n} no llegó a ${e.nombre} y queda poca mercancía.`, incompleto: `El pedido de ${n} llegó incompleto a ${e.nombre}, pero lo cobraron entero: faltan ${pesos(v * 0.4)}.`, defectuoso: `Parte del pedido de ${n} llegó en mal estado a ${e.nombre}. Vale ${pesos(v * 0.35)}.`, exhibicion: `El proveedor de ${n} reclama que en ${e.nombre} sus productos están en el peor lugar del anaquel.` }[sub]!
-  return { ...base, sub, p, monto: sub === 'incompleto' ? v * 0.4 : sub === 'defectuoso' ? v * 0.35 : 0, txt }
+  const txt = { impuntual: `El camión con ${n} no llegó a ${e.nombre} y queda poca mercancía.`, incompleto: `El pedido de ${n} llegó incompleto a ${e.nombre}, pero lo cobraron entero: faltan ${pesos(v * FALTA)}.`, defectuoso: `Parte del pedido de ${n} llegó en mal estado a ${e.nombre}. Vale ${pesos(v * MALO)}.`, exhibicion: `El proveedor de ${n} reclama que en ${e.nombre} sus productos están en el peor lugar del anaquel.` }[sub]!
+  return { ...base, sub, p, monto: sub === 'incompleto' ? v * FALTA : sub === 'defectuoso' ? v * MALO : 0, txt }
 }
 /** Lo que se sufre mientras nadie lo resuelve. */
 export function golpe(g: Estado, e: Empresa, c: Caso) {
   if (c.tipo === 'equipo') { const f = FALLA[c.sub!], x = { k: f.k, m: f.m, caso: c.id, txt: f.ahora }; if (c.sub === 'frio') FRIOS.forEach(p => pon(g, e, { ...x, p }, 40)); else pon(g, e, x, 40) }
-  if (c.sub === 'impuntual') { perder(g, e, c.p!, 0.7, 1); pon(g, e, { k: 'surtido', p: c.p, m: 0, caso: c.id, txt: `sin entrega de ${producto(c.p!)}` }, 40) }
-  if (c.sub === 'incompleto') perder(g, e, c.p!, 0.4)
+  if (c.sub === 'impuntual') { perder(g, e, c.p!, 0.3, 1); pon(g, e, { k: 'surtido', p: c.p, m: 0, caso: c.id, txt: `sin entrega de ${producto(c.p!)}` }, 40) }
+  if (c.sub === 'incompleto') perder(g, e, c.p!, FALTA)
 }
 
 // ---------- Decidir ----------
 const urgente = (c: Caso) => redondo(c.monto! * 1.6), barato = (c: Caso) => redondo(c.monto! * 0.4), nuevo = (c: Caso) => redondo(c.monto! * 4)
-const emergencia = (g: Estado, e: Empresa, c: Caso) => redondo(Math.max(400 * g.pl, mios(e, c.p!).reduce((a, u) => a + (u.t === 'venta' ? u.sal * u.s.c * 8 : 0), 0) * 0.1))
-const reponer = (g: Estado) => redondo(300 * g.pl), vale = (g: Estado) => redondo(150 * g.pl)
+const emergencia = (g: Estado, e: Empresa, c: Caso) => redondo(Math.max(300 * g.pl, mios(e, c.p!).reduce((a, u) => a + (u.t === 'venta' ? u.sal * u.s.c * 8 : 0), 0) * 0.06))
+const reponer = (g: Estado) => redondo(200 * g.pl), vale = (g: Estado) => redondo(100 * g.pl)
 export function opciones(g: Estado, e: Empresa, c: Caso): Opcion[] {
   const caja = g.co[0].caja, mano = destreza(g), sin = (k: number) => (caja < k ? 'No te alcanza.' : undefined)
   if (c.tipo === 'equipo') return [
@@ -96,9 +98,9 @@ export function opciones(g: Estado, e: Empresa, c: Caso): Opcion[] {
   ]
   const n = producto(c.p!)
   if (c.sub === 'impuntual') { const k = emergencia(g, e, c); return [
-    { id: 'reclamar', nombre: 'Llamar y exigir la entrega', efecto: 'Si funciona, llega mañana. Si no, tarda 10 días.', prob: mano },
+    { id: 'reclamar', nombre: 'Llamar y exigir la entrega', efecto: 'Si funciona, llega mañana. Si no, tarda 5 días.', prob: mano },
     { id: 'emergencia', nombre: 'Surtirte en otro lado', efecto: `Pagas ${pesos(k)} de más y no te quedas sin ${n}.`, no: sin(k) },
-    { id: 'dejar', nombre: 'Esperar', efecto: `Llega en unos 10 días. Vendes solo lo que quede.` }] }
+    { id: 'dejar', nombre: 'Esperar', efecto: `Llega en unos 5 días. Vendes solo lo que quede.` }] }
   if (c.sub === 'incompleto') return [
     { id: 'reclamar', nombre: 'Exigir que devuelvan todo', efecto: `Recuperas ${pesos(c.monto!)} o nada.`, prob: mano },
     { id: 'mitad', nombre: 'Negociar la mitad', efecto: `Recuperas ${pesos(c.monto! / 2)} seguro.` },
@@ -132,14 +134,14 @@ export function decidir(g: Estado, e: Empresa, c: Caso, id: string, jefe?: Jefe)
   if (c.tipo === 'cliente') {
     const p = id === 'escuchar' ? mano + (c.justo ? -0.2 : 0.2) : id === 'reponer' ? (c.justo ? 0.95 : 0.75) : id === 'vale' ? (c.justo ? 0.72 : 0.8) : id === 'discutir' ? (c.justo ? 0.03 : 0.2) : 0, ok = z < p
     if (id === 'reponer') pagar(g, e, reponer(g)); if (id === 'vale') pagar(g, e, vale(g))
-    if (ok) { if (id !== 'discutir') fama(g, e, id === 'reponer' && !c.justo ? 1.01 : 1.025); return { t: id === 'discutir' ? 'Se fue sin decir más. Esta vez tuviste suerte.' : 'Se fue tranquilo y dijo que volverá.', ok } }
-    fama(g, e, id === 'discutir' ? 0.9 : id === 'dejar' ? 0.94 : 0.965)
+    if (ok) { if (id !== 'discutir') fama(g, e, id === 'reponer' && !c.justo ? 1.02 : 1.04); return { t: id === 'discutir' ? 'Se fue sin decir más. Esta vez tuviste suerte.' : 'Se fue tranquilo y dijo que volverá.', ok } }
+    fama(g, e, id === 'discutir' ? 0.92 : id === 'dejar' ? 0.95 : 0.985)
     return { t: id === 'discutir' ? 'La discusión subió de tono, alguien la grabó y ya circula en redes.' : id === 'dejar' ? 'Se fue molesto y ya lo está contando.' : c.justo && id === 'escuchar' ? 'Tenía razón y esperaba algo más que una explicación.' : 'Se fue molesto a pesar de todo.', ok }
   }
   if (c.sub === 'impuntual') {
     const ok = id === 'emergencia' || (id === 'reclamar' && z < mano); if (id === 'emergencia') pagar(g, e, emergencia(g, e, c))
-    if (ok) quitaEfectos(e, c); else for (const x of e.mal ?? []) if (x.caso === c.id) x.hasta = g.dia + 10
-    return { t: id === 'emergencia' ? `Ya hay ${n} otra vez.` : ok ? `Se disculparon: el pedido de ${n} llega mañana.` : `El pedido de ${n} tardará 10 días.`, ok }
+    if (ok) quitaEfectos(e, c); else for (const x of e.mal ?? []) if (x.caso === c.id) x.hasta = g.dia + 5
+    return { t: id === 'emergencia' ? `Ya hay ${n} otra vez.` : ok ? `Se disculparon: el pedido de ${n} llega mañana.` : `El pedido de ${n} tardará 5 días.`, ok }
   }
   if (c.sub === 'incompleto') { const ok = id === 'mitad' || (id === 'reclamar' && z < mano), v = id === 'mitad' ? c.monto! / 2 : ok ? c.monto! : 0; if (v) cobrar(g, v); return { t: ok ? `Te devolvieron ${pesos(v)}.` : id === 'reclamar' ? 'Dicen que entregaron completo y no devolvieron nada.' : 'Perdiste lo que faltó.', ok } }
   if (c.sub === 'defectuoso') {

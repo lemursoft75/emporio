@@ -32,6 +32,10 @@ const TASA_EXT = { tienda: { proveedor: 0.034, equipo: 0.024, cliente: 0.042 }, 
 /** Hasta cuánto puede gastar por su cuenta quien está a cargo de un local. */
 const AUTORIZA = 8000
 const TASA = { retardo: 0.032, falta: 0.026, pleito: 0.017, insubordinacion: 0.012 }
+/** Un negocio chico tiene más tropiezos por persona; en una cadena se reparten y los atienden los mandos. */
+const tropiezos = (g: Estado) => 1 + 1.4 / Math.max(1, mias(g).length)
+/** Días mínimos entre dos problemas para el dueño, y días sin ninguno a partir de los que ya le toca uno. */
+const RESPIRO = 7, CALMA = 22
 /** Relaciones: no dependen del clima ni del carácter. */
 const ROMANCE = 0.007
 
@@ -227,21 +231,21 @@ export function dia(g: Estado) {
   }
   for (const e of g.emp) if (e.mal) { e.mal = e.mal.filter(x => x.hasta >= g.dia); if (!e.mal.length) delete e.mal }
   if (g.dia % 30 === 0) return // el cierre de mes ya trae consejos y avisos
-  if (!racha(g)) externos(g)
-  const f = Math.max(0.45, Math.min(2.8, Math.exp((60 - r.clima) / 28)))
+  if (!racha(g)) { externos(g); toca(g) }
+  const f = Math.max(0.45, Math.min(2.8, Math.exp((60 - r.clima) / 28))) * tropiezos(g)
   for (const q of [...r.gente]) {
     if (!r.gente.includes(q)) continue
     const e = g.emp.find(x => x.id === q.emp)!
     if (q.seVa && q.seVa <= g.dia) { const k = { nombre: q.nombre, encargado: q.oficio === 'encargado', sueldo: q.sueldo }; R.salir(g, q, 'abandono'); nuevo(g, { tipo: 'abandono', emp: e.id, a: q.id, justo: false, txt: `${q.nombre} dejó de venir a ${e.nombre} y mandó un mensaje: ya no regresa. Le pagaste lo que se le debía.`, ...k }); continue }
     if (R.ausente(g, q) || r.casos.some(c => c.a === q.id || c.b === q.id)) continue
     const m = q.amor ? (q.amor.dia <= g.dia ? L.pendiente(g, q) : null) : R.dado(g) < ROMANCE / 30 ? L.crear(g, e, q) : null
-    if (m) { if ((r.casos.length >= 2 || g.dia - r.ultimoCaso < 10) && !responsable(g, { ...m, id: 0, dia: 0 })) { if (m.evid) q.amor = { b: m.b, pu: m.pu, nombre: m.nombre, dia: g.dia + 5 } } else nuevo(g, m); continue }
+    if (m) { if ((r.casos.length >= 2 || g.dia - r.ultimoCaso < RESPIRO) && !responsable(g, { ...m, id: 0, dia: 0 })) { if (m.evid) q.amor = { b: m.b, pu: m.pu, nombre: m.nombre, dia: g.dia + 5 } } else nuevo(g, m); continue }
     const p = (f * caracter(q) * (tenso(g, q) ? 2.5 : 1) * (q.oficio === 'encargado' ? 0.35 : 1)) / 30, z = R.dado(g)
     let s = 0; const tipo = (Object.keys(TASA) as (keyof typeof TASA)[]).find(t => z < (s += TASA[t] * p)); if (!tipo) continue
     const x = delPersonal(g, e, q, tipo); if (!x) continue
-    // Al dueño no se le juntan: como mucho uno cada diez días, salvo en un día difícil.
-    if ((r.casos.length >= 2 || g.dia - r.ultimoCaso < 10) && !responsable(g, { ...x, id: 0, dia: 0 })) continue
-    if (tipo === 'falta') q.ausente = g.dia + 1 + Math.floor(R.dado(g) * 2)
+    // Al dueño no se le juntan: como mucho uno por semana, salvo en un día difícil.
+    if ((r.casos.length >= 2 || g.dia - r.ultimoCaso < RESPIRO) && !responsable(g, { ...x, id: 0, dia: 0 })) continue
+    if (tipo === 'falta') q.ausente = g.dia + 1
     nuevo(g, x)
   }
 }
@@ -261,11 +265,21 @@ function externos(g: Estado) {
   for (const e of mias(g)) {
     const t = TASA_EXT[e.tipo === 'tienda' ? 'tienda' : 'otra'], corto = e.tipo === 'tienda' && R.enEmpresa(g, e).length < R.necesita(g, e)
     const tasa = { proveedor: t.proveedor, equipo: t.equipo * (alta(g, e) ? 1.8 : 1) * (e.nuevo !== undefined && g.dia - e.nuevo < 720 ? 0.15 : 1), cliente: t.cliente * (corto ? 1.6 : 1) * (r.clima < 45 ? 1.4 : 1) }
-    const z = R.dado(g); let s = 0; const tipo = (['proveedor', 'equipo', 'cliente'] as const).find(k => z < (s += tasa[k] / 30)); if (!tipo) continue
+    const z = R.dado(g) / Math.min(1.8, tropiezos(g)); let s = 0; const tipo = (['proveedor', 'equipo', 'cliente'] as const).find(k => z < (s += tasa[k] / 30)); if (!tipo) continue
     const x = I.crear(g, e, tipo); if (!x) continue
-    if ((r.casos.length >= 2 || g.dia - r.ultimoCaso < 10) && !responsable(g, { ...x, id: 0, dia: 0 })) continue
+    if ((r.casos.length >= 2 || g.dia - r.ultimoCaso < RESPIRO) && !responsable(g, { ...x, id: 0, dia: 0 })) continue
     nuevo(g, x)
   }
+}
+/** Si el dueño lleva semanas sin un problema, le llega uno. Lo que ya atiende un mando no se fuerza. */
+function toca(g: Estado) {
+  const r = g.rh, l = mias(g).filter(e => e.tipo === 'tienda' && e.hist.length)
+  if (!l.length || r.casos.length || g.dia - r.ultimoCaso < CALMA || R.dado(g) > 0.12) return
+  const e = elige(g, l), q = R.enEmpresa(g, e).filter(x => !R.ausente(g, x) && x.oficio !== 'encargado' && !x.amor && !x.seVa), z = R.dado(g)
+  if (q.length && z < 0.55) {
+    const p = elige(g, q), tipo = elige(g, ['falta', 'retardo', 'retardo', 'pleito', 'insubordinacion'] as const), x = delPersonal(g, e, p, tipo)
+    if (x && !responsable(g, { ...x, id: 0, dia: 0 })) { if (tipo === 'falta') p.ausente = g.dia; nuevo(g, x) }
+  } else { const x = I.crear(g, e, elige(g, ['cliente', 'cliente', 'proveedor', 'equipo'] as const)); if (x && !responsable(g, { ...x, id: 0, dia: 0 })) nuevo(g, x) }
 }
 /** Un día difícil: todo pasa a la vez en el mismo local, más seguido en temporada alta. */
 function racha(g: Estado) {

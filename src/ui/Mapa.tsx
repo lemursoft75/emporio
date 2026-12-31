@@ -54,17 +54,8 @@ const casa = (g: Estado, t: M.Casilla, x: number, y: number) => { const f = (CAS
 const TALLERES: Record<string, string> = { granos: 'empacadora', botanas: 'botanas', pan: 'panaderia' }
 const local = (e: Empresa) => e.tipo === 'tienda' ? (e.co ? 'rival' : 'tienda') : e.tipo === 'taller' ? TALLERES[e.u.find(u => u?.t === 'produccion' && u.p)?.p ?? ''] ?? 'empacadora' : e.tipo
 const KE = 0.9, KC = 0.97
-/** Bodega con andenes y camionetas. */
-function cedis(c: C, x: number, y: number) {
-  caja(c, x, y - 4, 0.8, 26, '#e9edf5', '#c9d1e2')
-  const a = A * 0.8, b = B * 0.8
-  poli(c, '#e5246f', x - a, y - 25, x, y + b - 25, x, y + b - 30, x - a, y - 30); poli(c, '#b01252', x + a, y - 25, x, y + b - 25, x, y + b - 30, x + a, y - 30)
-  for (const t of [0.2, 0.5, 0.8]) { const X = x + a * t, Y = y - 4 + b * (1 - t); poli(c, '#3a4468', X - 4, Y + 1.8, X + 4, Y - 1.8, X + 4, Y - 13.8, X - 4, Y - 10.2) }
-  for (const [dx, dy, col] of [[12, 13, '#2436a8'], [27, 6, '#f7c948']] as [number, number, string][]) { caja(c, x + dx, y + dy, 0.15, 9, '#ffffff'); caja(c, x + dx + 5, y + dy + 2.5, 0.09, 6, col) }
-}
-const alto = (e: Empresa) => e.tipo === 'cedis' ? 48 : altoDe(local(e), 2 * A * KE)
+const alto = (e: Empresa) => altoDe(local(e), 2 * A * KE)
 function empresa(c: C, x: number, y: number, e: Empresa) {
-  if (e.tipo === 'cedis') return cedis(c, x, y)
   sprite(c, local(e), x, y, KE)
   if (e.tipo === 'fabrica') { c.fillStyle = 'rgba(245,245,248,.7)'; for (const [dx, dy, r] of [[-10, -57, 3], [0, -62, 4], [6, -70, 6]]) { c.beginPath(); c.arc(x + dx, y + dy, r, 0, 7); c.fill() } }
 }

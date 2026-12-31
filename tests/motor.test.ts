@@ -1,3 +1,4 @@
+import { guia } from '../src/ui/guia'
 import * as CL from '../src/motor/clase'
 import { ancho, codigos, renglones } from '../src/ui/pdf'
 import { claveDe, hayReporte, reporte } from '../src/ui/hojas'
@@ -664,5 +665,9 @@ describe('modo de clase', () => {
     const mala = c.slice(0, -4) + (c.endsWith('AAAA') ? 'BBBB' : 'AAAA'), x = CL.leerResultados(`Resultado de Ana:\n${c}\n\nOtro ${mala} y ${CL.codigoResultado({ ...r, nombre: 'Beto' })}`); expect(x.bien[0]).toEqual(r); expect(x.bien).toHaveLength(2); expect(x.mal).toBe(1); expect(CL.repetida(x.bien[0], x.bien)!.nombre).toBe('Beto')
     expect(CL.juntar(x.bien, [{ ...r, mes: 3 }])).toHaveLength(2); expect(CL.juntar([{ ...r, mes: 3 }], [r])[0].mes).toBe(r.mes); expect(CL.mediana([5, 1, 3, 100])).toBe(4)
     expect(CL.tabla([{ ...r, nombre: '=HYPERLINK("x")', empresa: 'A, "B"' }], ',').split('\r\n')[1].startsWith(`"'=HYPERLINK(""x"")","A, ""B"""`)).toBe(true)
+  })
+  it('las actividades listas caben en su código y la guía tiene dos hojas', () => {
+    for (const { concepto, preguntas, sigue, una, crece, ...p } of CL.LISTAS) { const a = { ...p, s: 5 }; expect(CL.leer(CL.codigo(a))).toEqual(a); expect(preguntas).toHaveLength(3) }
+    expect(guia().match(/\/Type \/Page\b/g)).toHaveLength(2)
   })
 })

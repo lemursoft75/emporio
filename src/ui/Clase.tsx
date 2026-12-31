@@ -3,9 +3,10 @@ import { createPortal } from 'react-dom'
 import { CIUDADES, ORIGEN } from '../motor/datos'
 import { MODOS, type Modo } from '../motor/asesor'
 import * as CL from '../motor/clase'
-import type { Actividad, Orden, Resultado } from '../motor/clase'
+import type { Actividad, Orden, Plan, Resultado } from '../motor/clase'
 import { balance, ciudadId, type Estado } from '../motor/motor'
 import { modoBajar, type Bajar } from './Copia'
+import { guia } from './guia'
 import { cargarAula, cargarDatos, corta, guardarAula, guardarDatos, pct, plata } from './util'
 
 const nivel = (m: Modo) => MODOS.find(q => q.id === m)!, origen = (p: number) => ORIGEN.find(o => o.propio === p)!
@@ -56,12 +57,14 @@ export function Docente({ cerrar }: { cerrar: () => void }) {
 }
 type Aulas = { aula: ReturnType<typeof cargarAula>; cambia: (a: ReturnType<typeof cargarAula>) => void }
 function Crear({ aula, cambia }: Aulas) {
-  const [f, setF] = useState({ titulo: '', ci: 'merida', propio: 0.5, meses: 36, modo: 'intermedio' as Modo, nota: '' }), [nueva, setNueva] = useState<Actividad | null>(null)
+  const [f, setF] = useState<Plan>({ titulo: '', ci: 'merida', propio: 0.5, meses: 36, modo: 'intermedio', nota: '' }), [nueva, setNueva] = useState<Actividad | null>(null)
   const hechas = aula.hechas.map(c => ({ c, a: CL.leer(c) })).filter((x): x is { c: string; a: Actividad } => !!x.a && (!nueva || CL.idDe(x.a) !== CL.idDe(nueva)))
   const crear = () => { const a = CL.leer(CL.codigo({ ...f, s: (Math.random() * 2 ** 31) | 0 }))!; setNueva(a); cambia({ ...aula, hechas: [CL.codigo(a), ...aula.hechas].slice(0, 30) }) }
   if (nueva) return <><div className="act"><Ficha a={nueva} />{nueva.nota && <p>{nueva.nota}</p>}</div><p>Mándalo a tu grupo. Quien lo abra empieza en las mismas condiciones.</p>
     <Copiar principal listo="Mensaje copiado. Pégalo en el chat o la plataforma de tu grupo." t={() => mensaje(nueva)}>Copiar mensaje con enlace</Copiar><Copiar listo="Código copiado." t={() => CL.codigo(nueva)}>Copiar solo el código</Copiar><button onClick={() => setNueva(null)}>Crear otra</button></>
   return <form onSubmit={e => { e.preventDefault(); crear() }}>
+    <Guia />
+    <fieldset className="listas"><legend>Empezar con una actividad lista</legend>{CL.LISTAS.map(({ titulo, ci, propio, meses, modo, nota, concepto }) => <button type="button" key={titulo} aria-pressed={f.titulo === titulo} onClick={() => setF({ titulo, ci, propio, meses, modo, nota })}><b>{titulo}</b><small>{concepto}. {ciudadId(ci).nombre}, {CL.duracion(meses)}.</small></button>)}</fieldset>
     <label htmlFor="ac-tit">Nombre de la actividad</label><input id="ac-tit" className="campo borde" required maxLength={CL.LARGO.titulo} placeholder="Por ejemplo, Práctica 1: punto de equilibrio" value={f.titulo} onChange={e => setF({ ...f, titulo: e.target.value })} />
     <label htmlFor="ac-ci">Ciudad</label><select id="ac-ci" className="campo borde" value={f.ci} onChange={e => setF({ ...f, ci: e.target.value })}>{CIUDADES.map(c => <option key={c.id} value={c.id}>{c.nombre}: {corta(c.capital)}, dificultad {c.dificultad.toLowerCase()}</option>)}</select>
     <label htmlFor="ac-or">De dónde sale el dinero</label><select id="ac-or" className="campo borde" value={f.propio} onChange={e => setF({ ...f, propio: +e.target.value })}>{ORIGEN.map(o => <option key={o.propio} value={o.propio}>{o.nombre}</option>)}</select>
@@ -70,6 +73,11 @@ function Crear({ aula, cambia }: Aulas) {
     <label htmlFor="ac-no">Instrucciones, opcional</label><textarea id="ac-no" className="libre" rows={3} maxLength={CL.LARGO.nota} placeholder="Qué deben buscar, qué entregar y para cuándo" value={f.nota} onChange={e => setF({ ...f, nota: e.target.value })} />
     <button className="principal">Crear actividad</button>
     {hechas.length > 0 && <details><summary>Actividades anteriores</summary>{hechas.map(({ c, a }) => <div key={c} className="act"><Ficha a={a} /><Copiar listo="Copiado." t={() => mensaje(a)}>Copiar mensaje</Copiar></div>)}</details>}</form>
+}
+function Guia() {
+  const [bajar, setBajar] = useState<Bajar | null>(null), [msg, setMsg] = useState('')
+  useEffect(() => { let vivo = true; modoBajar().then(b => { if (vivo) setBajar(() => b) }); return () => { vivo = false } }, [])
+  return bajar && <><button type="button" onClick={() => { bajar('emporio-guia-para-docentes.pdf', guia(), 'application/pdf').then(() => setMsg('Listo. Busca la guía en tus descargas.'), () => setMsg('No se guardó la guía.')) }}>Guía para docentes en PDF</button>{msg && <p role="status">{msg}</p>}</>
 }
 function Comparar({ aula, cambia }: Aulas) {
   const [t, setT] = useState(''), [msg, setMsg] = useState(''), [ord, setOrd] = useState<Orden>('patrimonio'), [borra, setBorra] = useState(false), [bajar, setBajar] = useState<Bajar | null>(null)

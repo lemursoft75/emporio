@@ -84,3 +84,16 @@ export function tabla(l: Resultado[], sep: string) {
   return [['Nombre', 'Empresa', 'Intento', 'Meses', 'Quebró', 'Patrimonio', 'Utilidad acumulada', 'Ventas', 'Margen neto %', 'Deuda', 'Ahorros personales', 'Tiendas', 'Personal', 'Capital propio inicial', 'Clave de partida', 'Actividad', 'Observación'],
     ...l.map(r => [r.nombre, r.empresa, r.intento, r.mes, r.quebro ? 'Sí' : 'No', r.patrimonio, r.utilidad, r.ventas, Math.round(margen(r) * 1000) / 10, r.deuda, r.ahorro, r.tiendas, r.gente, r.puso, r.clave, r.id, repetida(r, l) ? 'Misma partida que otra persona' : ''])].map(f => f.map(c).join(sep)).join('\r\n')
 }
+
+// ---------- Actividades listas ----------
+export type Plan = Omit<Actividad, 's'>
+/** `sigue`, `una` y `crece`: patrimonio final, en miles, de 8 partidas simuladas por estilo de juego. */
+export interface Lista extends Plan { concepto: string; preguntas: string[]; sigue: [number, number]; una: [number, number]; crece?: [number, number] }
+export const LISTAS: Lista[] = [
+  { titulo: 'Práctica 1: ¿cuánto vender para no perder?', ci: 'merida', propio: 1, meses: 12, modo: 'aprendiz', concepto: 'Punto de equilibrio', nota: 'Abre una tienda y mantenla con ganancias un año. En Finanzas, Análisis, sigue tu punto de equilibrio cada mes. Entrega tu resultado y tu reporte en PDF.',
+    preguntas: ['¿Cuál fue tu punto de equilibrio, y cuánto vendiste arriba o abajo de él?', '¿Qué gasto fijo lo movió más?', 'Si subes tus precios 5 %, ¿qué pasa con el punto de equilibrio y con tus ventas?'], sigue: [600, 680], una: [780, 870] },
+  { titulo: 'Práctica 2: crecer con dinero prestado', ci: 'merida', propio: 0.5, meses: 36, modo: 'intermedio', concepto: 'Endeudamiento y liquidez', nota: 'Empiezas con la mitad del dinero prestado. Decide si pagas pronto, ahorras o abres otra tienda. Vigila tu liquidez y tu endeudamiento. Entrega tu resultado y tu reporte en PDF.',
+    preguntas: ['¿Cuánto pagaste de intereses, y qué ganaste con ese dinero?', '¿En qué mes estuvo más baja tu caja, y por qué?', '¿Tu retorno sobre el capital superó la tasa del crédito?'], sigue: [470, 730], una: [1020, 1280], crece: [1240, 2170] },
+  { titulo: 'Práctica 3: de tendero a director', ci: 'campeche', propio: 0.5, meses: 60, modo: 'avanzado', concepto: 'Personal, delegación y crecimiento', nota: 'Forma una cadena rentable en cinco años. Cuida el clima laboral, la rotación y tu estrés: decide a quién contratar y qué delegar. Entrega tu resultado y tu reporte en PDF.',
+    preguntas: ['¿Cuánto te costaron las salidas de personal?', '¿Qué delegaste, cuándo, y qué cambió después?', '¿Cada tienda nueva mejoró tu margen o solo tus ventas?'], sigue: [690, 1000], una: [930, 1370], crece: [1560, 2180] },
+]

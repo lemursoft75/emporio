@@ -19,6 +19,7 @@ import { aspirantes, publicar, crearPuesto, type Puesto } from './motor/rh'
 import { Consejos, Tablero, type Fallo } from './ui/Asesor'
 import { MODOS, consejos, tocaConsejo, type Consejo, type Destino, type Modo } from './motor/asesor'
 import { Ciudades, Empresas, Finanzas, Mercado, Objetivos, Plaza, Terreno, VistaEmpresa } from './ui/Paneles'
+import { Exportar, Importar } from './ui/Copia'
 import { borrar, borrarVieja, cargar, corta, guardar, hayVieja, pct, plata } from './ui/util'
 
 type Vista = null | 'plaza' | 'equipo' | 'empresas' | 'mercado' | 'finanzas' | 'objetivos' | { x: number; y: number; ini?: { tipo: Tipo; ps: string[] } } | { id: number }
@@ -28,13 +29,13 @@ const NAV = [['mapa', 'Mapa'], ['empresas', 'Empresas'], ['equipo', 'Equipo'], [
 function Confirmar({ g, si, no, boton }: { g: Estado; si: () => void; no: () => void; boton: string }) {
   const n = g.emp.filter(e => e.co === 0).length
   return <div className="velo"><div role="alertdialog" aria-modal="true" aria-labelledby="t-borrar"><h2 id="t-borrar">¿Eliminar la partida?</h2>
-    <p>Vas a perder <b>{g.co[0].nombre}</b>{g.abiertas.length > 1 ? ` y sus ${g.abiertas.length} plazas` : ` en ${M.sede(g).nombre}`}: {n === 1 ? '1 empresa' : `${n} empresas`}, {g.rh.gente.length === 1 ? '1 empleado' : `${g.rh.gente.length} empleados`} y {corta(g.co[0].caja)} en caja, hasta el {M.fecha(g.dia)}.</p><p className="mal"><b>No se puede recuperar.</b></p>
+    <p>Vas a perder <b>{g.co[0].nombre}</b>{g.abiertas.length > 1 ? ` y sus ${g.abiertas.length} plazas` : ` en ${M.sede(g).nombre}`}: {n === 1 ? '1 empresa' : `${n} empresas`}, {g.rh.gente.length === 1 ? '1 empleado' : `${g.rh.gente.length} empleados`} y {corta(g.co[0].caja)} en caja, hasta el {M.fecha(g.dia)}.</p><p className="mal"><b>No se puede recuperar, a menos que la hayas exportado.</b></p>
     <div className="fila"><button className="peligro" onClick={si}>{boton}</button><button autoFocus onClick={no}>Conservarla</button></div></div></div>
 }
 
 function Inicio({ jugar, verIntro }: { jugar: (g: Estado, nueva?: boolean) => void; verIntro: () => void }) {
   useEffect(() => { preparaIntro() }, [])
-  const [previa, setPrevia] = useState(cargar), [vieja, setVieja] = useState(hayVieja), [ask, setAsk] = useState<null | 'borrar' | 'nueva'>(null), [ci, setCi] = useState(() => previa?.sede ?? 'merida'), [n, setN] = useState('Mi Emporio'), [dir, setDir] = useState(''), [foto, setFoto] = useState(0), [img, setImg] = useState<string>(), [propio, setPropio] = useState(0.5), [modo, setModo] = useState<Modo>('aprendiz'), [logo, setLogo] = useState<Eleccion>({ n: 0 }), plaza = M.ciudadId(ci)
+  const [previa, setPrevia] = useState(cargar), [vieja, setVieja] = useState(hayVieja), [ask, setAsk] = useState<null | 'borrar' | 'nueva'>(null), [copia, setCopia] = useState<null | 'sale' | 'entra'>(null), [ci, setCi] = useState(() => previa?.sede ?? 'merida'), [n, setN] = useState('Mi Emporio'), [dir, setDir] = useState(''), [foto, setFoto] = useState(0), [img, setImg] = useState<string>(), [propio, setPropio] = useState(0.5), [modo, setModo] = useState<Modo>('aprendiz'), [logo, setLogo] = useState<Eleccion>({ n: 0 }), plaza = M.ciudadId(ci)
   const fondo = useMemo(() => M.nuevaPartida(ci, '', 11), [ci])
   const nueva = () => { const p = M.nuevaPartida(ci, n.trim() || 'Mi Emporio', (Math.random() * 2 ** 31) | 0, dir.trim() || 'Dirección general', foto, propio); p.modo = modo; if (foto < 0) p.rh.dir.img = img; if (dir.trim()) p.rh.dir.fijo = true; M.ponerLogo(p, logo.n, logo.img); jugar(p, true) }
   return <div className="inicio"><Mapa g={fondo} tic={0} sel={null} tocar={() => {}} muestra /><Musica />
@@ -42,6 +43,8 @@ function Inicio({ jugar, verIntro }: { jugar: (g: Estado, nueva?: boolean) => vo
       
       <h1>Emporio</h1><p>De una tiendita a dueño de toda la cadena: del campo al mostrador.</p>
       {previa && <button type="button" className="principal" onClick={() => jugar(previa)}>Continuar con {previa.co[0].nombre}<small>{CIUDADES.find(c => c.id === previa.sede)?.nombre}, {M.fecha(previa.dia)}</small></button>}
+      {previa && <button type="button" className="suave" onClick={() => setCopia('sale')}>Exportar esta partida</button>}
+      <button type="button" className="suave" onClick={() => setCopia('entra')}>Importar una partida</button>
       {previa && <button type="button" className="suave" onClick={() => setAsk('borrar')}>Eliminar esta partida</button>}
       {vieja && <p className="nota">Tienes una partida de la versión anterior. Las reglas cambiaron por completo y no se puede continuar. <button type="button" className="enlace" onClick={() => { borrarVieja(); setVieja(false) }}>Borrarla</button></p>}
       <label htmlFor="director">Tu nombre, como director general</label><input id="director" className="campo" maxLength={26} placeholder="Escribe tu nombre" autoComplete="off" value={dir} onChange={e => setDir(e.target.value)} />
@@ -58,11 +61,12 @@ function Inicio({ jugar, verIntro }: { jugar: (g: Estado, nueva?: boolean) => vo
       <p className="nota">Empiezas sin empleados y con lo que cuesta abrir una tienda en esa plaza. Con tres tiendas que ganen podrás llegar a las otras tres ciudades. Las cifras de cada ciudad son estimaciones aproximadas, adaptadas al juego.</p>
       <button type="button" className="suave" onClick={verIntro}>Ver el video de inicio</button>
     </form>
+    {copia === 'sale' && previa && <Exportar g={previa} cerrar={() => setCopia(null)} />}{copia === 'entra' && <Importar previa={previa} listo={p => jugar(p)} cerrar={() => setCopia(null)} />}
     {ask && previa && <Confirmar g={previa} si={() => { if (ask === 'nueva') nueva(); else { borrar(); setPrevia(null); setAsk(null) } }} no={() => setAsk(null)} boton={ask === 'nueva' ? 'Eliminar y empezar de cero' : 'Eliminar partida'} />}</div>
 }
 
 function Juego({ g, salir }: { g: Estado; salir: () => void }) {
-  const [quitar, setQuitar] = useState(false), eliminada = useRef(false)
+  const [quitar, setQuitar] = useState(false), [copia, setCopia] = useState(false), eliminada = useRef(false)
   const [tic, setTic] = useState(0), [vel, setVel] = useState(0), [vista, setVista] = useState<Vista>(null), [msg, setMsg] = useState<string | null>(null), hoja = useRef<HTMLElement>(null)
   const [cons, setCons] = useState<{ lista: Consejo[]; hechos: Fallo; abierto: boolean } | null>(null), [conf, setConf] = useState(false), [tenso, setTenso] = useState(false), [ini, setIni] = useState<Puesto | undefined>(), [buzon, setBuzon] = useState(0), previo = useRef(0)
   const aconseja = useCallback(() => { setVel(0); setMsg(null); setCons({ lista: consejos(g), hechos: {}, abierto: true }) }, [g])
@@ -129,11 +133,12 @@ function Juego({ g, salir }: { g: Estado; salir: () => void }) {
       {!vista && !quedan && abierta && pend && <button className="mision" onClick={() => setVista('objetivos')}><Glifo n="objetivos" /><span>{pend.txt}</span></button>}
       <div className="toast" role="status">{msg && <p>{msg}</p>}</div><button className="menu" onClick={alMenu}><Glifo n="inicio" s={20} /><span>Menú</span></button><Musica /></main>
     {vista && <aside ref={hoja}><button className="cerrar" aria-label="Cerrar" onClick={() => setVista(null)}><Glifo n="x" /></button>
-      {vista === 'plaza' ? <Plaza {...ctx} /> : vista === 'equipo' ? <Equipo key={`${ini}${buzon}`} {...ctx} ini={ini} pestana={buzon ? 2 : 0} /> : vista === 'empresas' ? <Empresas {...ctx} /> : vista === 'mercado' ? <Mercado {...ctx} /> : vista === 'finanzas' ? <Finanzas {...ctx} /> : vista === 'objetivos' ? <Objetivos {...ctx} pedir={() => { previo.current = vel; aconseja() }} salir={alMenu} eliminar={() => { setVel(0); setQuitar(true) }} /> : e ? <VistaEmpresa key={clave} {...ctx} e={e} /> : 'x' in vista ? <Terreno key={clave} {...ctx} {...vista} /> : <p>Esta empresa ya no existe.</p>}</aside>}
+      {vista === 'plaza' ? <Plaza {...ctx} /> : vista === 'equipo' ? <Equipo key={`${ini}${buzon}`} {...ctx} ini={ini} pestana={buzon ? 2 : 0} /> : vista === 'empresas' ? <Empresas {...ctx} /> : vista === 'mercado' ? <Mercado {...ctx} /> : vista === 'finanzas' ? <Finanzas {...ctx} /> : vista === 'objetivos' ? <Objetivos {...ctx} pedir={() => { previo.current = vel; aconseja() }} salir={alMenu} exportar={() => { setVel(0); guardar(g); setCopia(true) }} eliminar={() => { setVel(0); setQuitar(true) }} /> : e ? <VistaEmpresa key={clave} {...ctx} e={e} /> : 'x' in vista ? <Terreno key={clave} {...ctx} {...vista} /> : <p>Esta empresa ya no existe.</p>}</aside>}
     <nav>{NAV.map(([k, t]) => <button key={k} aria-pressed={k === 'mapa' ? !vista : vista === k} onClick={() => { setIni(undefined); setBuzon(0); setVista(k === 'mapa' ? null : k) }}><Glifo n={k} /><span>{t}</span></button>)}</nav>
     {cons?.abierto && !g.fin && !g.gano && !quitar && <Consejos g={g} lista={cons.lista} hechos={cons.hechos} cambio={cambio} ir={lleva} seguir={() => { setCons(null); setVel(previo.current); previo.current = 0 }} />}
     {tenso && !conf && !cons?.abierto && !g.fin && !g.gano && !quitar && <AvisoEstres g={g} cambio={cambio} ver={p => { crearPuesto(g, p); g.rh.alertas.shift(); setTenso(false); setBuzon(0); setIni(p); setVista('equipo'); cambio() }} seguir={() => { g.rh.alertas.shift(); setTenso(false); setVel(previo.current); previo.current = 0; cambio() }} />}
     {conf && !g.fin && !g.gano && !quitar && <Conflicto g={g} cambio={cambio} seguir={() => { setConf(false); setVel(previo.current); previo.current = 0; cambio() }} />}
+    {copia && <Exportar g={g} cerrar={() => setCopia(false)} />}
     {quitar && <Confirmar g={g} boton="Eliminar y empezar de cero" no={() => setQuitar(false)} si={() => { eliminada.current = true; borrar(); salir() }} />}
     {(g.fin || g.gano) && <div className="velo"><div role="dialog" aria-modal="true"><h2>{g.fin ? 'Tu compañía quebró' : '¡Construiste un emporio!'}</h2><p>{g.fin ? 'Pasaste 60 días con la caja en negativo. Prueba con menos deuda, mejor ubicación y solo el personal que haga falta.' : `Llegaste a 100 millones de patrimonio en ${Math.floor(g.dia / 360)} años y ${Math.floor((g.dia % 360) / 30)} meses.`}</p>{g.fin ? <button className="principal" onClick={() => { eliminada.current = true; borrar(); salir() }}>Empezar de cero</button> : <button className="principal" onClick={() => { g.gano = false; cambio() }}>Seguir jugando</button>}</div></div>}
   </div>

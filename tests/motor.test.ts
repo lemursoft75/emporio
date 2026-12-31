@@ -1,3 +1,4 @@
+import { aCodigo, aTexto, deTexto, nombreArchivo } from '../src/ui/formato'
 import { describe, expect, it } from 'vitest'
 import * as M from '../src/motor/motor'
 import * as R from '../src/motor/rh'
@@ -490,4 +491,22 @@ describe('compañía grande', () => {
     g.rh.ej.control = { nombre: 'C', foto: -1, hab: 70, sueldo: 3e4, desde: 0, quejas: 0 }; g.dia = 270; B.cierre(g); expect(c.suspendida).toBeUndefined(); cuadra(g)
   })
   it('atender el estrés de alguien que ya se fue no truena', () => { const g = grande(1); g.rh.alertas.push('control'); expect(() => E.atender(g)).not.toThrow() })
+})
+
+describe('exportar e importar', () => {
+  const juega = () => { const g = M.nuevaPartida('merida', 'Ñandú & Cía', 7, 'Lía', 0, 1); for (let i = 0; i < 95; i++) M.dia(g); return g }
+  it('la partida regresa idéntica por archivo y por código', async () => {
+    const g = juega(), antes = JSON.stringify(g)
+    for (const t of [aTexto(g), await aCodigo(g), (await aCodigo(g)).replace(/(.{76})/g, '$1\n') + '\n', JSON.stringify(g)]) { const r = await deTexto(t); expect(typeof r).toBe('object'); expect(JSON.parse(JSON.stringify(r))).toEqual(JSON.parse(antes)) }
+    expect(nombreArchivo(g)).toBe('emporio-nandu-cia-dia95.json')
+  })
+  it('rechaza lo que no es una partida, sin tronar', async () => {
+    const g = juega(), c = await aCodigo(g), roto = { ...g, mkt: null }
+    for (const t of ['', 'hola', '{}', 'null', '[]', '{"v":2,"co":[],"emp":[]}', c.slice(0, 900), JSON.stringify({ ...g, v: 1 }), JSON.stringify(roto), JSON.stringify({ ...g, dia: null })]) expect(typeof await deTexto(t)).toBe('string')
+  })
+  it('quita imágenes que apunten a internet', async () => {
+    const g = juega(); g.rh.dir.img = 'https://ejemplo.com/x.png'
+    const r = await deTexto(aTexto(g)); expect(typeof r === 'object' && r.rh.dir.img).toBeUndefined()
+    g.rh.dir.img = 'data:image/jpeg;base64,AAAA'; const q = await deTexto(aTexto(g)); expect(typeof q === 'object' && q.rh.dir.img).toBe('data:image/jpeg;base64,AAAA')
+  })
 })

@@ -9,4 +9,4 @@ t = Image.fromarray(np.dstack([cv2.cvtColor(im, cv2.COLOR_BGR2RGB), a])[ys.min()
 def icono(nombre, lado, parte):
     w = round(lado * parte); b = t.convert('RGBa').resize((w, round(t.height * w / t.width)), Image.LANCZOS).convert('RGBA')
     o = Image.new('RGB', (lado, lado), '#2436a8'); o.paste(b, ((lado - w) // 2, (lado - b.height) // 2), b); o.save(f'public/{nombre}.png', optimize=True)
-icono('icono-192', 192, .88); icono('icono-512', 512, .88); icono('icono-mascara', 512, .66); icono('icono-apple', 180, .84)
+icono('icono-192', 192, .88); icono('icono-512', 512, .88); icono('icono-mascara', 512, .66); icono('apple-touch-icon', 180, .84)

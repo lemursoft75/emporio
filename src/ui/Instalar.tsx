@@ -9,7 +9,6 @@ const iphone = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platfo
 let aviso: Aviso | null = null, lista = false
 const oyentes = new Set<() => void>(), avisa = () => oyentes.forEach(f => f())
 if (propia) {
-  for (const [rel, href] of [['manifest', './manifest.webmanifest'], ['icon', './icono-192.png'], ['apple-touch-icon', './icono-apple.png']]) { const l = document.createElement('link'); l.rel = rel; l.href = href; document.head.append(l) }
   addEventListener('beforeinstallprompt', e => { e.preventDefault(); aviso = e as Aviso; avisa() })
   addEventListener('appinstalled', () => { aviso = null; avisa() })
   navigator.serviceWorker.addEventListener('message', e => { if (e.data === 'lista') { lista = true; avisa() } })

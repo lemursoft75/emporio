@@ -126,7 +126,7 @@ export function VistaEmpresa({ e, ...c }: Ctx & { e: Empresa }) {
     {mia && (e.tipo === 'fabrica' || e.tipo === 'cedis') && <Planta key={e.id} g={g} e={e} />}
     {esApoyo(e) && <Apoyo g={g} e={e} />}
     {mia && e.sup && <p className="nota">Cuenta como {D.SUPER.tiendas} tiendas. Cada pasillo compra, guarda y vende un producto.</p>}
-    {mia && e.tipo === 'tienda' && !e.sup && <Interior key={e.id} g={g} e={e} />}
+    {mia && e.tipo === 'tienda' && <Interior key={e.id} g={g} e={e} />}
     {!esApoyo(e) && <div className={e.sup ? 'plano super' : 'plano'} ref={plano}>
       {!e.sup && <svg viewBox="0 0 300 300" preserveAspectRatio="none" aria-hidden="true">{ls.map(([a, b]) => <line key={a + '-' + b} x1={(a % 3) * 100 + 50} y1={((a / 3) | 0) * 100 + 50} x2={(b % 3) * 100 + 50} y2={((b / 3) | 0) * 100 + 50} />)}</svg>}
       {e.u.map((v, k) => <Celda key={k} e={e} u={v} k={k} on={i === k} mia={mia} tocar={() => { setI(i === k ? null : k); if (i === null) plano.current?.scrollIntoView({ block: 'start' }) }} />)}

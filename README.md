@@ -59,6 +59,8 @@ Antes de publicar, actualiza `src/novedades.json` (cambia `id` para que se muest
 
 `src/ui/Planta.tsx` reparte al personal y mueve la banda según `marcha` (produce, avería o parada). Los planos están en `src/ui/lugares.ts`; las seis fábricas comparten cuarto y solo cambian las máquinas. Lo que ya no se ofrece (zapatos, bolsos) usa la base. Los dibujos salen de `arte/interior.py`.
 
+El supermercado (`SUPERMERCADO` en `lugares.ts`, `reparteSuper` y `compradores` en `Interior.tsx`) tiene cuatro cajas; solo se paga en las que tienen quien cobre.
+
 ## Supermercado y giros
 
 Un supermercado es una `tienda` con `sup`: pasillos que compran y venden solos, y cuenta como `SUPER.tiendas` en `cuantas` y `sanas`. `abrirSuper` recibe cinco tiendas de la ciudad, pasa gente y mercancía y crea el crédito de obra (`g.obras`). `estimarSuper` calcula lo que dejaría y lo que les quita a las demás tiendas. Si existe `src/arte/super.webp` el mapa lo usa; si no, dibuja una nave sencilla. Qué se ofrece en cada negocio está en `EN_TIENDA`, `EN_SUPER`, `EN_FABRICA`, `EN_TALLER` y `EN_GRANJA`.

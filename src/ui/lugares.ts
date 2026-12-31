@@ -6,7 +6,7 @@ export interface Mueble { z: number; p: Punto[] }
 export interface Lugar {
   /** esquina de arriba a la izquierda, ancho y alto del recorte */ caja: [x: number, y: number, w: number, h: number]
   /** estatura de una persona de pie */ alto: number
-  nodos: Record<string, Punto>; lineas: string[]
+  nodos: Record<string, Punto>; lineas: string[]; /** cajas de cobro, si hay varias */ cajas?: string[]
   /** contorno de lo que puede tapar a alguien: quien pisa más arriba que `z` queda detrás */ muebles: Mueble[]
   /** a dónde va cada papel y hacia dónde mira al llegar */ metas: Record<string, [string, Lado][]>
 }
@@ -164,3 +164,49 @@ export const CEDIS: Lugar = {
   },
 }
 export const RECIBE: Punto = [1470, 1075]
+
+// ---------- Supermercado ----------
+/** Corta un mueble largo en tramos: en diagonal, cada tramo tapa desde una altura distinta. */
+function tramos(p: Punto[], cortes: number[], zs: number[]): Mueble[] {
+  const lado = (l: Punto[], x: number, s: 1 | -1) => l.flatMap((a, i) => { const b = l[(i + 1) % l.length], da = (a[0] - x) * s, db = (b[0] - x) * s, c: Punto[] = da >= 0 ? [a] : []; if (da * db < 0) c.push([x, a[1] + ((b[1] - a[1]) * da) / (da - db)]); return c })
+  return zs.map((z, i) => ({ z, p: lado(lado(p, cortes[i], 1), cortes[i + 1], -1) }))
+}
+const CUATRO = [0, 1, 2, 3], corre = ([x, y]: Punto, i: number): Punto => [x + 125 * i, y + 68 * i]
+export const SUPERMERCADO: Lugar = {
+  caja: [78, 347, 1776, 1239], alto: 140, cajas: CUATRO.map(i => 'caja' + (i + 1)),
+  nodos: {
+    ...Object.fromEntries(CUATRO.flatMap(i => [['caja' + (i + 1), corre([486, 1203], i)], ['paso' + (i + 1), corre([572, 1157], i)], ['cruce' + (i + 1), corre([625, 1120], i)]])),
+    pan1: [425, 1085], pan2: [510, 1045], izq1: [615, 1030], izq2: [735, 958], izq3: [855, 885], ab0: [735, 1030], ab1: [860, 1102], ab2: [980, 1166], ab3: [1110, 1240], bc0: [870, 968], bc1: [985, 1032], bc2: [1100, 1095], bc3: [1240, 1170],
+    c0: [965, 888], c1: [1085, 941], c2: [1200, 1001], c3: [1310, 1064], c4: [1385, 1108], hall: [1020, 800], oficina: [1075, 745], bodega: [1155, 760], r1: [1205, 825], r2: [1300, 873], r3: [1400, 928], r4: [1500, 985], r5: [1590, 1032], hueco: [1277, 950], t1: [1465, 1085], t2: [1535, 1036],
+    ropa: [1405, 1185], frente: [1095, 1305], entrada: [1230, 1290], puerta: [1345, 1338],
+  },
+  lineas: [
+    ...CUATRO.flatMap(i => [`caja${i + 1} paso${i + 1}`, `paso${i + 1} cruce${i + 1}`]), 'cruce1 cruce2', 'cruce2 cruce3', 'cruce3 cruce4', 'cruce4 frente', 'frente ab3', 'frente entrada', 'entrada puerta', 'cruce1 izq1', 'pan1 pan2', 'pan2 izq1', 'izq1 izq2', 'izq2 izq3', 'izq2 ab0', 'ab0 ab1', 'ab1 ab2', 'ab2 ab3', 'izq3 bc0', 'bc0 bc1', 'bc1 bc2', 'bc2 bc3', 'ab3 bc3', 'bc3 c4', 'izq3 c0', 'c0 c1', 'c1 c2', 'c2 c3', 'c3 c4', 'c0 hall', 'hall oficina', 'hall bodega', 'oficina bodega', 'bodega r1', 'r1 r2', 'r2 r3', 'r3 r4', 'r4 r5', 'c2 hueco', 'hueco r2', 'c4 t1', 't1 t2', 't2 r4', 't2 r5', 'c4 ropa',
+  ],
+  muebles: [
+    { z: 1000, p: [[109, 1016], [117, 984], [144, 966], [212, 1003], [265, 1002], [391, 938], [399, 924], [428, 947], [428, 1037], [304, 1106], [278, 1119], [204, 1119], [178, 1097], [109, 1058]] },
+    { z: 945, p: [[399, 926], [433, 916], [486, 884], [509, 868], [533, 873], [557, 911], [557, 903], [578, 874], [612, 895], [612, 943], [557, 972], [428, 1038], [428, 947]] },
+    ...tramos([[583, 876], [588, 850], [686, 789], [688, 779], [707, 775], [723, 784], [817, 739], [817, 721], [833, 712], [844, 724], [857, 726], [874, 747], [878, 795], [862, 814], [615, 943], [612, 895]], [560, 746, 890], [866, 815]),
+    ...tramos([[638, 972], [695, 948], [715, 962], [1065, 1140], [1078, 1150], [1078, 1265], [1005, 1290], [655, 1098], [638, 1085]], [630, 780, 920, 1085], [1080, 1150, 1230]),
+    ...tramos([[773, 900], [820, 888], [845, 895], [1195, 1075], [1207, 1085], [1207, 1192], [1157, 1222], [790, 1010], [773, 1000]], [765, 915, 1055, 1215], [998, 1076, 1158]),
+    ...tramos([[900, 830], [945, 820], [967, 832], [967, 800], [1003, 770], [1047, 800], [1047, 872], [1310, 1000], [1333, 1015], [1333, 1128], [1283, 1155], [920, 965], [900, 940]], [890, 1040, 1180, 1340], [940, 1010, 1090]),
+    { z: 890, p: [[1055, 815], [1085, 795], [1105, 788], [1160, 788], [1270, 845], [1275, 860], [1275, 912], [1207, 946], [1055, 868]] },
+    { z: 1005, p: [[1270, 950], [1312, 905], [1380, 905], [1500, 958], [1507, 985], [1507, 1030], [1425, 1073], [1270, 995]] },
+    { z: 1095, p: [[1543, 1050], [1590, 1022], [1690, 1075], [1690, 1125], [1632, 1155], [1543, 1110]] },
+    { z: 1150, p: [[1437, 1107], [1490, 1075], [1587, 1130], [1585, 1180], [1530, 1207], [1437, 1160]] },
+    ...CUATRO.flatMap(i => [{ z: 1120 + 68 * i, p: mueve([[422, 1103], [431, 1092], [431, 1074], [452, 1067], [456, 1092], [466, 1099], [466, 1116], [443, 1129], [422, 1118]], 125 * i, 68 * i) }, { z: 1150 + 68 * i, p: mueve([[376, 1145], [396, 1134], [473, 1101], [478, 1108], [491, 1103], [488, 1091], [515, 1088], [515, 1092], [529, 1087], [528, 1068], [557, 1070], [557, 1082], [574, 1091], [574, 1103], [567, 1108], [567, 1142], [428, 1212], [387, 1188], [386, 1168], [376, 1158]], 125 * i, 68 * i) }]),
+    { z: 1290, p: [[1373, 1236], [1388, 1230], [1423, 1245], [1420, 1290], [1395, 1300], [1375, 1285]] },
+    { z: 1400, p: [[1005, 1398], [1175, 1310], [1200, 1310], [1235, 1330], [1235, 1385], [1060, 1480], [1010, 1458]] },
+    { z: 1400, p: [[1253, 1276], [1456, 1170], [1456, 1196], [1253, 1302]] },
+  ],
+  metas: {
+    cliente: [['pan1', 1], ['pan2', -1], ['izq2', -1], ['izq3', -1], ['ab1', -1], ['ab2', 1], ['bc1', -1], ['bc2', 1], ['c1', 1], ['c2', 1], ['c3', 1], ['r1', 1], ['r2', 1], ['r3', 1], ['r4', 1], ['t1', 1], ['r5', 1], ['ropa', 1]],
+    bolsa: CUATRO.map(i => ['caja' + (i + 1), -1] as [string, Lado]),
+    surte: [['ab0', -1], ['ab2', -1], ['bc0', -1], ['bc2', -1], ['c1', -1], ['c3', -1], ['bodega', 1], ['r2', 1], ['r4', 1], ['t1', 1], ['hueco', -1]],
+    barre: [['cruce2', 1], ['cruce4', 1], ['izq1', 1], ['hall', 1], ['frente', 1], ['bc3', 1]],
+    vigila: [['entrada', 1], ['entrada', 1], ['frente', -1], ['ropa', 1], ['cruce1', -1], ['hall', 1]],
+    manda: [['oficina', 1], ['hall', -1], ['cruce2', -1], ['cruce4', -1], ['bc3', -1], ['r3', -1], ['izq2', -1]],
+  },
+}
+/** Lugares fijos: quien cobra en cada caja, los dos mostradores, y dónde te paras tú y la jefatura. */
+export const COBRAN = CUATRO.map(i => corre([491, 1134], i)), PAN: Punto[] = [[330, 985], [475, 925]], CARNE: Punto[] = [[655, 850], [785, 780]], EN_SUPER: Punto[] = [[985, 800], [1105, 742]], RECLAMO: Punto = [600, 1060]

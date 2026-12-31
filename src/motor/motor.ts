@@ -5,6 +5,8 @@ import * as RH from './rh'
 import * as CON from './conflictos'
 import * as INC from './incidentes'
 import * as EST from './estres'
+import * as CAM from './campana'
+import * as RAN from './rangos'
 import * as SOC from './socios'
 import * as COR from './corporativo'
 import * as BOL from './bolsa'
@@ -64,6 +66,8 @@ export interface Estado {
   /** consejos omitidos y el día en que se omitieron */ omitidos: Record<string, number>
   /** merma del mes en curso, en pesos */ merma: number
   fin: null | 'quiebra'; gano: boolean
+  /** rango más alto del juego libre */ rango?: number
+  /** solo en partidas de la campaña */ mision?: CAM.EnMision
   rh: RH.Equipo
   soc: SOC.Sociedad
   bolsa?: BOL.Bolsa
@@ -100,7 +104,7 @@ export function azar(g: { semilla: number }) {
   return ((t ^ (t >>> 14)) >>> 0) / 4294967296
 }
 const elegir = <T,>(g: Estado, a: T[]) => a[Math.floor(azar(g) * a.length)]
-const libro0 = (): Libro => ({ ventas: 0, costo: 0, nomina: 0, renta: 0, operacion: 0, central: 0, ejecutivos: 0, personal: 0, publicidad: 0, depreciacion: 0, interes: 0, impuesto: 0, otros: 0 })
+export const libro0 = (): Libro => ({ ventas: 0, costo: 0, nomina: 0, renta: 0, operacion: 0, central: 0, ejecutivos: 0, personal: 0, publicidad: 0, depreciacion: 0, interes: 0, impuesto: 0, otros: 0 })
 const cuentas0 = (): Cuentas => ({ rev: 0, cogs: 0, ops: 0, adv: 0 })
 export const neta = (l: Libro) => l.ventas - l.costo - l.nomina - l.renta - l.operacion - l.central - l.ejecutivos - l.personal - l.publicidad - l.depreciacion - l.interes - l.impuesto + l.otros
 export const resultado = (c: Cuentas) => c.rev - c.cogs - c.ops - c.adv
@@ -239,6 +243,7 @@ export function prestamo(g: Estado, co: number, monto: number) {
   const c = g.co[co]
   const m = monto > 0 ? Math.min(monto, disponible(g, co)) : -Math.min(-monto, c.deuda, Math.max(0, c.caja))
   if (monto > 0 && m <= 0) return 0
+  if (m > 0 && co === 0 && g.mision) g.mision.pidio = true
   c.deuda += m; c.caja += m; c.deudaMes += m; return m
 }
 export function gastar(g: Estado, co: number, k: 'operacion' | 'publicidad' | 'nomina' | 'renta' | 'central', m: number, e?: Empresa) {
@@ -586,7 +591,7 @@ function publicidad(g: Estado) {
 
 // ---------- Un día ----------
 export function dia(g: Estado) {
-  if (g.fin) return
+  if (g.fin || g.mision?.fin) return
   g.dia++
   for (const e of g.emp) for (const u of e.u) if (u) u.hoy = 0
   enTodas(g, () => operar(g)); enTodas(g, () => mercado(g)); publicidad(g)
@@ -598,7 +603,7 @@ export function dia(g: Estado) {
   enTodas(g, () => { g.ev = g.ev.filter(e => e.fin > g.dia) })
   if (g.dia % 30 === 0) cierreMes(g)
   if (g.logo?.impulso && g.dia === g.logo.dia + D.CAMBIO_LOGO.dias) avisar(g, 'La gente ya reconoce tu logo nuevo y le gusta: durante un año tus tiendas atraen más clientes.', 'bien')
-  misiones(g)
+  misiones(g); RAN.revisar(g)
   for (const c of g.co) {
     c.rojo = c.caja < 0 ? c.rojo + 1 : 0
     if (c.id === 0) {
@@ -606,6 +611,7 @@ export function dia(g: Estado) {
       if (c.rojo >= 60) { g.fin = 'quiebra'; avisar(g, 'Quiebra: 60 días con la caja en negativo.', 'mal') }
     }
   }
+  CAM.revisar(g)
 }
 /** Producción, compras y gastos del día en la ciudad en uso. */
 function operar(g: Estado) {

@@ -1,10 +1,9 @@
 {
-  "id": "2026-12-31",
+  "id": "2026-12-31b",
   "lista": [
-    "Botón para salir del juego, con tu partida guardada.",
-    "Aviso cuando hay una versión nueva, para actualizar con un toque.",
-    "Exporta e importa tu partida para llevarla a otro dispositivo.",
-    "Instala Emporio en tu teléfono y juega sin internet.",
-    "Desde las 10 tiendas: oficina corporativa, centro de distribución y Bolsa."
+    "Campaña: tres misiones con historia, tiempo límite y estrellas. Se guarda aparte de tu partida.",
+    "Seis rangos en el juego libre, de Changarrero a Leyenda.",
+    "Tus récords se conservan aunque elimines la partida.",
+    "Después de los 100 millones, el juego te propone el siguiente rango."
   ]
 }

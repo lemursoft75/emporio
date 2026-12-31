@@ -180,3 +180,13 @@ header{position:relative}header .logo{margin-left:-10px}
 .version{position:fixed;z-index:8;left:50%;transform:translateX(-50%);bottom:calc(86px + var(--sb));width:min(440px,calc(100% - 24px));background:#fff;color:var(--noche);border:2px solid var(--rosa);border-radius:16px;padding:14px 16px;box-shadow:0 8px 28px #1c1f3a66}.version p{margin:0 0 10px}.version .fila button{flex:1;min-height:44px;font-size:16px;width:auto}
 .despedida{min-height:100dvh;background:var(--azul);color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:24px}.despedida p{font-size:18px;max-width:340px}.despedida button{max-width:320px;margin-top:14px}.novedades{padding-left:20px;margin:0 0 14px}.novedades li{margin-bottom:8px}
 .despedida h1{color:#fff;margin:0 0 14px}
+/* Campaña, rangos y récords */
+.seg.dos{flex-wrap:nowrap}.seg.dos button{flex:1 1 0;flex-direction:column;gap:2px;text-align:center;min-height:76px}.seg.dos small{font-weight:400;font-size:13px;line-height:1.25}.inicio form h2{color:#fff;margin:26px 0 8px;padding:0}
+.estrella{fill:none;stroke:#9aa0c4;flex:none}.estrella.si{fill:#ffb703;stroke:#d98a00}.estrellas{display:inline-flex;gap:3px;margin-top:6px}.copia>.estrellas{display:flex;justify-content:center;margin:4px 0 12px}
+.ciudad.cerrada{opacity:.6}.premios{list-style:none;padding:0;margin:10px 0 14px}.premios li{display:flex;gap:10px;align-items:center;padding:5px 0}
+.avance{height:12px;border-radius:6px;background:var(--raya);overflow:hidden;margin:6px 0 8px}.avance i{display:block;height:100%;background:var(--bien);border-radius:6px}
+.rangos{list-style:none;padding:0;margin:8px 0}.rangos li{display:flex;justify-content:space-between;padding:6px 0;border-bottom:1px solid var(--raya);color:var(--gris)}.rangos .hecho{color:inherit}.rangos [aria-current]{font-weight:750}
+.mejores{margin:6px 0;padding:0;list-style:none}.mejores li{display:flex;justify-content:space-between;gap:12px;padding:7px 0;border-bottom:1px solid #8884}.mejores small{display:block;opacity:.75}.mejores b{white-space:nowrap}
+.mis-records{margin:12px 0}summary{cursor:pointer;padding:12px 0;font-weight:650}
+.ciudad span .estrellas{display:flex;grid-column:1/-1;padding:0;margin:4px 0 0;background:none;border:0}
+.inicio .seg.dos button{background:transparent;color:#fff;border-color:#ffffff66}.inicio .seg.dos button[aria-pressed=true]{background:#fff;color:var(--noche);border-color:#fff}

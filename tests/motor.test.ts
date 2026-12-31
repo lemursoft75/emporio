@@ -11,6 +11,8 @@ import * as B from '../src/motor/bolsa'
 import * as COR from '../src/motor/corporativo'
 import * as Pf from '../src/motor/perfil'
 import * as C from '../src/motor/conflictos'
+import * as CA from '../src/motor/campana'
+import * as RG from '../src/motor/rangos'
 import { administrar, administrarRed, jugar, obedecer } from './bot'
 import { CIUDADES, CONSUMO, P } from '../src/motor/datos'
 
@@ -509,4 +511,39 @@ describe('exportar e importar', () => {
     const r = await deTexto(aTexto(g)); expect(typeof r === 'object' && r.rh.dir.img).toBeUndefined()
     g.rh.dir.img = 'data:image/jpeg;base64,AAAA'; const q = await deTexto(aTexto(g)); expect(typeof q === 'object' && q.rh.dir.img).toBe('data:image/jpeg;base64,AAAA')
   })
+})
+describe('rangos y récords', () => {
+  it('el rango sube, avisa y no baja', () => {
+    const g = M.nuevaPartida('merida', 'X', 5); M.dia(g); expect(g.rango).toBe(0); g.co[0].caja += 12e6; g.co[0].capital += 12e6; M.dia(g); expect(RG.RANGOS[g.rango!].nombre).toBe('Empresario'); expect(g.avisos.some(a => a.txt.includes('Empresario'))).toBe(true)
+    g.co[0].caja -= 12e6; g.co[0].capital -= 12e6; M.dia(g); expect(g.rango).toBe(2)
+  })
+  it('descuenta la inflación y respeta las fronteras', () => { expect([2e6 - 1, 2e6, 1e8, 1e9].map(RG.rangoDe)).toEqual([0, 1, 3, 5]); const g = M.nuevaPartida('merida', 'X', 5); g.pl = 2; expect(RG.patrimonioReal(g)).toBeCloseTo(250_000) })
+  it('los récords solo mejoran y las misiones no cuentan', () => {
+    const g = M.nuevaPartida('merida', 'Uno', 5), h = M.nuevaPartida('campeche', 'Dos', 5); g.dia = 800; h.dia = 400; const r = RG.superar(RG.superar({}, g), h)
+    expect(r.anos).toEqual({ v: 2, quien: 'Uno' }); expect(r.patrimonio).toEqual({ v: 500_000, quien: 'Uno' }); expect(r.tiendas).toBeUndefined(); const c = CA.empezar('cortina', 'Tres', 5); c.dia = 9000; expect(RG.superar(r, c)).toBe(r)
+  })
+})
+describe('campaña', () => {
+  const jugarMision = (id: string, s: number, bien: boolean) => {
+    const g = CA.empezar(id, 'X', s)
+    for (let d = 0; d < 1801 && !g.mision!.fin; d++) {
+      if (bien && id === 'herencia') {
+        if (d % 30 === 0) for (const c of A.consejos(g)) { if (c.hacer) { if (c.hacer()) A.omitir(g, c.id) } else if (c.ir!.t === 'empresa' && c.ir!.vacantes) R.contratarVarios(g, g.emp.find(e => e.co === 0)!, c.ir!.vacantes) }
+        if (d === 2) { R.ponerPolitica(g, 1.12); for (const e of M.tiendasDe(g, 0)) for (const u of e.u) if (u?.t === 'venta') u.modo = 'gerente' }
+      } else if (bien && d % 15 === 0) { administrar(g, false, false, !g.emp.some(e => e.co === 0)); if (g.credito && g.co[0].caja > 90_000) M.adelantar(g, g.co[0].caja - 90_000) }
+      M.dia(g); C.atender(g)
+    } cuadra(g); return g
+  }
+  it('las tres misiones se pueden cumplir, la mayoría con tres estrellas', () => {
+    for (const m of CA.CAMPANA) { const r = [1, 2, 3, 4, 5].map(s => jugarMision(m.id, s * 77, true).mision!); expect(r.filter(x => x.fin === 'bien').length, m.id).toBeGreaterThanOrEqual(4); expect(r.filter(x => CA.contar(x.estrellas) === 3).length, m.id).toBeGreaterThanOrEqual(3) }
+  }, 30000)
+  it('sin hacer nada se pierden', () => { for (const m of CA.CAMPANA) for (const s of [77, 154]) { const x = jugarMision(m.id, s, false).mision!; expect(x.fin, m.id).toBe('mal'); expect(x.motivo).toBeTruthy() } }, 30000)
+  it('la herencia empieza cuadrada, abierta y perdiendo dinero', () => { const g = CA.empezar('herencia', 'X', 77); cuadra(g); expect(g.emp.filter(e => e.co === 0).length).toBe(1); correr(g, 30); expect(g.co[0].hist[0].neta).toBeLessThan(0); const h = g.co[0].hist[0]; expect(Math.abs(h.dCaja)).toBeLessThan(180_000); cuadra(g) })
+  it('pagar todo el crédito el primer día no la cumple', () => { const g = CA.empezar('fiado', 'X', 77); M.adelantar(g, 1e9); expect(g.credito).toBeNull(); correr(g, 40); expect(g.mision!.fin).toBeUndefined() })
+  it('más de 15 días en rojo pierde «Todo fiado»', () => { const g = CA.empezar('fiado', 'X', 77); const q = g.co[0]; q.capital -= 9e6; q.caja -= 9e6; correr(g, 15); expect(g.mision!.fin).toBeUndefined(); correr(g, 1); expect(g.mision!.fin).toBe('mal') })
+  it('las estrellas se acumulan entre intentos y abren la siguiente', () => {
+    const g = CA.empezar('cortina', 'X', 1); expect(CA.abierta({}, 0)).toBe(true); expect(CA.abierta({}, 1)).toBe(false); g.mision!.estrellas = [true, false, true]
+    let a = CA.sumar({}, g); g.mision!.estrellas = [true, true, false]; a = CA.sumar(a, g); expect(a.cortina).toEqual([true, true, true]); expect(CA.abierta(a, 1)).toBe(true); expect(CA.abierta(a, 2)).toBe(false)
+  })
+  it('terminada, el tiempo ya no corre', () => { const g = CA.empezar('cortina', 'X', 1); g.mision!.fin = 'mal'; M.dia(g); expect(g.dia).toBe(0) })
 })

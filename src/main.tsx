@@ -23,68 +23,88 @@ import { Exportar, Importar } from './ui/Copia'
 import { Instalar } from './ui/Instalar'
 import { AvisoVersion, Novedades, hayNovedades } from './ui/Version'
 import { Despedida } from './ui/Salir'
-import { borrar, borrarVieja, cargar, corta, guardar, hayVieja, pct, plata } from './ui/util'
+import { ElegirMision, Encargo, Resultado, pendiente } from './ui/Campana'
+import { Marcas, metaLibre } from './ui/Rangos'
+import { superar } from './motor/rangos'
+import * as CA from './motor/campana'
+import { borrar, borrarVieja, cargar, cargarAvance, cargarMision, cargarPerfil, cargarRecords, corta, guardar, guardarAvance, guardarPerfil, hayVieja, pct, plata } from './ui/util'
 
+import type { Perfil } from './ui/util'
 type Vista = null | 'plaza' | 'equipo' | 'empresas' | 'mercado' | 'finanzas' | 'objetivos' | { x: number; y: number; ini?: { tipo: Tipo; ps: string[] } } | { id: number }
 const RITMO = [0, 700, 250, 70]
 const NAV = [['mapa', 'Mapa'], ['empresas', 'Empresas'], ['equipo', 'Equipo'], ['mercado', 'Mercado'], ['finanzas', 'Finanzas'], ['objetivos', 'Metas']] as const
 
 function Confirmar({ g, si, no, boton }: { g: Estado; si: () => void; no: () => void; boton: string }) {
   const n = g.emp.filter(e => e.co === 0).length
-  return <div className="velo"><div role="alertdialog" aria-modal="true" aria-labelledby="t-borrar"><h2 id="t-borrar">¿Eliminar la partida?</h2>
-    <p>Vas a perder <b>{g.co[0].nombre}</b>{g.abiertas.length > 1 ? ` y sus ${g.abiertas.length} plazas` : ` en ${M.sede(g).nombre}`}: {n === 1 ? '1 empresa' : `${n} empresas`}, {g.rh.gente.length === 1 ? '1 empleado' : `${g.rh.gente.length} empleados`} y {corta(g.co[0].caja)} en caja, hasta el {M.fecha(g.dia)}.</p><p className="mal"><b>No se puede recuperar, a menos que la hayas exportado.</b></p>
+  return <div className="velo"><div role="alertdialog" aria-modal="true" aria-labelledby="t-borrar"><h2 id="t-borrar">{g.mision ? '¿Abandonar la misión?' : '¿Eliminar la partida?'}</h2>
+    <p>Vas a perder {g.mision ? <>tu avance en <b>{CA.misionDe(g)!.nombre}</b> con </> : ''}<b>{g.co[0].nombre}</b>{g.abiertas.length > 1 ? ` y sus ${g.abiertas.length} plazas` : ` en ${M.sede(g).nombre}`}: {n === 1 ? '1 empresa' : `${n} empresas`}, {g.rh.gente.length === 1 ? '1 empleado' : `${g.rh.gente.length} empleados`} y {corta(g.co[0].caja)} en caja, hasta el {M.fecha(g.dia)}.</p><p className="mal"><b>No se puede recuperar, a menos que la hayas exportado.</b>{g.mision && ' Conservas las estrellas que ya ganaste.'}</p>
     <div className="fila"><button className="peligro" onClick={si}>{boton}</button><button autoFocus onClick={no}>Conservarla</button></div></div></div>
 }
 
 function Inicio({ jugar, verIntro, cerrar }: { jugar: (g: Estado, nueva?: boolean) => void; verIntro: () => void; cerrar: () => void }) {
   useEffect(() => { preparaIntro() }, [])
-  const [previa, setPrevia] = useState(cargar), [vieja, setVieja] = useState(hayVieja), [ask, setAsk] = useState<null | 'borrar' | 'nueva'>(null), [copia, setCopia] = useState<null | 'sale' | 'entra'>(null), [nov, setNov] = useState(hayNovedades), [ci, setCi] = useState(() => previa?.sede ?? 'merida'), [n, setN] = useState('Mi Emporio'), [dir, setDir] = useState(''), [foto, setFoto] = useState(0), [img, setImg] = useState<string>(), [propio, setPropio] = useState(0.5), [modo, setModo] = useState<Modo>('aprendiz'), [logo, setLogo] = useState<Eleccion>({ n: 0 }), plaza = M.ciudadId(ci)
-  const fondo = useMemo(() => M.nuevaPartida(ci, '', 11), [ci])
-  const nueva = () => { const p = M.nuevaPartida(ci, n.trim() || 'Mi Emporio', (Math.random() * 2 ** 31) | 0, dir.trim() || 'Dirección general', foto, propio); p.modo = modo; if (foto < 0) p.rh.dir.img = img; if (dir.trim()) p.rh.dir.fijo = true; M.ponerLogo(p, logo.n, logo.img); jugar(p, true) }
+  const [previa, setPrevia] = useState(cargar), [vieja, setVieja] = useState(hayVieja), [ask, setAsk] = useState<null | 'borrar' | 'nueva' | 'mision'>(null), [perfil] = useState(cargarPerfil), [enCurso] = useState(cargarMision), [avance] = useState(cargarAvance), [records] = useState(cargarRecords), [campana, setCampana] = useState(!!enCurso && !previa), [mi, setMi] = useState(() => enCurso?.mision?.id ?? (CA.CAMPANA.find((m, i) => CA.abierta(avance, i) && !CA.contar(avance[m.id])) ?? CA.CAMPANA[0]).id), [copia, setCopia] = useState<null | 'sale' | 'entra'>(null), [nov, setNov] = useState(hayNovedades), [ci, setCi] = useState(() => previa?.sede ?? 'merida'), [n, setN] = useState(perfil?.nombre ?? 'Mi Emporio'), [dir, setDir] = useState(perfil?.dir ?? ''), [foto, setFoto] = useState(perfil?.foto ?? 0), [img, setImg] = useState<string | undefined>(perfil?.img), [propio, setPropio] = useState(0.5), [modo, setModo] = useState<Modo>('aprendiz'), [logo, setLogo] = useState<Eleccion>(perfil?.logo ?? { n: 0 }), plaza = M.ciudadId(ci)
+  const donde = campana ? CA.CAMPANA.find(m => m.id === mi)!.ciudad : ci, fondo = useMemo(() => M.nuevaPartida(donde, '', 11), [donde])
+  const recuerda = () => guardarPerfil({ dir: dir.trim(), foto, img, nombre: n.trim() || 'Mi Emporio', logo })
+  const mision = () => { recuerda(); jugar(arma(mi, cargarPerfil() ?? { dir, foto, img, nombre: n, logo }, modo)) }
+  const nueva = () => { recuerda(); const p = M.nuevaPartida(ci, n.trim() || 'Mi Emporio', (Math.random() * 2 ** 31) | 0, dir.trim() || 'Dirección general', foto, propio); p.modo = modo; if (foto < 0) p.rh.dir.img = img; if (dir.trim()) p.rh.dir.fijo = true; M.ponerLogo(p, logo.n, logo.img); jugar(p, true) }
   return <div className="inicio"><Mapa g={fondo} tic={0} sel={null} tocar={() => {}} muestra /><Musica />
-    <form onSubmit={e => { e.preventDefault(); if (previa) setAsk('nueva'); else nueva() }}>
+    <form onSubmit={e => { e.preventDefault(); if (campana) { if (enCurso) setAsk('mision'); else mision() } else if (previa) setAsk('nueva'); else nueva() }}>
       
       <h1>Emporio</h1><p>De una tiendita a dueño de toda la cadena: del campo al mostrador.</p>
       {previa && <button type="button" className="principal" onClick={() => jugar(previa)}>Continuar con {previa.co[0].nombre}<small>{CIUDADES.find(c => c.id === previa.sede)?.nombre}, {M.fecha(previa.dia)}</small></button>}
       {previa && <button type="button" className="suave" onClick={() => setCopia('sale')}>Exportar esta partida</button>}
+      {enCurso && <button type="button" className={previa ? 'suave' : 'principal'} onClick={() => jugar(enCurso)}>Continuar la misión «{CA.misionDe(enCurso)!.nombre}»</button>}
       <button type="button" className="suave" onClick={() => setCopia('entra')}>Importar una partida</button>
       <Instalar />
       {previa && <button type="button" className="suave" onClick={() => setAsk('borrar')}>Eliminar esta partida</button>}
       <button type="button" className="suave" onClick={cerrar}>Salir del juego</button>
       {vieja && <p className="nota">Tienes una partida de la versión anterior. Las reglas cambiaron por completo y no se puede continuar. <button type="button" className="enlace" onClick={() => { borrarVieja(); setVieja(false) }}>Borrarla</button></p>}
+      {!campana && Object.keys(records).length > 0 && <details className="mis-records"><summary>Tus récords</summary><Marcas r={previa ? superar(records, previa) : records} /></details>}
+      <h2>Partida nueva</h2><div className="seg dos" role="group" aria-label="Modo de juego"><button type="button" aria-pressed={!campana} onClick={() => setCampana(false)}><b>Juego libre</b><small>Sin límite: llega lo más lejos que puedas</small></button><button type="button" aria-pressed={campana} onClick={() => setCampana(true)}><b>Campaña</b><small>Misiones con meta, tiempo y estrellas</small></button></div>
+      {campana && <ElegirMision avance={avance} valor={mi} elegir={setMi} />}
       <label htmlFor="director">Tu nombre, como director general</label><input id="director" className="campo" maxLength={26} placeholder="Escribe tu nombre" autoComplete="off" value={dir} onChange={e => setDir(e.target.value)} />
       <ElegirRetrato id="inicio" valor={foto} img={img} elegir={setFoto} /><SubirFoto id="inicio-foto" img={img} poner={i => { setImg(i); setFoto(i ? -1 : 0) }} />
       <p className="nota">Tu nombre y tu foto quedan fijos al empezar. La foto se queda en tu dispositivo.</p>
       <label htmlFor="nombre">Nombre de tu compañía</label><input id="nombre" className="campo" maxLength={22} value={n} onChange={e => setN(e.target.value)} />
       <ElegirLogo id="inicio" valor={logo} elegir={setLogo} />
       <p className="nota">Podrás cambiarlo cada tres años de juego. Si subes una imagen, se queda en tu dispositivo.</p>
-      <fieldset><legend>Ciudad para empezar</legend>{CIUDADES.map(c => <label key={c.id} className="ciudad"><input id={'c-' + c.id} type="radio" name="ciudad" checked={ci === c.id} onChange={() => setCi(c.id)} /><span><b>{c.nombre}</b><em>{corta(c.capital)} para empezar</em><small className="rasgos"><i>Dificultad: <b>{c.dificultad}</b></i><i>Crecimiento: <b>{c.crecimiento}</b></i><i>Riesgo: <b>{c.riesgo}</b></i></small><small>{c.texto} Inflación {pct(c.inflacion)}, crédito {pct(c.interes)}.</small></span></label>)}</fieldset>
+      {!campana && <><fieldset><legend>Ciudad para empezar</legend>{CIUDADES.map(c => <label key={c.id} className="ciudad"><input id={'c-' + c.id} type="radio" name="ciudad" checked={ci === c.id} onChange={() => setCi(c.id)} /><span><b>{c.nombre}</b><em>{corta(c.capital)} para empezar</em><small className="rasgos"><i>Dificultad: <b>{c.dificultad}</b></i><i>Crecimiento: <b>{c.crecimiento}</b></i><i>Riesgo: <b>{c.riesgo}</b></i></small><small>{c.texto} Inflación {pct(c.inflacion)}, crédito {pct(c.interes)}.</small></span></label>)}</fieldset>
       <fieldset><legend>¿De dónde salen los {corta(plaza.capital)}?</legend>{ORIGEN.map(o => { const k = M.creditoInicial(plaza, o.propio); return <label key={o.propio} className="ciudad"><input id={'o-' + o.propio * 100} type="radio" name="origen" checked={propio === o.propio} onChange={() => setPropio(o.propio)} /><span><b>{o.nombre}</b><em>{k ? `al ${pct(k.tasa)} anual` : 'sin deuda'}</em><small>{k ? `Pones ${corta(plaza.capital - k.monto)} y pides ${corta(k.monto)}.` : 'Son tus ahorros: no le debes a nadie.'}</small>{k && propio === o.propio && <small className="pagos"><i>Meses 1 a {k.gracia}, solo interés<b>{plata((k.monto * k.tasa) / 12)}</b></i><i>Meses {k.gracia + 1} a {CREDITO.meses}, capital e interés<b>{plata(k.cuota)}</b></i></small>}</span></label> })}
-        {propio < 1 && <p className="nota">Mientras debas, el banco te pide tener guardado{ORIGEN.find(o => o.propio === propio)!.reserva === 1 ? ' 1 pago' : `s ${ORIGEN.find(o => o.propio === propio)!.reserva} pagos`} para abrir otra empresa.{propio === 0 && plaza.riesgo !== 'Alto' && ' Con todo prestado, empieza cobrando poco: un sueldo de 15 mil no siempre alcanza.'}{propio < 0.5 && plaza.riesgo === 'Alto' && <b> {plaza.nombre} es una plaza de riesgo: con tanta deuda, un mal año puede quebrarte.</b>}</p>}</fieldset>
+        {propio < 1 && <p className="nota">Mientras debas, el banco te pide tener guardado{ORIGEN.find(o => o.propio === propio)!.reserva === 1 ? ' 1 pago' : `s ${ORIGEN.find(o => o.propio === propio)!.reserva} pagos`} para abrir otra empresa.{propio === 0 && plaza.riesgo !== 'Alto' && ' Con todo prestado, empieza cobrando poco: un sueldo de 15 mil no siempre alcanza.'}{propio < 0.5 && plaza.riesgo === 'Alto' && <b> {plaza.nombre} es una plaza de riesgo: con tanta deuda, un mal año puede quebrarte.</b>}</p>}</fieldset></>}
       <fieldset><legend>¿Cuánta ayuda quieres?</legend><div className="modos">{MODOS.map(m => <label key={m.id} className="ciudad"><input id={'m-' + m.id} type="radio" name="modo" checked={modo === m.id} onChange={() => setModo(m.id)} /><span><b>{m.nombre}</b><small>{m.texto}</small></span></label>)}</div></fieldset>
-      <button className={previa ? '' : 'principal'}>Empezar partida nueva</button>
-      <p className="nota">Empiezas sin empleados y con lo que cuesta abrir una tienda en esa plaza. Con tres tiendas que ganen podrás llegar a las otras tres ciudades. Las cifras de cada ciudad son estimaciones aproximadas, adaptadas al juego.</p>
+      <button className={(campana ? enCurso : previa) ? '' : 'principal'}>{campana ? 'Empezar misión' : 'Empezar partida nueva'}</button>
+      <p className="nota">{campana ? 'Las cifras de cada ciudad son estimaciones aproximadas, adaptadas al juego.' : <>Empiezas sin empleados y con lo que cuesta abrir una tienda en esa plaza. Con tres tiendas que ganen podrás llegar a las otras tres ciudades. Las cifras de cada ciudad son estimaciones aproximadas, adaptadas al juego.</>}</p>
       <button type="button" className="suave" onClick={verIntro}>Ver el video de inicio</button>
       <button type="button" className="suave" onClick={() => setNov(true)}>Ver novedades</button>
     </form>
-    {nov && <Novedades cerrar={() => setNov(false)} />}{copia === 'sale' && previa && <Exportar g={previa} cerrar={() => setCopia(null)} />}{copia === 'entra' && <Importar previa={previa} listo={p => jugar(p)} cerrar={() => setCopia(null)} />}
-    {ask && previa && <Confirmar g={previa} si={() => { if (ask === 'nueva') nueva(); else { borrar(); setPrevia(null); setAsk(null) } }} no={() => setAsk(null)} boton={ask === 'nueva' ? 'Eliminar y empezar de cero' : 'Eliminar partida'} />}</div>
+    {nov && <Novedades cerrar={() => setNov(false)} />}{copia === 'sale' && previa && <Exportar g={previa} cerrar={() => setCopia(null)} />}{copia === 'entra' && <Importar listo={p => jugar(p)} cerrar={() => setCopia(null)} />}
+    {ask === 'mision' && enCurso && <Confirmar g={enCurso} si={mision} no={() => setAsk(null)} boton="Abandonar y empezar" />}
+    {ask && ask !== 'mision' && previa && <Confirmar g={previa} si={() => { if (ask === 'nueva') nueva(); else { borrar(); setPrevia(null); setAsk(null) } }} no={() => setAsk(null)} boton={ask === 'nueva' ? 'Eliminar y empezar de cero' : 'Eliminar partida'} />}</div>
 }
 
-function Juego({ g, salir, cerrar }: { g: Estado; salir: () => void; cerrar: () => void }) {
+/** Prepara una misión con los datos del jugador. */
+function arma(id: string, p: Perfil, modo: Modo) {
+  const g = CA.empezar(id, p.nombre, (Math.random() * 2 ** 31) | 0, p.dir || 'Dirección general', p.foto)
+  g.modo = modo; if (p.foto < 0) g.rh.dir.img = p.img; if (p.dir) g.rh.dir.fijo = true; M.ponerLogo(g, p.logo.n, p.logo.img); return g
+}
+
+function Juego({ g, salir, cerrar, otra }: { g: Estado; salir: () => void; cerrar: () => void; otra: (id: string) => void }) {
   const [quitar, setQuitar] = useState(false), [copia, setCopia] = useState(false), eliminada = useRef(false)
   const [tic, setTic] = useState(0), [vel, setVel] = useState(0), [vista, setVista] = useState<Vista>(null), [msg, setMsg] = useState<string | null>(null), hoja = useRef<HTMLElement>(null)
-  const [cons, setCons] = useState<{ lista: Consejo[]; hechos: Fallo; abierto: boolean } | null>(null), [conf, setConf] = useState(false), [tenso, setTenso] = useState(false), [ini, setIni] = useState<Puesto | undefined>(), [buzon, setBuzon] = useState(0), previo = useRef(0)
+  const [cons, setCons] = useState<{ lista: Consejo[]; hechos: Fallo; abierto: boolean } | null>(null), [conf, setConf] = useState(false), [tenso, setTenso] = useState(false), [ini, setIni] = useState<Puesto | undefined>(), [buzon, setBuzon] = useState(0), previo = useRef(0), [encargo, setEncargo] = useState(!!g.mision && g.dia === 0), termino = g.mision?.fin, acabo = !!(g.fin || g.gano || termino)
+  // Al terminar una misión se anotan las estrellas y se libera su lugar.
+  useEffect(() => { if (!termino) return; guardarAvance(CA.sumar(cargarAvance(), g)); eliminada.current = true; borrar(g) }, [termino, g])
   const aconseja = useCallback(() => { setVel(0); setMsg(null); setCons({ lista: consejos(g), hechos: {}, abierto: true }) }, [g])
   useEffect(() => { if (g.dia === 0 && g.modo === 'aprendiz' && !g.emp.some(e => e.co === 0)) aconseja() }, [g, aconseja])
   const cambio = useCallback(() => setTic(t => t + 1), [])
   useEffect(() => { if (!msg) return; const t = setTimeout(() => setMsg(null), 3800); return () => clearTimeout(t) }, [msg])
   useEffect(() => {
-    if (!vel || g.fin) return
+    if (!vel || g.fin || g.mision?.fin) return
     const t = setInterval(() => {
-      const a0 = g.avisos[0], gano = g.gano; M.dia(g); if (g.dia % 10 === 0) guardar(g)
+      const a0 = g.avisos[0], gano = g.gano; M.dia(g); if (g.dia % 10 === 0 && !g.mision?.fin) guardar(g)
       if (g.avisos[0] !== a0) setMsg(g.avisos[0].txt)
-      if (g.fin || (g.gano && !gano)) setVel(0)
+      if (g.fin || g.mision?.fin || (g.gano && !gano)) setVel(0)
       else if (g.rh.casos.some(c => !c.visto)) { for (const c of g.rh.casos) c.visto = true; previo.current = vel; setVel(0); setMsg(null); setConf(true) }
       else if (g.rh.alertas.length) { previo.current = vel; setVel(0); setMsg(null); setTenso(true) }
       else if (tocaConsejo(g)) { previo.current = vel; aconseja() }
@@ -124,7 +144,7 @@ function Juego({ g, salir, cerrar }: { g: Estado; salir: () => void; cerrar: () 
     cambio()
   }, quedan = cons && !cons.abierto ? cons.lista.filter(k => !cons.hechos[k.id]).length : 0
   // Se guarda antes de salir: la pantalla de inicio lee la partida al abrirse.
-  const alMenu = () => { guardar(g); salir() }
+  const alMenu = () => { if (!eliminada.current) guardar(g); salir() }
   const casos = g.rh.casos.length, alBuzon = () => { setVel(0); setIni(undefined); setBuzon(n => n + 1); setVista('equipo') }
   const pend = M.MISIONES.find(m => !g.hechas.includes(m.id)), ult = c.hist.at(-1)
   return <div className={'juego' + (vista ? ' abierto' : '')}>
@@ -136,23 +156,27 @@ function Juego({ g, salir, cerrar }: { g: Estado; salir: () => void; cerrar: () 
       <Ciudades g={g} ir={viaja} />
       {!vista && quedan > 0 && <button className="mision" onClick={() => { setVel(0); setCons({ ...cons!, abierto: true }) }}><Glifo n="alerta" /><span>{quedan === 1 ? 'Te queda 1 consejo por ver' : `Te quedan ${quedan} consejos por ver`}</span></button>}
       {!vista && !quedan && !abierta && <button className="mision" onClick={() => setVista('plaza')}><Glifo n="mapa" /><span>Todavía no operas en {M.ciudad(g).nombre}. Ve qué necesitas</span></button>}
-      {!vista && !quedan && abierta && pend && <button className="mision" onClick={() => setVista('objetivos')}><Glifo n="objetivos" /><span>{pend.txt}</span></button>}
+      {!vista && !quedan && abierta && <button className="mision" onClick={() => setVista('objetivos')}><Glifo n="objetivos" /><span>{g.mision ? pendiente(g) : pend?.txt ?? metaLibre(g)}</span></button>}
       <div className="toast" role="status">{msg && <p>{msg}</p>}</div><button className="menu" onClick={alMenu}><Glifo n="inicio" s={20} /><span>Menú</span></button><Musica /></main>
     {vista && <aside ref={hoja}><button className="cerrar" aria-label="Cerrar" onClick={() => setVista(null)}><Glifo n="x" /></button>
       {vista === 'plaza' ? <Plaza {...ctx} /> : vista === 'equipo' ? <Equipo key={`${ini}${buzon}`} {...ctx} ini={ini} pestana={buzon ? 2 : 0} /> : vista === 'empresas' ? <Empresas {...ctx} /> : vista === 'mercado' ? <Mercado {...ctx} /> : vista === 'finanzas' ? <Finanzas {...ctx} /> : vista === 'objetivos' ? <Objetivos {...ctx} pedir={() => { previo.current = vel; aconseja() }} salir={alMenu} cerrarJuego={() => { guardar(g); cerrar() }} exportar={() => { setVel(0); guardar(g); setCopia(true) }} eliminar={() => { setVel(0); setQuitar(true) }} /> : e ? <VistaEmpresa key={clave} {...ctx} e={e} /> : 'x' in vista ? <Terreno key={clave} {...ctx} {...vista} /> : <p>Esta empresa ya no existe.</p>}</aside>}
     <nav>{NAV.map(([k, t]) => <button key={k} aria-pressed={k === 'mapa' ? !vista : vista === k} onClick={() => { setIni(undefined); setBuzon(0); setVista(k === 'mapa' ? null : k) }}><Glifo n={k} /><span>{t}</span></button>)}</nav>
-    {cons?.abierto && !g.fin && !g.gano && !quitar && <Consejos g={g} lista={cons.lista} hechos={cons.hechos} cambio={cambio} ir={lleva} seguir={() => { setCons(null); setVel(previo.current); previo.current = 0 }} />}
-    {tenso && !conf && !cons?.abierto && !g.fin && !g.gano && !quitar && <AvisoEstres g={g} cambio={cambio} ver={p => { crearPuesto(g, p); g.rh.alertas.shift(); setTenso(false); setBuzon(0); setIni(p); setVista('equipo'); cambio() }} seguir={() => { g.rh.alertas.shift(); setTenso(false); setVel(previo.current); previo.current = 0; cambio() }} />}
-    {conf && !g.fin && !g.gano && !quitar && <Conflicto g={g} cambio={cambio} seguir={() => { setConf(false); setVel(previo.current); previo.current = 0; cambio() }} />}
+    {encargo && <Encargo g={g} empezar={() => setEncargo(false)} />}
+    {cons?.abierto && !encargo && !acabo && !quitar && <Consejos g={g} lista={cons.lista} hechos={cons.hechos} cambio={cambio} ir={lleva} seguir={() => { setCons(null); setVel(previo.current); previo.current = 0 }} />}
+    {tenso && !conf && !cons?.abierto && !acabo && !quitar && <AvisoEstres g={g} cambio={cambio} ver={p => { crearPuesto(g, p); g.rh.alertas.shift(); setTenso(false); setBuzon(0); setIni(p); setVista('equipo'); cambio() }} seguir={() => { g.rh.alertas.shift(); setTenso(false); setVel(previo.current); previo.current = 0; cambio() }} />}
+    {conf && !acabo && !quitar && <Conflicto g={g} cambio={cambio} seguir={() => { setConf(false); setVel(previo.current); previo.current = 0; cambio() }} />}
     {copia && <Exportar g={g} cerrar={() => setCopia(false)} />}
-    {quitar && <Confirmar g={g} boton="Eliminar y empezar de cero" no={() => setQuitar(false)} si={() => { eliminada.current = true; borrar(); salir() }} />}
-    {(g.fin || g.gano) && <div className="velo"><div role="dialog" aria-modal="true"><h2>{g.fin ? 'Tu compañía quebró' : '¡Construiste un emporio!'}</h2><p>{g.fin ? 'Pasaste 60 días con la caja en negativo. Prueba con menos deuda, mejor ubicación y solo el personal que haga falta.' : `Llegaste a 100 millones de patrimonio en ${Math.floor(g.dia / 360)} años y ${Math.floor((g.dia % 360) / 30)} meses.`}</p>{g.fin ? <button className="principal" onClick={() => { eliminada.current = true; borrar(); salir() }}>Empezar de cero</button> : <button className="principal" onClick={() => { g.gano = false; cambio() }}>Seguir jugando</button>}</div></div>}
+    {quitar && <Confirmar g={g} boton={g.mision ? 'Abandonar misión' : 'Eliminar y empezar de cero'} no={() => setQuitar(false)} si={() => { eliminada.current = true; borrar(g); salir() }} />}
+    {termino && <Resultado g={g} otra={otra} menu={salir} />}
+    {!g.mision && (g.fin || g.gano) && <div className="velo"><div role="dialog" aria-modal="true"><h2>{g.fin ? 'Tu compañía quebró' : '¡Construiste un emporio!'}</h2><p>{g.fin ? 'Pasaste 60 días con la caja en negativo. Prueba con menos deuda, mejor ubicación y solo el personal que haga falta. Tus récords se conservan.' : `Llegaste a 100 millones de patrimonio en ${Math.floor(g.dia / 360)} años y ${Math.floor((g.dia % 360) / 30)} meses. Ya eres Magnate del sureste, y arriba todavía quedan Titán y Leyenda.`}</p>{g.fin ? <button className="principal" onClick={() => { eliminada.current = true; borrar(); salir() }}>Empezar de cero</button> : <button className="principal" onClick={() => { g.gano = false; cambio() }}>Seguir jugando</button>}</div></div>}
   </div>
 }
 function App() {
-  const [g, setG] = useState<Estado | null>(null), [intro, setIntro] = useState(false), [fuera, setFuera] = useState(false)
-  if (fuera) return <Despedida guardada={!!cargar()} volver={() => setFuera(false)} />
+  const [g, setG] = useState<Estado | null>(null), [intro, setIntro] = useState(false), [fuera, setFuera] = useState(false), vez = useRef(0)
+  // Repite o sigue la campaña con el mismo nombre, foto, logo y ayuda.
+  const otra = (v: Estado, id: string) => { const d = v.rh.dir, p = arma(id, { dir: d.fijo ? d.nombre : '', foto: d.foto, img: d.img, nombre: v.co[0].nombre, logo: v.logo ? { n: v.logo.n, img: v.logo.img } : { n: 0 } }, v.modo); guardar(p); vez.current++; setG(p) }
+  if (fuera) return <Despedida guardada={!!cargar() || !!cargarMision()} volver={() => setFuera(false)} />
   if (intro) return <Intro g={g} fin={() => setIntro(false)} />
-  return <><AvisoVersion />{g ? <Juego g={g} salir={() => setG(null)} cerrar={() => { setG(null); setFuera(true) }} /> : <Inicio cerrar={() => setFuera(true)} verIntro={() => setIntro(true)} jugar={(p, nueva) => { guardar(p); setG(p); if (nueva) setIntro(true) }} />}</>
+  return <><AvisoVersion />{g ? <Juego key={vez.current} g={g} otra={id => otra(g, id)} salir={() => setG(null)} cerrar={() => { setG(null); setFuera(true) }} /> : <Inicio cerrar={() => setFuera(true)} verIntro={() => setIntro(true)} jugar={(p, nueva) => { guardar(p); setG(p); if (nueva) setIntro(true) }} />}</>
 }
 createRoot(document.getElementById('root')!).render(<App />)

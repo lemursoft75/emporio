@@ -1,3 +1,5 @@
+import { PanelMision } from './Campana'
+import { Rango } from './Rangos'
 import { Fragment, useState } from 'react'
 import * as D from '../motor/datos'
 import type { Depto, Tipo } from '../motor/datos'
@@ -250,10 +252,10 @@ function Socio({ g, cambio, aviso }: Pick<Ctx, 'g' | 'cambio' | 'aviso'>) {
       : <button disabled={!SOC.listo(g) || caja < k} onClick={() => { SOC.buscarSocio(g); cambio() }}>Presentar la compañía por {corta(k)}</button>}</>
 }
 export function Objetivos({ g, cambio, aviso, salir, cerrarJuego, exportar, eliminar, pedir }: Ctx & { salir: () => void; cerrarJuego: () => void; exportar: () => void; eliminar: () => void; pedir: () => void }) {
-  return <><h2>Objetivos</h2><ol className="obj">{M.MISIONES.map(m => <li key={m.id} className={g.hechas.includes(m.id) ? 'hecho' : ''}>{m.txt}</li>)}</ol>
+  return <>{g.mision ? <PanelMision g={g} /> : <><h2>Objetivos</h2><Rango g={g} /><h3>Lista de objetivos</h3><ol className="obj">{M.MISIONES.map(m => <li key={m.id} className={g.hechas.includes(m.id) ? 'hecho' : ''}>{m.txt}</li>)}</ol></>}
     <MiLogo g={g} cambio={cambio} aviso={aviso} />
     <h3>Consejos</h3><div className="seg chico">{MODOS.map(m => <button key={m.id} aria-pressed={g.modo === m.id} onClick={() => { g.modo = m.id; cambio() }}>{m.nombre}</button>)}</div><p className="nota">{modoDe(g).texto}. El juego se pausa para que los leas.</p><button onClick={pedir}>Pedir consejo ahora</button>
     <h3>Noticias</h3><ul className="not">{g.avisos.slice(0, 14).map((a, i) => <li key={i} className={a.tono}><small>{M.fecha(a.dia)}</small>{a.txt}</li>)}</ul>
-    <div className="pie"><div className="fila"><button onClick={salir}>Guardar e ir al menú</button><button onClick={cerrarJuego}>Salir del juego</button><button onClick={exportar}>Exportar partida</button><button className="borrar" onClick={eliminar}>Eliminar partida</button></div></div></>
+    <div className="pie"><div className="fila"><button onClick={salir}>Guardar e ir al menú</button><button onClick={cerrarJuego}>Salir del juego</button><button onClick={exportar}>Exportar partida</button><button className="borrar" onClick={eliminar}>{g.mision ? 'Abandonar misión' : 'Eliminar partida'}</button></div></div></>
 }
 export type { Depto }

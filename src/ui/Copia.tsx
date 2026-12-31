@@ -1,8 +1,9 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import * as M from '../motor/motor'
 import type { Estado } from '../motor/motor'
+import { misionDe } from '../motor/campana'
 import { aCodigo, aTexto, deTexto, nombreArchivo } from './formato'
-import { corta, guardar } from './util'
+import { cargar, cargarMision, corta, guardar } from './util'
 
 type Bajar = (nombre: string, texto: string) => Promise<unknown>
 type Claude = { use?: (n: string) => Promise<{ save: (r: { filename: string; data: string }) => Promise<unknown> } | null> }
@@ -14,7 +15,7 @@ async function modoBajar(): Promise<Bajar | null> {
   if (window.self !== window.top) return null
   return async (nombre, texto) => { const u = URL.createObjectURL(new Blob([texto], { type: 'application/json' })), a = document.createElement('a'); a.href = u; a.download = nombre; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 60000) }
 }
-const Resumen = ({ g }: { g: Estado }) => <><b>{g.co[0].nombre}</b>, {M.sede(g).nombre}: {corta(g.co[0].caja)} en caja, {M.fecha(g.dia)}</>
+const Resumen = ({ g }: { g: Estado }) => <><b>{g.co[0].nombre}</b>{g.mision ? `, misión «${misionDe(g)!.nombre}»` : ''}, {M.sede(g).nombre}: {corta(g.co[0].caja)} en caja, {M.fecha(g.dia)}</>
 
 export function Exportar({ g, cerrar }: { g: Estado; cerrar: () => void }) {
   const [bajar, setBajar] = useState<Bajar | null>(null), [cod, setCod] = useState(''), [msg, setMsg] = useState(''), [mal, setMal] = useState(''), caja = useRef<HTMLTextAreaElement>(null)
@@ -32,8 +33,10 @@ export function Exportar({ g, cerrar }: { g: Estado; cerrar: () => void }) {
     <button autoFocus onClick={cerrar}>Cerrar</button></div></div>
 }
 
-export function Importar({ previa, listo, cerrar }: { previa: Estado | null; listo: (g: Estado) => void; cerrar: () => void }) {
+export function Importar({ listo, cerrar }: { listo: (g: Estado) => void; cerrar: () => void }) {
   const [g, setG] = useState<Estado | null>(null), [mal, setMal] = useState(''), [lee, setLee] = useState(false), caja = useRef<HTMLTextAreaElement>(null)
+  // Cada modo tiene su lugar: solo se reemplaza la partida del mismo modo.
+  const previa = useMemo(() => (!g ? null : g.mision ? cargarMision() : cargar()), [g])
   const abre = async (t: () => Promise<string> | string) => { setMal(''); setLee(true); try { const r = await deTexto(await t()); if (typeof r === 'string') setMal(r); else setG(r) } catch { setMal('No se pudo leer ese archivo.') } setLee(false) }
   const usar = () => { if (guardar(g!)) listo(g!); else setMal('Tu navegador no dejó guardarla: no hay espacio o el almacenamiento está bloqueado. No se cambió nada.') }
   return <div className="velo"><div className="copia" role="dialog" aria-modal="true" aria-labelledby="t-entra"><h2 id="t-entra">Importar partida</h2>

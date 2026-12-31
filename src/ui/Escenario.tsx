@@ -1,0 +1,34 @@
+import { useEffect, useLayoutEffect, useRef, type ReactNode } from 'react'
+import { Escena, type Quien } from './andar'
+import type { Lugar, Punto } from './lugares'
+
+const DIBUJOS = Object.fromEntries(Object.entries(import.meta.glob<string>('../interior/*.webp', { eager: true, import: 'default' })).map(([k, v]) => [k.split('/').pop()!.replace('.webp', ''), v]))
+export interface Persona extends Quien {
+  /** dibujo de frente */ img: string; /** de espaldas, si hay */ atras?: string; /** en su escritorio, y hacia dónde mira ese dibujo */ silla?: string
+  /** con nombre se puede tocar */ nombre?: string; /** letrero o retrato que lo acompaña */ cara?: ReactNode; sentado?: boolean
+}
+/** Un local visto desde arriba con su gente caminando. */
+export function Escenario({ lugar: l, fondo, alt, gente, ver, tocar }: { lugar: Lugar; fondo: string; alt: string; gente: Persona[]; ver?: string | null; tocar?: (id: string) => void }) {
+  const [x0, y0, w, h] = l.caja, u = (v: number) => `${((v / w) * 100).toFixed(2)}cqw`
+  const recorte = (p: Punto[]) => `polygon(${p.map(([x, y]) => `${(((x - x0) / w) * 100).toFixed(2)}% ${(((y - y0) / h) * 100).toFixed(2)}%`).join(',')})`
+  const local = useRef<HTMLDivElement>(null), escena = useRef<Escena>(null), vivos = useRef(gente); if (escena.current?.l !== l) escena.current = new Escena(l); vivos.current = gente
+  const pinta = () => { for (const p of vivos.current) { const a = escena.current!.actores.get(p.id), n = local.current?.querySelector<HTMLElement>(`[data-id="${p.id}"]`); if (!a || !n) continue
+    const b = a.ruta.length ? Math.sin(a.paso) : 0; n.style.transform = `translate(calc(${u(a.x - x0)} - 50%),calc(${u(a.y - y0 - Math.abs(b) * l.alto * 0.03)} - 100%)) rotate(${(b * 1.6).toFixed(2)}deg)`
+    const pon = (k: 'zIndex' | 'opacity', v: string) => { if (n.style[k] !== v) n.style[k] = v }; pon('zIndex', String(Math.round(a.y))); pon('opacity', a.ve.toFixed(2))
+    // Los dibujos de espaldas miran a la derecha; los de escritorio, a la izquierda.
+    const c = n.firstElementChild as HTMLElement, m = p.silla && a.sentado ? 'silla' : p.atras && a.sube ? 'atras' : 'frente', mira = m === 'atras' ? 1 : m === 'silla' ? -1 : p.mira, v = a.dir !== mira ? '-1 1' : '1 1'
+    if (c.dataset.modo !== m) c.dataset.modo = m; if (c.style.scale !== v) c.style.scale = v } }
+  const quienes = gente.map(p => p.id + p.papel + p.en).join()
+  useLayoutEffect(() => { escena.current!.pon(vivos.current); pinta() }, [quienes, l])
+  useEffect(() => {
+    if (matchMedia('(prefers-reduced-motion:reduce)').matches) return
+    let id = 0, antes = 0; const paso = (t: number) => { const dt = Math.min(0.1, (t - (antes || t)) / 1000); antes = t; escena.current!.avanza(vivos.current, dt); pinta(); id = requestAnimationFrame(paso) }
+    id = requestAnimationFrame(paso); return () => cancelAnimationFrame(id)
+  }, [])
+  const alto = (s?: boolean) => ({ height: u(l.alto * (s ? 0.913 : 1)) })
+  return <div className="local" ref={local} style={{ aspectRatio: `${w}/${h}` }}><img className="piso" src={DIBUJOS[fondo]} alt={alt} draggable={false} />
+    {l.muebles.map((m, i) => <img key={fondo + i} className="mueble" src={DIBUJOS[fondo]} alt="" draggable={false} style={{ zIndex: m.z, clipPath: recorte(m.p) }} />)}
+    {gente.map(p => { const cuerpo = <><span className="cuerpo"><img className="frente" style={alto(p.sentado)} src={DIBUJOS[p.img]} alt="" draggable={false} />{p.atras && <img className="atras" style={alto()} src={DIBUJOS[p.atras]} alt="" draggable={false} />}{p.silla && <img className="silla" style={alto(true)} src={DIBUJOS[p.silla]} alt="" draggable={false} />}</span>{p.cara && <span className="cara">{p.cara}</span>}</>
+      return p.nombre && tocar ? <button key={p.id} data-id={p.id} className="gente" aria-pressed={ver === p.id} aria-label={`Ver a ${p.nombre}`} onClick={() => tocar(p.id)}>{cuerpo}</button> : <span key={p.id} data-id={p.id} className="gente">{cuerpo}</span> })}
+  </div>
+}

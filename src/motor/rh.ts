@@ -17,7 +17,9 @@ export type Puesto = 'operaciones' | 'comercial' | 'rh' | 'finanzas' | 'compras'
 export interface DatosPuesto { id: Puesto; nombre: string; corto: string; desde: number; base: number; texto: string }
 /** Lo que se lleva de estrés cada mando. */
 export interface Presion { /** 0 a 100 */ estres?: number; /** último día en que pidió ayuda */ alerta?: number; /** último aumento */ subida?: number; /** meses seguidos al límite */ agotado?: number; /** reportes en su expediente */ hist?: Reporte[]; /** estudios con los que entró */ edu?: string; /** foto que subió el jugador */ img?: string; /** ya se eligieron su nombre y su foto: no se pueden cambiar */ fijo?: boolean }
-export interface Ejecutivo extends Presion { nombre: string; foto: number; hab: number; sueldo: number; desde: number; quejas: number }
+/** Ayuda a una gerencia desde su cubículo. */
+export interface Auxiliar { nombre: string }
+export interface Ejecutivo extends Presion { nombre: string; gen?: 'm' | 'h'; foto: number; hab: number; sueldo: number; desde: number; quejas: number }
 /** Antes de contratar, el jugador puede cambiar `nombre` y poner `img`. */
 export interface Candidato { nombre: string; /** cómo se dibuja, si no basta el nombre */ gen?: 'm' | 'h'; hab: number; pide: number; edu?: string; img?: string; /** retrato elegido, solo mandos */ foto?: number; /** empresa que publicó la vacante */ en?: number }
 export interface Empleado extends Presion { id: number; nombre: string; gen?: 'm' | 'h'; oficio: Oficio; emp: number; sueldo: number; hab: number; desde: number
@@ -27,6 +29,7 @@ export interface Empleado extends Presion { id: number; nombre: string; gen?: 'm
 export type Aspirante = Candidato
 export interface Baja { nombre: string; motivo: 'renuncia' | 'despido' | 'abandono' | 'causa' | 'interes'; pago: number; dia: number }
 export interface Dueno extends Presion {
+  /** cómo se dibuja */ gen?: 'm' | 'h'
   nombre: string; foto: number
   /** sueldo mensual fijado a mano; con `auto` se usa el sugerido */ sueldo: number; auto: boolean
   /** 0 a 100: baja si cobras muy poco */ energia: number
@@ -43,6 +46,7 @@ export interface Equipo {
   /** cubrir renuncias sin preguntar */ reponer: boolean
   /** conflictos que esperan al dueño */ casos: Caso[]; resueltos: Resuelto[]; numCaso: number; ultimoCaso: number; /** último día difícil */ racha: number
   /** demandas que están por llegar */ demandas: Demanda[]
+  /** auxiliares de cada gerencia */ aux?: Partial<Record<Puesto, Auxiliar[]>>
   /** puestos de apoyo creados */ creados: Puesto[]; /** ya eres presidente de la compañía */ presi: boolean
   /** días con el dueño al límite */ grave: number; /** mandos que piden una decisión */ alertas: ('dir' | Puesto)[]
   /** empresas con horas extra y hasta qué día */ extra: Record<number, number>; /** azar propio de los conflictos */ sem: number
@@ -88,7 +92,7 @@ export const miPlaza = (g: Estado) => g.emp.find(e => e.id === g.rh.dueno)?.ci ?
 /** Una ciudad sin ti y sin dirección regional se descuida. */
 export const descuidada = (g: Estado, ci: string) => miPlaza(g) !== ci && !cubierto(g, `reg:${ci}`)
 /** Habilidad con la que se dirige un departamento, de 0 a 1: cuenta quien más aporte y qué tan agotado esté. */
-export const alMando = (g: Estado, p: Puesto) => { const v = (q: Puesto, k: number) => { const e = g.rh.ej[q]; return e ? (e.hab / 100) * k * E.lucidez(e) : 0 }; return Math.max(v(p, 1), v(`ger:${p}`, 0.55), v(`jef:${p}`, 0.35)) }
+export const alMando = (g: Estado, p: Puesto) => { const v = (q: Puesto, k: number) => { const e = g.rh.ej[q]; return e ? (e.hab / 100) * k * E.lucidez(e) : 0 }; return Math.max(v(p, 1), v(`ger:${p}`, 0.55 + 0.02 * auxDe(g, `ger:${p}`).length), v(`jef:${p}`, 0.35)) }
 const regional = (g: Estado, ci: string) => (cubierto(g, `reg:${ci}`) ? 0.97 + 0.08 * alMando(g, `reg:${ci}`) : 0)
 const atencion = (g: Estado, ci: string) => (descuidada(g, ci) ? 0.88 : Math.max(miPlaza(g) === ci ? 1 : 0, regional(g, ci)))
 
@@ -141,7 +145,7 @@ export const mando = (g: Estado, e: Empresa) => (e.co === 0 ? atencion(g, e.ci) 
 /** Merma y robo hormiga: suben sin nadie a cargo y con mal clima laboral. */
 export const merma = (g: Estado, e: Empresa) => (D.MERMA + (conMando(g, e) ? 0 : 0.013) + (e.co === 0 && descuidada(g, e.ci) ? 0.008 : 0) + (e.co === 0 && enEmpresa(g, e).length ? Math.max(0, 55 - g.rh.clima) / 55 * 0.015 : 0)) * (e.seguro ? 0.15 + 0.45 * ciudadId(e.ci).robo : ciudadId(e.ci).robo) * efectos(g, e.co).merma * (e.co === 0 ? vigila(g) * (1 - D.OFICINA.merma * apoyo(g)) : 1)
 
-export const plantillaTotal = (g: Estado) => g.rh.gente.length + 1 + Object.keys(g.rh.ej).length
+export const plantillaTotal = (g: Estado) => g.rh.gente.length + 1 + Object.keys(g.rh.ej).length + auxTotal(g)
 /** Costo mensual con prestaciones. */
 export function nominaEmpresa(g: Estado, e: Empresa) {
   if (e.co === 0) return enEmpresa(g, e).reduce((a, q) => a + q.sueldo, 0) * (1 + D.CARGA)
@@ -161,7 +165,7 @@ export const sueldoDirector = (g: Estado) => (g.rh.dir.auto ? sueldoSugerido(g) 
 /** Retención personal: 10 % hasta el sueldo sugerido y 30 % sobre el resto. */
 export const netoDueno = (g: Estado, bruto: number, sugerido: number) => bruto - Math.min(bruto, sugerido) * 0.1 - Math.max(0, bruto - sugerido) * D.IMPUESTO
 export function pagarDireccion(g: Estado) {
-  const c = g.co[0], d = g.rh.dir, ej = ejes(g).reduce((a, e) => a + e.sueldo, 0) / 30, yo = sueldoDirector(g) / 30
+  const c = g.co[0], d = g.rh.dir, ej = (ejes(g).reduce((a, e) => a + e.sueldo, 0) + nominaAux(g)) / 30, yo = sueldoDirector(g) / 30
   c.caja -= ej; c.l.ejecutivos += ej
   // El dueño cobra al último: si no hay caja, ese día no cobra.
   if (yo > 0 && c.caja >= yo) { c.caja -= yo; c.l.ejecutivos += yo; d.cobrado += yo; d.ahorro += netoDueno(g, yo, sueldoSugerido(g) / 30) }
@@ -180,7 +184,7 @@ function descanso(g: Estado) {
   d.energia += (meta - d.energia) * (meta < d.energia ? 0.08 : 0.18); d.cobrado = 0
   for (const [n, t] of [[70, 'Llevas meses cobrando poco y ya se nota el cansancio: atiendes peor tu tienda.'], [45, 'Estás agotado. Ponte un sueldo digno o tu tienda seguirá perdiendo clientes.']] as const) if (antes >= n && d.energia < n) avisar(g, t, 'mal')
 }
-export const nominaDireccion = (g: Estado) => sueldoDirector(g) + ejes(g).reduce((a, e) => a + e.sueldo, 0)
+export const nominaDireccion = (g: Estado) => sueldoDirector(g) + ejes(g).reduce((a, e) => a + e.sueldo, 0) + nominaAux(g)
 
 export const gasto = (g: Estado, m: number) => { g.co[0].caja -= m; g.co[0].l.personal += m }
 export const costoVacante = (g: Estado) => Math.round(D.COSTO_VACANTE * g.pl)
@@ -217,8 +221,9 @@ function renombrar(q: Empleado, nombre: string) { if (nombre === q.nombre) retur
 /** Elige de una vez el nombre y la foto de alguien que ya está en la compañía. Solo se puede una vez. */
 export function fijar(g: Estado, q: Empleado | Ejecutivo | Dueno, x: { nombre: string; img?: string; foto?: number; gen?: 'm' | 'h' }) {
   const n = x.nombre.trim().replace(/\s+/g, ' '); if (q.fijo || !n) return false
-  if ('oficio' in q) { renombrar(q, n); if (x.gen) q.gen = x.gen }
+  if ('oficio' in q) renombrar(q, n)
   else { q.nombre = n; q.foto = x.img ? -1 : x.foto !== undefined && !ocupados(g, q).includes(x.foto) ? x.foto : q.foto }
+  if (x.gen) q.gen = x.gen
   if (x.img) q.img = x.img; else delete q.img
   q.fijo = true; return true
 }
@@ -263,7 +268,7 @@ export const riesgo = (g: Estado, q: Empleado) => Math.min(0.35, 0.014 * ciudadI
 export const rotacion = (g: Estado) => g.rh.bajas.filter(b => b.dia > g.dia - 360).length / Math.max(1, g.rh.gente.length)
 
 // ---------- Contratación ----------
-const NOMBRES = ['Andrés', 'Mateo', 'Rodrigo', 'Emilio', 'Gerardo', 'Iván', 'Joaquín', 'Marcos', 'Óscar', 'Raúl', 'Sergio', 'Tomás']
+const NOMBRES = ['Andrés', 'Lucía', 'Rodrigo', 'Ximena', 'Gerardo', 'Paola', 'Joaquín', 'Carmen', 'Óscar', 'Daniela', 'Sergio', 'Karla']
 const PERSONAS = ['Lucía', 'Andrés', 'Ximena', 'Mateo', 'Rosa', 'Emilio', 'Itzel', 'Gerardo', 'Carmen', 'Iván', 'Nayeli', 'Tomás', 'Paola', 'Marcos', 'Jimena', 'Raúl', 'Yazmín', 'Óscar', 'Daniela', 'Sergio', 'Abril', 'Hugo', 'Karla', 'Noé']
 const MUJERES = ['Lucía', 'Ximena', 'Rosa', 'Itzel', 'Carmen', 'Nayeli', 'Paola', 'Jimena', 'Yazmín', 'Daniela', 'Abril', 'Karla']
 /** Sale del nombre con el que llegó, salvo que el jugador elija otra cosa. */
@@ -284,7 +289,7 @@ export function crearPuesto(g: Estado, p: Puesto) {
   if (!nivel(p) || !mias(g).length || (plaza(p) && !g.rh.abiertos.includes(base(p)))) return false
   g.rh.creados.push(p); buscar(g, p); return true
 }
-export const quitarPuesto = (g: Estado, p: Puesto) => { if (nivel(p) && !g.rh.ej[p]) { g.rh.creados = g.rh.creados.filter(q => q !== p); delete g.rh.cand[p] } }
+export const quitarPuesto = (g: Estado, p: Puesto) => { if (nivel(p) && !g.rh.ej[p] && !auxDe(g, p).length) { g.rh.creados = g.rh.creados.filter(q => q !== p); delete g.rh.cand[p] } }
 /** Tiendas o fábricas con las que dejas la dirección general y pasas a la presidencia. */
 export const PRESIDENCIA = { tiendas: 10, fabricas: 3 }
 export const cargoDueno = (g: Estado) => (g.rh.presi ? 'Presidencia (CEO)' : 'Dirección general')
@@ -297,8 +302,8 @@ const pagar = gasto
 export function contratar(g: Estado, p: Puesto, i: number) {
   const c = g.rh.cand[p]?.[i]; if (!c || g.rh.ej[p] || !disponible(g, p)) return false
   const usados = ocupados(g)
-  const foto = c.img ? -1 : c.foto !== undefined && c.foto >= 0 && !usados.includes(c.foto) ? c.foto : Array.from({ length: RETRATOS }, (_, k) => k).find(k => !usados.includes(k)) ?? -1
-  g.rh.ej[p] = { nombre: c.nombre, foto, hab: c.hab, sueldo: c.pide, desde: g.dia, quejas: 0, estres: 30, fijo: true, edu: c.edu, ...(c.img ? { img: c.img } : {}) }
+  const foto = c.img ? -1 : c.foto !== undefined && c.foto >= 0 && !usados.includes(c.foto) ? c.foto : esMujer(c) ? -1 : Array.from({ length: RETRATOS }, (_, k) => k).find(k => !usados.includes(k)) ?? -1
+  g.rh.ej[p] = { nombre: c.nombre, foto, hab: c.hab, sueldo: c.pide, desde: g.dia, quejas: 0, estres: 30, fijo: true, edu: c.edu, ...(c.gen ? { gen: c.gen } : {}), ...(c.img ? { img: c.img } : {}) }
   anotar(g, 'Personal', `puesto:${p}`, 0, () => `Contratación de ${c.nombre} en ${datosPuesto(p).nombre}, ${pesos(c.pide)} al mes`); delete g.rh.cand[p]; return true
 }
 /** Habilidad que suma un curso, según los estudios. */
@@ -364,4 +369,25 @@ export function cierre(g: Estado, inflacion: number) {
     if (e.quejas === 1) avisar(g, `${e.nombre} pide un aumento: en otra compañía le pagarían más.`, 'mal')
     if (e.quejas >= 4) { avisar(g, `${e.nombre} renunció a la ${p.nombre} por su sueldo.`, 'mal'); delete r.ej[p.id]; r.clima = Math.max(0, r.clima - 5); buscar(g, p.id) }
   }
+}
+
+// ---------- Auxiliares ----------
+export const AUX_MAX = 5
+export const auxDe = (g: Estado, p: Puesto) => g.rh.aux?.[p] ?? []
+export const auxTotal = (g: Estado) => Object.values(g.rh.aux ?? {}).reduce((a, l) => a + (l?.length ?? 0), 0)
+/** Sueldo mensual de un auxiliar, ya con prestaciones. */
+export const costoAux = (g: Estado) => Math.round((D.SUELDO_AUX * g.pl * sede(g).salarios * (1 + D.CARGA)) / 50) * 50
+export const nominaAux = (g: Estado) => auxTotal(g) * costoAux(g)
+export const altaAux = (g: Estado) => costoVacante(g) + costoAlta(g)
+export const bajaAux = (g: Estado) => costoAux(g) * 3
+/** Solo las gerencias tienen auxiliares, de uno a cinco. */
+export function contratarAux(g: Estado, p: Puesto) {
+  const l = auxDe(g, p); if (nivel(p) !== 1 || !g.rh.ej[p] || l.length >= AUX_MAX || g.co[0].caja < altaAux(g)) return null
+  const de = (a: string[]) => a[Math.floor(dado(g) * a.length)], q: Auxiliar = { nombre: `${de(PERSONAS)} ${de(APELLIDOS)} ${de(APELLIDOS)}` }
+  gasto(g, altaAux(g)); (g.rh.aux ??= {})[p] = [...l, q]; anotar(g, 'Personal', `aux:${p}`, 1, (_, t) => `${t === 1 ? 'Un auxiliar' : `${t} auxiliares`} para la ${datosPuesto(p).nombre}`); return q
+}
+/** Sale quien llegó al último. */
+export function quitarAux(g: Estado, p: Puesto) {
+  const l = auxDe(g, p), q = l.at(-1); if (!q || g.co[0].caja < bajaAux(g)) return null
+  gasto(g, bajaAux(g)); g.rh.aux![p] = l.slice(0, -1); g.rh.clima = Math.max(0, g.rh.clima - 2); anotar(g, 'Personal', `auxfuera:${p}`, 1, (_, t) => `${t === 1 ? 'Un auxiliar menos' : `${t} auxiliares menos`} en la ${datosPuesto(p).nombre}`); return q
 }

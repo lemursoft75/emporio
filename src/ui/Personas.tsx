@@ -44,7 +44,7 @@ export function SubirFoto({ id, img, poner }: { id: string; img?: string; poner:
     {mal && <p role="alert" className="mal">{mal}</p>}</>
 }
 /** Cómo se dibuja en el interior de la tienda. */
-const ComoSeVe = ({ id, m, pon }: { id: string; m: boolean; pon: (g: 'm' | 'h') => void }) => <fieldset className="seve"><legend>En la tienda se ve como</legend>{([['m', 'Mujer'], ['h', 'Hombre']] as const).map(([v, t]) => <label key={v}><input type="radio" name={`${id}-gen`} checked={m === (v === 'm')} onChange={() => pon(v)} />{t}</label>)}</fieldset>
+export const ComoSeVe = ({ id, m, pon }: { id: string; m: boolean; pon: (g: 'm' | 'h') => void }) => <fieldset className="seve"><legend>En el dibujo se ve como</legend>{([['m', 'Mujer'], ['h', 'Hombre']] as const).map(([v, t]) => <label key={v}><input type="radio" name={`${id}-gen`} checked={m === (v === 'm')} onChange={() => pon(v)} />{t}</label>)}</fieldset>
 const LLENO = 'Ya no hay espacio en este navegador para guardar más fotos.'
 
 /** Nombre y foto de quien ya trabaja aquí y todavía no los tiene fijos. Se eligen una sola vez. */
@@ -60,7 +60,7 @@ export function Identidad({ g, q, id, cambio, aviso }: { g: Estado; q: Empleado 
     {abre && <div className="cambia"><label className="et" htmlFor={id}>Nombre</label><input id={id} className="campo borde" maxLength={manda ? 26 : 40} autoComplete="off" value={t} onChange={e => setT(e.target.value)} />
       {manda ? <ElegirRetrato id={id} valor={foto} img={img} ocupados={R.ocupados(g, manda)} elegir={setFoto} /> : img && <img className="inic grande" src={img} width={72} height={72} alt="Foto elegida" />}
       <SubirFoto id={id + '-foto'} img={img} poner={i => { setImg(i); setFoto(-1) }} />
-      {!manda && <ComoSeVe id={id} m={gen ? gen === 'm' : R.esMujer(q as Empleado)} pon={setGen} />}
+      <ComoSeVe id={id} m={gen ? gen === 'm' : R.esMujer(q)} pon={setGen} />
       <p className="nota">Solo se eligen una vez: después no se podrán cambiar.</p>{mal && <p role="alert" className="mal">{mal}</p>}
       <button className="principal" disabled={!t.trim()} onClick={guarda}>Guardar nombre y foto</button></div>}</>
 }
@@ -73,10 +73,10 @@ export function Aspira({ g, q, id, dir, no, cambio, contratar }: { g: Estado; q:
     <div><b>{q.nombre}</b><small>Habilidad {q.hab} · {dir ? '' : 'pide '}{plata(q.pide)} al mes</small><i className="barra ancha"><i style={{ width: q.hab + '%' }} /></i>{q.edu && <small><b>{q.edu}.</b> {ventaja(q.edu, dir)}</small>}</div>
     <button disabled={no} onClick={contratar}>Contratar</button>
     <button className="retoca" aria-expanded={abre} onClick={() => setAbre(!abre)}>{abre ? 'Listo' : 'Cambiar nombre o foto'}</button>
-    {abre && <div className="cambia"><label className="et" htmlFor={id}>Nombre</label><input id={id} className="campo borde" maxLength={dir ? 26 : 40} autoComplete="off" placeholder={orig} value={t} onChange={e => { setT(e.target.value); if (!dir) q.gen ??= R.esMujer({ nombre: orig }) ? 'm' : 'h'; q.nombre = e.target.value.trim().replace(/\s+/g, ' ') || orig; cambio() }} />
+    {abre && <div className="cambia"><label className="et" htmlFor={id}>Nombre</label><input id={id} className="campo borde" maxLength={dir ? 26 : 40} autoComplete="off" placeholder={orig} value={t} onChange={e => { setT(e.target.value); q.gen ??= R.esMujer({ nombre: orig }) ? 'm' : 'h'; q.nombre = e.target.value.trim().replace(/\s+/g, ' ') || orig; cambio() }} />
       {dir && <ElegirRetrato id={id} valor={q.foto ?? (q.img ? -1 : -2)} img={q.img} ocupados={R.ocupados(g)} elegir={n => { if (n < 0) delete q.foto; else q.foto = n; cambio() }} />}
       <SubirFoto id={id + '-foto'} img={q.img} poner={pon} />
-      {!dir && <ComoSeVe id={id} m={R.esMujer(q)} pon={v => { q.gen = v; cambio() }} />}
+      <ComoSeVe id={id} m={R.esMujer(q)} pon={v => { q.gen = v; cambio() }} />
       <p className="nota">Al contratar quedan fijos: después no se podrán cambiar.{dir && !cara(q) && ' Si no eliges foto, recibe un retrato libre o sus iniciales.'}</p></div>}
   </div>
 }

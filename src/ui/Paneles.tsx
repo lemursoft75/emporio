@@ -17,6 +17,7 @@ import { Glifo, Icono } from './iconos'
 import { MiLogo } from './Logo'
 import { corta, num, pct, plata, precio } from './util'
 import { Interior } from './Interior'
+import { Oficina } from './Oficina'
 import { Aspira } from './Personas'
 import { Apoyo, Bolsa } from './Bolsa'
 import { cuentasCedis, esApoyo } from '../motor/corporativo'
@@ -95,6 +96,7 @@ export function VistaEmpresa({ e, ...c }: Ctx & { e: Empresa }) {
     <h2>{e.nombre}</h2>{donde(g, e) && <p className="nota">{donde(g, e)}{mia && RH.descuidada(g, e.ci) ? '. Sin ti y sin dirección regional vende 12 % menos.' : ''}</p>}
     <p>{mia ? `Mes en curso: ` : `De ${g.co[e.co].nombre}. Mes en curso: `}<b className={signo(M.resultado(e.mes))}>{plata(M.resultado(e.mes))}</b>{ult !== undefined && <> · Mes pasado: <b className={signo(ult)}>{plata(ult)}</b></>}</p>
     {mia && e.mal && <p className="nota">Ahora: {[...new Set(e.mal.filter(x => x.hasta >= g.dia).map(x => x.txt))].join('; ')}.</p>}
+    {mia && e.tipo === 'oficina' && <Oficina g={g} />}
     {esApoyo(e) && <Apoyo g={g} e={e} />}
     {mia && e.tipo === 'tienda' && <Interior key={e.id} g={g} e={e} />}
     {!esApoyo(e) && <div className="plano" ref={plano}>

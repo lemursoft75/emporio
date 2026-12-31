@@ -1,8 +1,9 @@
 {
-  "id": "2026-12-31l",
+  "id": "2026-12-31m",
   "lista": [
-    "Tu tienda tiene vida: los clientes entran, recorren los pasillos, pagan y se van.",
-    "Tu personal surte, barre y supervisa caminando por la tienda. Quien cobra se queda en la caja.",
-    "Si alguien cobra por ti, tu foto ya no sale sobre la caja, sino en un cuadro en la pared."
+    "Tus tiendas ahora tienen oficina y bodega. Tú estás en la oficina cuando alguien más cobra.",
+    "Mira tus oficinas por dentro en Equipo: gerencias, auxiliares y el piso de dirección.",
+    "Cada gerencia puede tener de 1 a 5 auxiliares: cuestan sueldo, pero bajan el estrés de tu gerente.",
+    "Ya hay mujeres entre los candidatos a dirección, gerencia y jefatura."
   ]
 }

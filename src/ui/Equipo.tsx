@@ -12,7 +12,8 @@ import * as E from '../motor/estres'
 import { anotar } from '../motor/bitacora'
 import { historial, perfil } from '../motor/perfil'
 import { BarraEstres, PanelEstres } from './Estres'
-import { Aspira, Identidad, Iniciales, Retrato, ventaja } from './Personas'
+import { Oficina } from './Oficina'
+import { Aspira, ComoSeVe, Identidad, Iniciales, Retrato, ventaja } from './Personas'
 
 export function Equipo({ ini, pestana = 0, ...c }: Ctx & { ini?: Puesto; pestana?: number }) {
   const { g, cambio, abrir } = c, r = g.rh, [tab, setTab] = useState(pestana), [sel, setSel] = useState<'dir' | Puesto | null>(() => ini ?? g.rh.abiertos.find(p => !R.cubierto(g, p)) ?? null), regs = r.abiertos.filter(p => p.startsWith('reg:'))
@@ -27,6 +28,7 @@ export function Equipo({ ini, pestana = 0, ...c }: Ctx & { ini?: Puesto; pestana
     {tab === 2 && <Conflictos {...c} />}
     {tab === 1 && <Nomina {...c} />}
     {tab === 0 && <>
+    <Oficina g={g} />
     <div className="organigrama">
       <button className="puesto jefe" aria-pressed={sel === 'dir'} onClick={() => setSel(sel === 'dir' ? null : 'dir')}><Retrato n={r.dir.foto} img={r.dir.img} de={r.dir.nombre} s={84} /><b>{r.dir.nombre}</b>{r.dir.nombre !== 'Dirección general' && <span>{R.cargoDueno(g)}</span>}<BarraEstres x={r.dir} corta /></button>
       {r.presi && <div className="regs solo">{nodo('dg')}</div>}
@@ -37,7 +39,7 @@ export function Equipo({ ini, pestana = 0, ...c }: Ctx & { ini?: Puesto; pestana
       {[['Gerencias', 1], ['Jefaturas de área', 2]].map(([t, n]) => { const l = r.creados.filter(p => R.nivel(p) === n); return l.length > 0 && <Fragment key={t}><h4 className="regt">{t}</h4><div className="regs">{l.map(nodo)}</div></Fragment> })}
     </div>
     {sel === null && <p className="nota">Toca un puesto para ver a la persona, cambiar su retrato o contratar.</p>}
-    {sel === 'dir' && <section className="editor"><h3>Tú diriges {g.co[0].nombre}</h3><Identidad {...c} q={r.dir} id="ed-dir" /><PanelEstres {...c} q="dir" ver={ver} /><MiSueldo {...c} /></section>}
+    {sel === 'dir' && <section className="editor"><h3>Tú diriges {g.co[0].nombre}</h3><Identidad {...c} q={r.dir} id="ed-dir" />{r.dir.fijo && <ComoSeVe id="ed-dir" m={R.esMujer(r.dir)} pon={v => { r.dir.gen = v; cambio() }} />}<PanelEstres {...c} q="dir" ver={ver} /><MiSueldo {...c} /></section>}
     {sel && sel !== 'dir' && <Direccion key={sel + !!r.ej[sel]} {...c} p={sel} ver={ver} quitar={() => { R.quitarPuesto(g, sel); setSel(null); cambio() }} />}
     <h3>Política salarial</h3>
     <div className="seg chico">{R.POLITICAS.map(p => <button key={p.v} aria-pressed={r.politica === p.v} onClick={() => { R.ponerPolitica(g, p.v); cambio() }}>{p.n}</button>)}</div>
@@ -86,6 +88,7 @@ function Nomina({ g, cambio, aviso, abrir }: Ctx) {
     <h3>Registro de nómina</h3>{lista.length > 0 && <p className="nota">Toca a una persona para ver su expediente.</p>}
     <div className="lista"><div className="reg"><Iniciales n={r.dir.nombre} x={r.dir} /><span className="g1">{r.dir.nombre}<small className="bloque">{R.cargoDueno(g)}{es.find(e => e.id === r.dueno) ? `, atiende ${es.find(e => e.id === r.dueno)!.nombre}` : ''}</small></span><b>{plata(R.sueldoDirector(g))}</b></div>
       {(Object.keys(r.ej) as Puesto[]).map(R.datosPuesto).map(p => r.ej[p.id] && <div className="reg" key={p.id}><Iniciales n={r.ej[p.id]!.nombre} x={r.ej[p.id]} /><span className="g1">{r.ej[p.id]!.nombre}<small className="bloque">{p.nombre}</small><BarraEstres x={r.ej[p.id]} /></span><b>{plata(r.ej[p.id]!.sueldo)}</b></div>)}
+      {R.auxTotal(g) > 0 && <div className="reg"><Iniciales n="Aux" /><span className="g1">{R.auxTotal(g) === 1 ? '1 auxiliar' : `${R.auxTotal(g)} auxiliares`}<small className="bloque">De tus gerencias, con prestaciones</small></span><b>{plata(R.nominaAux(g))}</b></div>}
       {lista.map(p => { const e = es.find(x => x.id === p.emp)!, on = q === p.id, alto = R.riesgo(g, p); return <div key={p.id}><button aria-expanded={on} onClick={() => { setQ(on ? null : p.id); setAsk(false) }}><span className="fila izq"><Iniciales n={p.nombre} img={p.img} /><span>{p.nombre}<small className="bloque">{NOMBRE_OFICIO[p.oficio]}, {e.nombre}{donde(g, e) && `, ${donde(g, e)}`}</small>{p.oficio === 'encargado' && <BarraEstres x={p} />}</span></span><b>{plata(p.sueldo)}</b></button>
         {on && <div className="ficha"><Identidad g={g} q={p} id="retoque" cambio={cambio} aviso={aviso} /><h4>Perfil laboral</h4><dl><dt>Habilidad</dt><dd>{Math.round(p.hab)} / 100</dd><dt>Antigüedad</dt><dd>{antig(p.desde)}</dd><dt>Riesgo de que renuncie este mes</dt><dd className={alto > 0.04 ? 'mal' : ''}>{pct(alto)}</dd><dt>Incidentes</dt><dd>{p.inc ?? 0}</dd><dt>Actas en 12 meses</dt><dd className={R.actas(g, p) ? 'mal' : ''}>{R.actas(g, p)} de {R.ACTAS}</dd>{R.ausente(g, p) && <><dt>Hoy</dt><dd className="mal">no vino</dd></>}<dt>Si renuncia pagas</dt><dd>{plata(R.finiquito(g, p))}</dd><dt>Si lo despides pagas</dt><dd className={R.conCausa(g, p) ? '' : 'mal'}>{plata(R.costoDespido(g, p))}</dd></dl><Expediente g={g} q={p} />
           {es.filter(x => x.ci === e.ci).length > 1 && <><label className="et" htmlFor="mover">Trabaja en</label><select id="mover" className="campo borde" value={p.emp} onChange={ev => { const n = es.find(x => x.id === +ev.target.value)!; p.emp = n.id; if (p.oficio !== 'encargado') p.oficio = R.oficioDe(n); cambio(); aviso(`${p.nombre} pasa a ${n.nombre}.`) }}>{es.filter(x => x.ci === e.ci).map(x => <option key={x.id} value={x.id}>{x.nombre}</option>)}</select></>}
@@ -98,17 +101,25 @@ function Nomina({ g, cambio, aviso, abrir }: Ctx) {
 }
 /** Gerencia y jefatura que se pueden crear debajo de este puesto. */
 const Apoyos = ({ g, p, ver }: { g: M.Estado; p: Puesto; ver: (p: Puesto) => void }) => { const l = R.nivel(p) ? [] : R.apoyos(p).filter(q => !g.rh.ej[q]); return l.length > 0 && g.emp.some(e => e.co === 0) ? <><h4>Delegar en esta área</h4><div className="opciones">{l.map(q => <button key={q} onClick={() => ver(q)}><b>{g.rh.creados.includes(q) ? 'Contratar' : 'Crear'} la {R.datosPuesto(q).nombre}</b><small>{R.datosPuesto(q).texto} Cerca de {plata(R.sueldoMercado(g, q, 55))} al mes.</small></button>)}</div></> : null }
+/** De uno a cinco por gerencia, según su carga. */
+function Auxiliares({ g, p, cambio, aviso }: Pick<Ctx, 'g' | 'cambio' | 'aviso'> & { p: Puesto }) {
+  const l = R.auxDe(g, p), e = g.rh.ej[p], caja = g.co[0].caja, n = e ? E.auxIdeal(g, p) : 0; if (R.nivel(p) !== 1 || (!e && !l.length)) return null
+  return <div className="auxs"><h4>Auxiliares <small>{l.length}{e ? ` de ${n} que necesita` : ''}</small></h4>
+    {l.length > 0 && <ul>{l.map((q, i) => <li key={i}>{q.nombre}</li>)}</ul>}
+    <p className={e && l.length < n ? 'mal' : 'nota'}>{!e ? 'Sin gerente no tienen quién los dirija, pero siguen cobrando.' : l.length < n ? `Con su carga de hoy le ${n - l.length === 1 ? 'falta 1 auxiliar' : `faltan ${n - l.length} auxiliares`}.` : l.length > n ? 'Tiene más de los que necesita: los extra casi no le ayudan.' : 'Tiene los que necesita.'} Cada uno cuesta {plata(R.costoAux(g))} al mes con prestaciones, le quita {pct(E.AUX)} de trabajo y mejora un poco lo que logra su área.</p>
+    <div className="fila">{e && l.length < R.AUX_MAX && <button disabled={caja < R.altaAux(g)} onClick={() => { const q = R.contratarAux(g, p); if (q) { cambio(); aviso(`${q.nombre} entra como auxiliar.`) } }}>Contratar por {plata(R.altaAux(g))}</button>}{l.length > 0 && <button disabled={caja < R.bajaAux(g)} onClick={() => { const q = R.quitarAux(g, p); if (q) { cambio(); aviso(`${q.nombre} ya no trabaja aquí.`) } }}>Liquidar a uno por {plata(R.bajaAux(g))}</button>}</div></div>
+}
 function Direccion({ g, cambio, aviso, p, ver, quitar }: Ctx & { p: Puesto; ver: (p: Puesto) => void; quitar: () => void }) {
   const d = R.datosPuesto(p), r = g.rh, e = r.ej[p], [ask, setAsk] = useState(false), caja = g.co[0].caja
   if (!R.disponible(g, p)) return <section className="editor"><h3>{d.nombre}</h3><p>{d.texto}</p><p>Este puesto se abre cuando tengas {d.desde} empresas. Hoy tienes {g.emp.filter(q => q.co === 0).length}.</p><Apoyos g={g} p={p} ver={ver} /></section>
   if (!e) return <section className="editor"><h3>{d.nombre}: elige a quién contratar</h3><p>{d.texto} {R.nivel(p) || p === 'dg' ? '' : R.cubierto(g, p) ? 'Por ahora la cubre alguien de menor nivel.' : p.startsWith('reg:') ? 'Mientras siga vacante, ahí vendes 12 % menos.' : 'Mientras siga vacante, gastas 3 % más y el clima empeora.'}</p>
     <div className="cands">{(r.cand[p] ?? []).map((q, i) => <Aspira key={`${q.hab}-${q.pide}-${i}`} id={`cand-${i}`} g={g} q={q} dir cambio={cambio} contratar={() => { if (R.contratar(g, p, i)) { cambio(); aviso(`${q.nombre} se une a tu equipo.`) } }} />)}</div>
-    <button disabled={caja < R.costoBusqueda(g)} onClick={() => { R.otrosCandidatos(g, p); cambio() }}>Buscar otros candidatos por {corta(R.costoBusqueda(g))}</button>{R.nivel(p) > 0 && <button onClick={quitar}>Eliminar este puesto</button>}<Apoyos g={g} p={p} ver={ver} /></section>
+    <button disabled={caja < R.costoBusqueda(g)} onClick={() => { R.otrosCandidatos(g, p); cambio() }}>Buscar otros candidatos por {corta(R.costoBusqueda(g))}</button>{R.nivel(p) > 0 && !R.auxDe(g, p).length && <button onClick={quitar}>Eliminar este puesto</button>}<Auxiliares g={g} p={p} cambio={cambio} aviso={aviso} /><Apoyos g={g} p={p} ver={ver} /></section>
   const m = R.sueldoMercado(g, p, e.hab)
   return <section className="editor"><h3>{d.nombre}</h3><p>{d.texto}</p>
     <PanelEstres g={g} q={p} cambio={cambio} aviso={aviso} ver={ver} />
     <div className="fila izq"><Retrato n={e.foto} img={e.img} de={e.nombre} s={56} /><b>{e.nombre}</b></div><Identidad g={g} q={e} id={'ed-' + p} cambio={cambio} aviso={aviso} />
-    <dl><dt>Habilidad</dt><dd>{e.hab} / 100</dd><dt>Sueldo mensual</dt><dd>{plata(e.sueldo)}</dd><dt>Sueldo de mercado</dt><dd className={e.sueldo < m * 0.88 ? 'mal' : ''}>{plata(m)}</dd><dt>En el puesto desde</dt><dd>{M.fecha(e.desde)}</dd></dl><Expediente g={g} q={e} p={p} />
+    <dl><dt>Habilidad</dt><dd>{e.hab} / 100</dd><dt>Sueldo mensual</dt><dd>{plata(e.sueldo)}</dd><dt>Sueldo de mercado</dt><dd className={e.sueldo < m * 0.88 ? 'mal' : ''}>{plata(m)}</dd><dt>En el puesto desde</dt><dd>{M.fecha(e.desde)}</dd></dl><Auxiliares g={g} p={p} cambio={cambio} aviso={aviso} /><Expediente g={g} q={e} p={p} />
     {ask ? <><p>Pagarás {plata(R.liquidacion(e))} de liquidación, tres meses de sueldo, y el clima bajará un poco.</p><div className="fila"><button className="peligro" onClick={() => { R.despedir(g, p); cambio(); aviso('El puesto quedó vacante.') }}>Sí, despedir</button><button onClick={() => setAsk(false)}>Cancelar</button></div></>
       : <div className="fila">{e.sueldo < m && <button onClick={() => { R.igualar(g, p); cambio() }}>Subir a {corta(m)}</button>}{e.hab < R.HAB_MAX && <button disabled={caja < R.costoCurso(g, e)} onClick={() => { R.capacitar(g, p); cambio() }}>Capacitar por {corta(R.costoCurso(g, e))}</button>}<button onClick={() => setAsk(true)}>Despedir</button></div>}
   </section>

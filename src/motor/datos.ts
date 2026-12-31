@@ -127,6 +127,8 @@ export const OFICIOS: Record<Oficio, { nombre: string; sueldo: number }> = {
   obrero: { nombre: 'Producción', sueldo: 12_500 }, campo: { nombre: 'Campo', sueldo: 10_800 },
   almacen: { nombre: 'Almacén y reparto', sueldo: 12_000 }, admin: { nombre: 'Administración', sueldo: 14_000 },
 }
+/** Sueldo de un auxiliar de oficina. */
+export const SUELDO_AUX = 9_500
 /** Seguro social, aguinaldo y demás prestaciones sobre el sueldo. */
 export const CARGA = 0.25
 /** Ventas diarias que atiende bien una persona. */

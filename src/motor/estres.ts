@@ -38,9 +38,16 @@ function trabajo(g: Estado, p: Puesto) {
   return suave(({ comercial: 10 + 3.6 * t, operaciones: 10 + 2 * t + 7 * (n - t), rh: 10 + 0.8 * g.rh.gente.length, finanzas: 12 + 2.2 * n, compras: 10 + 2.6 * t, logistica: 10 + 2.2 * n, control: 10 + 2 * n } as Record<string, number>)[b] ?? 20)
 }
 const niveles = (g: Estado, p: Puesto) => [R.base(p), ...R.apoyos(p)].filter(q => g.rh.ej[q]).length
+/** Parte de su trabajo que le quita cada auxiliar. */
+export const AUX = 0.07
+/** Auxiliares que necesita una gerencia según su carga, de uno a cinco. */
+export function auxIdeal(g: Estado, p: Puesto) {
+  if (R.nivel(p) !== 1) return 0
+  return Math.max(1, Math.min(R.AUX_MAX, Math.ceil((trabajo(g, p) * [1, 1, 0.6, 0.42][niveles(g, p)]) / 11)))
+}
 export function metaPuesto(g: Estado, p: Puesto, e: Ejecutivo) {
   const pago = e.sueldo / Math.max(1, R.sueldoMercado(g, p, e.hab)), parte = [1, 1, 0.6, 0.42][niveles(g, p)]
-  return tope(18 + (trabajo(g, p) * (1 - OFICINA.carga * apoyo(g)) * parte) / aguante(e.hab) + Math.max(-12, Math.min(20, (1 - pago) * 60)))
+  return tope(18 + (trabajo(g, p) * (1 - OFICINA.carga * apoyo(g)) * parte * (1 - AUX * Math.min(auxIdeal(g, p), R.auxDe(g, p).length))) / aguante(e.hab) + Math.max(-12, Math.min(20, (1 - pago) * 60)))
 }
 export function metaSupervisor(g: Estado, e: Empresa, q: Empleado) {
   const n = R.necesita(g, e), falta = Math.max(0, n - R.enEmpresa(g, e).length), pago = q.sueldo / R.sueldoOficio(g, 'encargado', e.ci)
@@ -126,6 +133,7 @@ export function salidas(g: Estado, q: Quien): Salida[] {
   const e = r.ej[q]; if (!e) return l
   l.push({ id: 'aumento', nombre: 'Subirle el sueldo 10 %', efecto: `Pasa a ${pesos(e.sueldo * 1.1)} al mes. ${e.subida !== undefined && g.dia - e.subida < 90 ? 'Ya le subiste hace poco: ahora casi no se notará.' : 'Le quita presión, pero no trabajo.'}`, hacer: () => (aumento(g, e) ? `${e.nombre} agradece el aumento y se siente mejor.` : `${e.nombre} gana más, pero sigue con la misma presión.`) })
   const ap = q === 'dg' ? r.abiertos.find(p => !R.cubierto(g, p)) ?? (['comercial', 'operaciones'] as Puesto[]).filter(p => !R.cubierto(g, p)).map(p => `jef:${p}` as Puesto)[0] : R.apoyos(q).find(p => !r.ej[p])
+  if (R.auxDe(g, q).length < auxIdeal(g, q)) l.push({ id: 'auxiliar', nombre: 'Contratar un auxiliar', efecto: `Le quita cerca de ${Math.round(AUX * 100)} % de su trabajo. Cuesta ${pesos(R.altaAux(g))} de entrada y ${pesos(R.costoAux(g))} al mes.`, no: caja < R.altaAux(g) ? 'No te alcanza.' : undefined, hacer: () => { const a = R.contratarAux(g, q); return a ? `${a.nombre} ya le ayuda a ${e.nombre}.` : 'No se pudo contratar.' } })
   if (ap) nuevo(ap, 'Reparte su trabajo.')
   if (e.hab < R.HAB_MAX) { const k = R.costoCurso(g, e); l.push({ id: 'curso', nombre: 'Capacitar', efecto: `Cuesta ${pesos(k)} y suma ${R.puntosCurso(g, q as Puesto)} puntos de habilidad, hoy ${e.hab}.`, no: caja < k ? 'No te alcanza.' : undefined, hacer: () => { R.capacitar(g, q); return `${e.nombre} ya tiene habilidad ${e.hab}.` } }) }
   const k = R.liquidacion(e); l.push({ id: 'despedir', nombre: 'Despedir y buscar a alguien más', efecto: `Cuesta ${pesos(k)} y baja un poco el clima.`, no: caja < k ? 'No te alcanza para liquidar.' : undefined, hacer: () => { R.despedir(g, q); return `${e.nombre} ya no trabaja aquí. Ya hay candidatos para su puesto.` } })
@@ -143,7 +151,7 @@ export function resolver(g: Estado, q: Quien): string | null {
   if (!persona(g, q)) return null
   const l = salidas(g, q).filter(s => !s.no), haz = (id: string) => l.find(s => s.id === id)?.hacer?.(), crea = l.find(s => s.ver)?.ver
   if (q === 'dir') { const s = haz('supervisor') ?? haz('sueldo'); if (s) return s }
-  else { const c = causa(g, q).id; if (c === 'racha') return null; if (c === 'sueldo') return haz('aumento') ?? null; if (c === 'habilidad' && !crea) return haz('despedir') ?? null }
+  else { const c = causa(g, q).id; if (c === 'racha') return null; if (c === 'sueldo') return haz('aumento') ?? null; const a = haz('auxiliar'); if (a) return a; if (c === 'habilidad' && !crea) return haz('despedir') ?? null }
   if (crea) { const c = contratarEn(g, crea); if (c) return `${c.nombre} toma la ${R.datosPuesto(crea).nombre}.` }
   return q === 'dir' ? null : haz('curso') ?? null
 }

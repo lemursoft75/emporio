@@ -1,4 +1,6 @@
-import { camino, Escena, NODOS, type Quien } from '../src/ui/andar'
+import { camino, Escena, type Quien } from '../src/ui/andar'
+import * as LU from '../src/ui/lugares'
+import { pisos, reparteOficina } from '../src/ui/Oficina'
 import { reparte } from '../src/ui/Interior'
 import { guia } from '../src/ui/guia'
 import * as CL from '../src/motor/clase'
@@ -691,9 +693,24 @@ describe('la tienda por dentro', () => {
     expect(r[0].img).toBe('hmanda'); expect(r.filter(x => x.papel === 'quieto').length).toBe(1); expect(r.length).toBe(8); expect(reparte(l.slice(1, 5)).map(x => x.img).filter((x, i, a) => a.indexOf(x) !== i)).toEqual([])
   })
   it('todos los puntos se conectan, y la gente camina sin salirse del piso', () => {
-    const ns = Object.keys(NODOS) as (keyof typeof NODOS)[]; for (const a of ns) for (const b of ns) expect(camino(a, b).at(-1)).toBe(b)
-    const l: Quien[] = [{ id: 'c', papel: 'quieto', mira: 1, en: [306, 1226] }, { id: 's', papel: 'surte', mira: 1 }, { id: 'b', papel: 'barre', mira: 1 }, { id: 'm', papel: 'manda', mira: -1 }, ...['x', 'y', 'z'].map(id => ({ id, papel: 'cliente' as const, mira: -1 as const }))], s = new Escena(); s.pon(l)
-    const pasos: Record<string, number> = {}, salio = new Set<string>(); for (let i = 0; i < 6000; i++) { const antes = new Map([...s.actores].map(([k, a]) => [k, [a.x, a.y]])); s.avanza(l, 0.05); for (const [k, a] of s.actores) { const [x, y] = antes.get(k)!, d = Math.hypot(a.x - x, a.y - y); expect(d).toBeLessThan(8); pasos[k] = (pasos[k] ?? 0) + d; if (!a.ve) salio.add(k); expect(a.y).toBeLessThan(1655 - Math.abs(a.x - 965) * 0.56) } }
-    expect(pasos.c).toBe(0); for (const k of ['s', 'b', 'm', 'x', 'y', 'z']) expect(pasos[k]).toBeGreaterThan(1000); expect(salio.size).toBe(3)
+    for (const [lugar, base] of [[LU.TIENDA, 1691], [LU.GERENCIAS, 1631], [LU.DIRECCION, 1600]] as const) {
+      const ns = Object.keys(lugar.nodos); for (const a of ns) for (const b of ns) expect(camino(lugar, a, b).at(-1)).toBe(b)
+      for (const m of Object.values(lugar.metas)) for (const [n] of m) expect(lugar.nodos[n]).toBeTruthy()
+      const papeles = Object.keys(lugar.metas), l: Quien[] = [{ id: 'fijo', papel: 'quieto', mira: 1, en: LU.COBRA }, ...papeles.map((papel, i) => ({ id: 'p' + i, papel, mira: 1 as const })), ...(lugar === LU.DIRECCION ? LU.DESPACHOS.map((d, i) => ({ id: 'd' + i, papel: 'dirige', mira: 1 as const, ...d })) : [])], s = new Escena(lugar); s.pon(l)
+      const pasos: Record<string, number> = {}, salio = new Set<string>(); let peor = 0, bajo = -1e9
+      for (let i = 0; i < 6000; i++) { const antes = new Map([...s.actores].map(([k, a]) => [k, [a.x, a.y]])); s.avanza(l, 0.05); let paseo = 0
+        for (const [k, a] of s.actores) { const [x, y] = antes.get(k)!, d = Math.hypot(a.x - x, a.y - y); if (a.ve > 0) peor = Math.max(peor, d); pasos[k] = (pasos[k] ?? 0) + d; if (!a.ve) salio.add(k); if (k[0] === 'd' && !a.sentado) paseo++; bajo = Math.max(bajo, a.y - (base - 25 - Math.abs(a.x - 966) * 0.56)) }
+        expect(paseo).toBeLessThanOrEqual(3) }
+      expect(peor).toBeLessThan(8); expect(bajo).toBeLessThan(0); expect(pasos.fijo).toBe(0); for (const k in pasos) if (k !== 'fijo') expect(pasos[k], k).toBeGreaterThan(500); if (lugar === LU.TIENDA) expect(salio.size).toBe(1)
+    }
+  })
+  it('los auxiliares cuestan sueldo, bajan el estrés de su gerente y tienen límite', () => {
+    const g = M.nuevaPartida('merida', 'X', 5); g.co[0].caja = 5e6; for (let i = 0; i < 12; i++) abrir(g, 'tienda', ['pan', 'granos'])
+    expect(R.contratarAux(g, 'ger:personal' as R.Puesto)).toBeNull()
+    const p = (Object.keys(R.PUESTOS).length ? 'ger:operaciones' : '') as R.Puesto; g.rh.ej[p] = { nombre: 'Lucía Uc', foto: -1, hab: 60, sueldo: 30000, desde: 0 } as R.Ejecutivo
+    const antes = E.metaPuesto(g, p, g.rh.ej[p]!), ideal = E.auxIdeal(g, p), n = R.nominaDireccion(g), t = R.plantillaTotal(g); expect(ideal).toBeGreaterThanOrEqual(1); expect(ideal).toBeLessThanOrEqual(5)
+    const caja = g.co[0].caja; expect(R.contratarAux(g, p)).toBeTruthy(); expect(g.co[0].caja).toBeLessThan(caja); expect(R.nominaDireccion(g)).toBe(n + R.costoAux(g)); expect(R.plantillaTotal(g)).toBe(t + 1); expect(E.metaPuesto(g, p, g.rh.ej[p]!)).toBeLessThan(antes)
+    while (R.contratarAux(g, p)); expect(R.auxDe(g, p).length).toBe(5); expect(R.quitarAux(g, p)).toBeTruthy(); expect(R.auxDe(g, p).length).toBe(4)
+    expect(pisos(g)).toEqual(['gerencias']); const r = reparteOficina(g, 'gerencias'); expect(r.gente.length).toBe(6); expect(new Set(r.gente.map(x => x.id)).size).toBe(6)
   })
 })

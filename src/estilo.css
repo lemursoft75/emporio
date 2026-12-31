@@ -212,3 +212,11 @@ header{position:relative}header .logo{margin-left:-10px}
 .tiempo button.llama{background:#ffd54a;color:var(--noche);animation:llama 1.6s ease-in-out infinite}
 @keyframes late{50%{transform:scale(1.1)}}@keyframes llama{50%{box-shadow:0 0 0 5px #ffd54a66}}
 @media(prefers-reduced-motion:reduce){.reanuda .disco,.tiempo button.llama{animation:none}.tiempo button.llama{box-shadow:0 0 0 3px #ffd54a66}}
+.interior{margin:10px 0 0}.interior>p{font-size:15px;min-height:2.8em;margin-top:4px}
+.local{position:relative;aspect-ratio:1648/1419;user-select:none}.local .piso{display:block;width:100%;height:100%}
+.local>.cliente,.local>button{position:absolute;height:20%;width:auto;transform:translateX(-50%);transform-origin:50% 100%;pointer-events:none}
+.local>button{pointer-events:auto;overflow:visible;padding:0;border:0;background:none;min-height:0;min-width:0;border-radius:10px}.local>button:hover{background:none}.local>button::before{content:'';position:absolute;inset:0 -9px}.local>button img{display:block;height:100%;width:auto;filter:drop-shadow(0 2px 2px #0005)}.local>button[aria-pressed=true] img{filter:drop-shadow(0 0 3px #ffd54a) drop-shadow(0 0 5px #ffd54a)}
+.local>.cliente{filter:drop-shadow(0 2px 2px #0005);animation:llega .5s ease-out backwards}.local>.volteado{scale:-1 1;transform:translateX(50%)}@keyframes llega{from{opacity:0}}
+.local .tu{position:absolute;transform:translateX(-50%);display:grid;justify-items:center;pointer-events:none}.local .tu .inic{width:38px;height:38px;border:2px solid #fff;box-shadow:0 1px 4px #0006}.local .tu b{margin-top:-8px;background:var(--noche);color:#fff;font-size:12px;padding:0 7px;border-radius:9px;line-height:1.5}
+.seve{border:0;padding:0;margin:8px 0;display:flex;gap:18px;flex-wrap:wrap;background:none}.seve legend{font-weight:600;padding:0}.seve label{display:flex;align-items:center;gap:6px;min-height:44px}
+@media(prefers-reduced-motion:reduce){.local>.cliente{animation:none}}

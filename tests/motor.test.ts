@@ -1,3 +1,4 @@
+import { reparte } from '../src/ui/Interior'
 import { guia } from '../src/ui/guia'
 import * as CL from '../src/motor/clase'
 import { ancho, codigos, renglones } from '../src/ui/pdf'
@@ -677,5 +678,15 @@ describe('frecuencia de los problemas', () => {
       for (let s = 1; s < 5; s++) { const g = modo === 'libre' ? M.nuevaPartida('merida', 'X', s * 31, 'X', 0, 0.5) : CA.empezar(modo, 'X', s * 31); let ult = 0, num = 0
         for (let d = 0; d < 540 && !g.fin && !g.mision?.fin; d++) { if (d % 15 === 0) administrar(g, false, true); M.dia(g); if (g.rh.numCaso > num) { num = g.rh.numCaso; ult = d } else if (d > 60) seco = Math.max(seco, d - ult); max = Math.max(max, g.rh.casos.length); C.atender(g); dias++ } n += num; cuadra(g) }
       const anual = n / dias * 360; expect(anual).toBeGreaterThan(12); expect(anual).toBeLessThan(30); expect(seco).toBeLessThan(100); expect(max).toBeLessThanOrEqual(6) }
+  })
+})
+describe('la tienda por dentro', () => {
+  it('se dibuja a cada quien según su nombre o lo que elija el jugador', () => {
+    const q = (nombre: string, x = {}) => R.esMujer({ nombre, ...x }); expect(q('Rosa Pech Uc')).toBe(true); expect(q('Noé Pech Uc')).toBe(false); expect(q('Pat Uc', { orig: 'Itzel Ku' })).toBe(true); expect(q('Rosa Uc', { gen: 'h' })).toBe(false)
+    const g = M.nuevaPartida('merida', 'X', 5), e = abrir(g, 'tienda', ['pan', 'granos']); R.publicar(g, e, 1); g.rh.aspira![0].gen = 'm'; g.rh.aspira![0].nombre = 'Pat Uc'; R.contratarAspirante(g, e, 0); expect(R.esMujer(g.rh.gente.at(-1)!)).toBe(true)
+  })
+  it('nadie comparte lugar, y el supervisor tiene el suyo', () => {
+    const l = Array.from({ length: 9 }, (_, i) => ({ id: i, nombre: i % 2 ? 'Rosa Uc' : 'Noé Uc', oficio: i ? 'ventas' : 'encargado' }) as R.Empleado), r = reparte(l)
+    expect(r[0].img).toBe('hmanda'); expect(new Set(r.map(x => x.en.join())).size).toBe(r.length); expect(r.length).toBe(8); expect(reparte(l.slice(1, 5)).map(x => x.img).filter((x, i, a) => a.indexOf(x) !== i)).toEqual([])
   })
 })

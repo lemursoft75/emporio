@@ -19,8 +19,8 @@ export interface DatosPuesto { id: Puesto; nombre: string; corto: string; desde:
 export interface Presion { /** 0 a 100 */ estres?: number; /** último día en que pidió ayuda */ alerta?: number; /** último aumento */ subida?: number; /** meses seguidos al límite */ agotado?: number; /** reportes en su expediente */ hist?: Reporte[]; /** estudios con los que entró */ edu?: string; /** foto que subió el jugador */ img?: string; /** ya se eligieron su nombre y su foto: no se pueden cambiar */ fijo?: boolean }
 export interface Ejecutivo extends Presion { nombre: string; foto: number; hab: number; sueldo: number; desde: number; quejas: number }
 /** Antes de contratar, el jugador puede cambiar `nombre` y poner `img`. */
-export interface Candidato { nombre: string; hab: number; pide: number; edu?: string; img?: string; /** retrato elegido, solo mandos */ foto?: number; /** empresa que publicó la vacante */ en?: number }
-export interface Empleado extends Presion { id: number; nombre: string; oficio: Oficio; emp: number; sueldo: number; hab: number; desde: number
+export interface Candidato { nombre: string; /** cómo se dibuja, si no basta el nombre */ gen?: 'm' | 'h'; hab: number; pide: number; edu?: string; img?: string; /** retrato elegido, solo mandos */ foto?: number; /** empresa que publicó la vacante */ en?: number }
+export interface Empleado extends Presion { id: number; nombre: string; gen?: 'm' | 'h'; oficio: Oficio; emp: number; sueldo: number; hab: number; desde: number
   /** días en que se le levantó un acta */ actas?: number[]; /** conflictos en los que ha participado */ inc?: number
   /** último día que no viene */ ausente?: number; /** hasta cuándo sigue de malas */ tenso?: number; /** día en que se irá sin avisar */ seVa?: number; /** ya aprovechó sus estudios al ascender */ prep?: boolean; /** nombre con el que entró, si se lo cambiaron */ orig?: string
   /** relación sin resolver y cuándo vuelve a dar problemas */ amor?: { b?: number; pu?: Puesto; nombre?: string; dia: number } }
@@ -198,7 +198,7 @@ export function publicar(g: Estado, e: Empresa, n = 1) {
 }
 export const aspirantes = (g: Estado, e: Empresa) => (g.rh.aspira ?? []).filter(a => a.en === e.id)
 function alta(g: Estado, e: Empresa, a: Aspirante, fijo = false) {
-  gasto(g, costoAlta(g)); g.rh.gente.push({ id: g.rh.sig++, nombre: a.nombre, oficio: oficioDe(e), emp: e.id, sueldo: a.pide, hab: a.hab, desde: g.dia, edu: a.edu, ...(a.img ? { img: a.img } : {}), ...(fijo ? { fijo } : {}) })
+  gasto(g, costoAlta(g)); g.rh.gente.push({ id: g.rh.sig++, nombre: a.nombre, oficio: oficioDe(e), emp: e.id, sueldo: a.pide, hab: a.hab, desde: g.dia, edu: a.edu, ...(a.gen ? { gen: a.gen } : {}), ...(a.img ? { img: a.img } : {}), ...(fijo ? { fijo } : {}) })
 }
 const altas = (g: Estado, k: number) => anotar(g, 'Personal', 'alta', k, (_, t) => `Contratación de ${t === 1 ? '1 persona' : `${t} personas`}`)
 export function contratarAspirante(g: Estado, e: Empresa, i: number) {
@@ -215,9 +215,9 @@ export function contratarVarios(g: Estado, e: Empresa, n: number, solo = false) 
 /** Cambia el nombre sin alterar su perfil: edad, estudios y demás siguen igual. */
 function renombrar(q: Empleado, nombre: string) { if (nombre === q.nombre) return; q.orig ??= q.nombre; q.nombre = nombre }
 /** Elige de una vez el nombre y la foto de alguien que ya está en la compañía. Solo se puede una vez. */
-export function fijar(g: Estado, q: Empleado | Ejecutivo | Dueno, x: { nombre: string; img?: string; foto?: number }) {
+export function fijar(g: Estado, q: Empleado | Ejecutivo | Dueno, x: { nombre: string; img?: string; foto?: number; gen?: 'm' | 'h' }) {
   const n = x.nombre.trim().replace(/\s+/g, ' '); if (q.fijo || !n) return false
-  if ('oficio' in q) renombrar(q, n)
+  if ('oficio' in q) { renombrar(q, n); if (x.gen) q.gen = x.gen }
   else { q.nombre = n; q.foto = x.img ? -1 : x.foto !== undefined && !ocupados(g, q).includes(x.foto) ? x.foto : q.foto }
   if (x.img) q.img = x.img; else delete q.img
   q.fijo = true; return true
@@ -265,6 +265,9 @@ export const rotacion = (g: Estado) => g.rh.bajas.filter(b => b.dia > g.dia - 36
 // ---------- Contratación ----------
 const NOMBRES = ['Andrés', 'Mateo', 'Rodrigo', 'Emilio', 'Gerardo', 'Iván', 'Joaquín', 'Marcos', 'Óscar', 'Raúl', 'Sergio', 'Tomás']
 const PERSONAS = ['Lucía', 'Andrés', 'Ximena', 'Mateo', 'Rosa', 'Emilio', 'Itzel', 'Gerardo', 'Carmen', 'Iván', 'Nayeli', 'Tomás', 'Paola', 'Marcos', 'Jimena', 'Raúl', 'Yazmín', 'Óscar', 'Daniela', 'Sergio', 'Abril', 'Hugo', 'Karla', 'Noé']
+const MUJERES = ['Lucía', 'Ximena', 'Rosa', 'Itzel', 'Carmen', 'Nayeli', 'Paola', 'Jimena', 'Yazmín', 'Daniela', 'Abril', 'Karla']
+/** Sale del nombre con el que llegó, salvo que el jugador elija otra cosa. */
+export const esMujer = (q: { nombre: string; orig?: string; gen?: 'm' | 'h' }) => (q.gen ? q.gen === 'm' : MUJERES.includes((q.orig ?? q.nombre).split(' ')[0]))
 const APELLIDOS = ['Canul', 'Pech', 'Dzul', 'Cámara', 'Peniche', 'Chan', 'Herrera', 'Góngora', 'Ku', 'Medina', 'Solís', 'Uc', 'Zapata', 'Balam', 'Rosado', 'Montes', 'Cauich']
 export function buscar(g: Estado, p: Puesto) {
   const de = (a: string[]) => a[Math.floor(azar(g) * a.length)]

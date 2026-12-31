@@ -5,7 +5,7 @@ import { anotar } from '../motor/bitacora'
 import { PanelMision } from './Campana'
 import { Rango } from './Rangos'
 import { PanelClase } from './Clase'
-import { Fragment, useState } from 'react'
+import { Fragment, useRef, useState } from 'react'
 import * as D from '../motor/datos'
 import type { Depto, Tipo } from '../motor/datos'
 import * as M from '../motor/motor'
@@ -16,6 +16,7 @@ import * as SOC from '../motor/socios'
 import { Glifo, Icono } from './iconos'
 import { MiLogo } from './Logo'
 import { corta, num, pct, plata, precio } from './util'
+import { Interior } from './Interior'
 import { Aspira } from './Personas'
 import { Apoyo, Bolsa } from './Bolsa'
 import { cuentasCedis, esApoyo } from '../motor/corporativo'
@@ -88,16 +89,17 @@ function NotaTaller({ g, p }: { g: Estado; p: string }) {
 
 // ---------- Empresa ----------
 export function VistaEmpresa({ e, ...c }: Ctx & { e: Empresa }) {
-  const { g } = c, mia = e.co === 0, [i, setI] = useState<number | null>(null), [ask, setAsk] = useState(false)
+  const { g } = c, mia = e.co === 0, [i, setI] = useState<number | null>(null), [ask, setAsk] = useState(false), plano = useRef<HTMLDivElement>(null)
   const ult = e.hist.at(-1), ls = M.enlaces(e), u = i === null ? null : e.u[i]
   return <>
     <h2>{e.nombre}</h2>{donde(g, e) && <p className="nota">{donde(g, e)}{mia && RH.descuidada(g, e.ci) ? '. Sin ti y sin dirección regional vende 12 % menos.' : ''}</p>}
     <p>{mia ? `Mes en curso: ` : `De ${g.co[e.co].nombre}. Mes en curso: `}<b className={signo(M.resultado(e.mes))}>{plata(M.resultado(e.mes))}</b>{ult !== undefined && <> · Mes pasado: <b className={signo(ult)}>{plata(ult)}</b></>}</p>
     {mia && e.mal && <p className="nota">Ahora: {[...new Set(e.mal.filter(x => x.hasta >= g.dia).map(x => x.txt))].join('; ')}.</p>}
     {esApoyo(e) && <Apoyo g={g} e={e} />}
-    {!esApoyo(e) && <div className="plano">
+    {mia && e.tipo === 'tienda' && <Interior key={e.id} g={g} e={e} />}
+    {!esApoyo(e) && <div className="plano" ref={plano}>
       <svg viewBox="0 0 300 300" preserveAspectRatio="none" aria-hidden="true">{ls.map(([a, b]) => <line key={a + '-' + b} x1={(a % 3) * 100 + 50} y1={((a / 3) | 0) * 100 + 50} x2={(b % 3) * 100 + 50} y2={((b / 3) | 0) * 100 + 50} />)}</svg>
-      {e.u.map((v, k) => <Celda key={k} e={e} u={v} k={k} on={i === k} mia={mia} tocar={() => setI(i === k ? null : k)} />)}
+      {e.u.map((v, k) => <Celda key={k} e={e} u={v} k={k} on={i === k} mia={mia} tocar={() => { setI(i === k ? null : k); if (i === null) plano.current?.scrollIntoView({ block: 'start' }) }} />)}
     </div>}
     {mia && i === null && <Personal {...c} e={e} />}
     {i === null && mia && !esApoyo(e) && <p className="nota">Toca una casilla para configurarla. Las casillas vecinas, también en diagonal, se pasan la mercancía solas.</p>}

@@ -26,7 +26,7 @@ function arbol(c: C, x: number, y: number, s: number) {
 }
 // Edificios: sprites recortados con arte/recortar.py
 const SP: Record<string, HTMLImageElement> = {}, listas = new Set<() => void>()
-for (const [ruta, url] of Object.entries(import.meta.glob(['../arte/*.webp', '!../arte/{portada,panaderia,botanas,empacadora}.webp'], { eager: true, query: '?no-inline', import: 'default' }) as Record<string, string>)) {
+for (const [ruta, url] of Object.entries(import.meta.glob(['../arte/*.webp', '!../arte/portada.webp'], { eager: true, query: '?no-inline', import: 'default' }) as Record<string, string>)) {
   const n = ruta.split('/').pop()!.replace('.webp', ''); 
   const i = new Image(); i.onload = () => listas.forEach(f => f()); i.src = url; SP[n] = i
 }
@@ -53,15 +53,16 @@ const CASAS: Record<string, string[][]> = {
   villahermosa: [[0, 1, 2, 3, 4, 5, 6, 7, 8].map(i => 'villahermosa' + i), ...MERIDA.slice(1)],
 }
 const casa = (g: Estado, t: M.Casilla, x: number, y: number) => { const f = (CASAS[g.ciudad] ?? MERIDA)[Math.max(0, Math.min(5, t.h) - 2)]; return f[(t.c + x * 5 + y * 3) % f.length] }
-const local = (e: Empresa) => e.tipo === 'tienda' ? (e.co ? 'rival' : e.sup ? 'super' : 'tienda') : e.tipo
+const TALLERES: Record<string, string> = { granos: 'empacadora', botanas: 'botanas', pan: 'panaderia' }
+const local = (e: Empresa) => e.tipo === 'tienda' ? (e.co ? 'rival' : e.sup ? 'super' : 'tienda') : e.tipo === 'taller' ? TALLERES[e.u.find(u => u?.t === 'produccion' && u.p)?.p ?? ''] ?? 'empacadora' : e.tipo
 const KE = 0.9, KC = 0.97
 /** El supermercado incluye su estacionamiento: se agranda para que el edificio no parezca una tiendita. */
 const escala = (e: Empresa) => (e.sup ? 1.22 : KE)
 const alto = (e: Empresa) => altoDe(local(e), 2 * A * escala(e))
 function empresa(c: C, x: number, y: number, e: Empresa) {
   sprite(c, local(e), x, y, escala(e))
-  // El humo sale de la chimenea de cada dibujo.
-  if (e.tipo === 'fabrica' || e.tipo === 'taller') { c.fillStyle = 'rgba(245,245,248,.7)'; const w = 2 * A * escala(e), nueva = e.tipo === 'fabrica', cx = nueva ? -0.05 * w : 0, cy = nueva ? B * escala(e) + 2 - alto(e) + 59 : 0; for (const [dx, dy, r] of nueva ? [[cx + 1, cy - 61, 2.5], [cx + 5, cy - 66, 3.5], [cx + 11, cy - 73, 5]] : [[-10, -57, 3], [0, -62, 4], [6, -70, 6]]) { c.beginPath(); c.arc(x + dx, y + dy, r, 0, 7); c.fill() } }
+  // El humo sale de la chimenea del dibujo.
+  if (e.tipo === 'fabrica') { c.fillStyle = 'rgba(245,245,248,.7)'; const cx = -0.1 * A * escala(e), cy = B * escala(e) - alto(e); for (const [dx, dy, r] of [[cx + 1, cy, 2.5], [cx + 5, cy - 5, 3.5], [cx + 11, cy - 12, 5]]) { c.beginPath(); c.arc(x + dx, y + dy, r, 0, 7); c.fill() } }
 }
 /** Emblema de cada ciudad, sobre el agua: casillas de ancho, de largo y dónde termina. */
 const EMBLEMA: Record<string, [number, number]> = { campeche: [5.28, 14.9], cancun: [2.47, 12.6], villahermosa: [2.49, 12.6] }

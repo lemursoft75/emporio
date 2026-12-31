@@ -26,7 +26,7 @@ def tono(im, desde, hasta, a, sat=1.0, zona=None):
     v = cv2.cvtColor(im, cv2.COLOR_BGR2HSV).astype(float); m = (v[..., 0] >= desde) & (v[..., 0] <= hasta) & (v[..., 1] > 45)
     if zona is not None: m &= zona
     v[..., 0][m] = a; v[..., 1][m] = np.clip(v[..., 1][m] * sat, 0, 255); return cv2.cvtColor(v.astype(np.uint8), cv2.COLOR_HSV2BGR)
-A = [['tienda', 'colonial', 'azotea'], ['torre', 'panaderia', 'botanas'], ['empacadora', 'taller', 'granja']]
+A = [['tienda', 'colonial', 'azotea'], ['torre', 'panaderia', 'botanas'], ['empacadora', None, 'granja']]
 h1 = abre('hoja1'); k = 2048 / 1932
 # El refrigerador imitaba una marca real: costado liso.
 q = (np.array([[485.2, 408.5], [508.6, 416.6], [508.6, 505], [485.2, 494.5]]) * k).astype(np.int32)
@@ -36,6 +36,7 @@ for x0, y0, x1, y1 in [(1060, 690, 1200, 824), (870, 1290, 1060, 1394)]: h1[int(
 def celda(im, f, c): y = [0, 660, 1270, 1932]; x = [0, 645, 1285, 1932]; return im[int(y[f] * k):int(y[f + 1] * k), int(x[c] * k):int(x[c + 1] * k)].copy()
 for f in range(3):
     for c in range(3):
+        if not A[f][c]: continue  # la fábrica vieja ya no se usa
         im = celda(h1, f, c); a = alfa(im, 3); guarda(im, a, A[f][c], 260)
         if A[f][c] == 'tienda':
             H, W = im.shape[:2]; z = np.zeros((H, W), bool); z[int(315 * k):int(422 * k), int(100 * k):int(385 * k)] = True

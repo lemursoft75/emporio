@@ -63,6 +63,8 @@ En una web propia (Netlify, por ejemplo) el juego se instala desde el navegador 
 
 ## Publicar
 
+Fin de año, reinversiones y deseos personales: `src/motor/posada.ts`, `src/motor/reinversion.ts` y `src/motor/gustos.ts`; sus pantallas están en `src/ui/Invertir.tsx`.
+
 Antes de publicar, actualiza `src/novedades.json` (cambia `id` para que se muestre una vez a cada persona y deja en `lista` solo los cambios de esta publicación, sin los anteriores). `./publicar.sh` compila y sube `dist` a la rama `gh-pages`. GitHub Pages la muestra en https://lemursoft75.github.io/emporio/.
 
 ## Fábrica y centro por dentro

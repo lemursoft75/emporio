@@ -4,6 +4,8 @@
 import { previene } from './industrial'
 import { avisar, ciudadId, type Empresa, type Estado } from './motor'
 import * as I from './incidentes'
+import { efectos as reinvertido } from './reinversion'
+import { sensata as finDeAno } from './posada'
 import * as L from './romances'
 import { registrar } from './perfil'
 import { ALTO, auxIdeal, de as estres, lucidez, sumar } from './estres'
@@ -281,7 +283,7 @@ export function dia(g: Estado) {
   for (const e of g.emp) if (e.mal) { e.mal = e.mal.filter(x => x.hasta >= g.dia); if (!e.mal.length) delete e.mal }
   if (g.dia % 30 === 0) return // el cierre de mes ya trae consejos y avisos
   if (!racha(g)) { externos(g); toca(g) }
-  const f = Math.max(0.45, Math.min(2.8, Math.exp((60 - r.clima) / 28))) * tropiezos(g)
+  const f = Math.max(0.45, Math.min(2.8, Math.exp((60 - r.clima) / 28))) * tropiezos(g) * reinvertido(g).conflictos
   for (const q of [...r.gente, ...R.auxiliares(g)]) {
     if (persona(g, q.id) !== q) continue
     const ger = q.oficio === 'aux' ? R.gerenciaDe(g, q) : undefined, e = ger ? gerencia(g, ger) : g.emp.find(x => x.id === q.emp)!
@@ -347,6 +349,7 @@ export function dificil(g: Estado, e: Empresa) {
 }
 /** Lo que haría una persona sensata; para simulaciones. */
 export function atender(g: Estado) {
+  finDeAno(g)
   for (const c of [...g.rh.casos]) { const e = empresaDe(g, c); if (!e) continue; const j = responsable(g, c); if (j && acierto(g, c, j) >= 0.6) { delegar(g, c, j); continue } if (externo(c)) { decidir(g, c, I.sensata(g, e, c)); continue }
     if (c.tipo === 'demanda') { decidir(g, c, L.sensataDemanda(g, c)); continue }
     if (c.tipo === 'romance') { decidir(g, c, L.sensata(g, c)); continue }

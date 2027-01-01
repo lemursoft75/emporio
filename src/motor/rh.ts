@@ -10,6 +10,8 @@ import type { Demanda } from './romances'
 import { efecto, estudios, perfil, type Reporte } from './perfil'
 import { factor } from './incidentes'
 import * as E from './estres'
+import * as RE from './reinversion'
+import type { Gastos } from './gustos'
 import { anotar, pesos } from './bitacora'
 
 /** Ocho direcciones centrales, una regional por ciudad (`reg:cancun`), la general (`dg`) y los apoyos que se crean: gerencia (`ger:rh`) y jefatura (`jef:rh`). */
@@ -40,6 +42,7 @@ export interface Dueno extends Presion {
   /** 0 a 100: baja si cobras muy poco */ energia: number
   /** dinero personal, fuera de la compañía */ ahorro: number
   /** cobrado en el mes en curso, bruto */ cobrado: number
+  /** en qué gasta lo suyo */ gustos?: Gastos
 }
 export const duenoNuevo = (nombre: string, foto: number): Dueno => ({ nombre, foto, sueldo: 0, auto: true, energia: 100, ahorro: 0, cobrado: 0 })
 export interface Equipo {
@@ -151,14 +154,14 @@ const atencion = (g: Estado, ci: string) => (descuidada(g, ci) ? 0.88 : Math.max
 
 export function efectos(g: Estado, co: number) {
   if (co !== 0) return { op: 1, prod: 1, calidad: 0, atrae: 1, anuncios: 1, interes: 1, credito: 0.3, compras: 1, flete: 1, central: 1, merma: 1 }
-  const r = g.rh, h = (p: Puesto) => alMando(g, p), animo = (r.clima - 60) / 100, k = E.contagio(g)
+  const r = g.rh, h = (p: Puesto) => alMando(g, p), animo = (r.clima - 60) / 100, k = E.contagio(g), re = RE.efectos(g)
   return {
-    op: (1 - 0.13 * h('operaciones')) * (1 + 0.03 * vacantes(g).length),
+    op: re.op * (1 - 0.13 * h('operaciones')) * (1 + 0.03 * vacantes(g).length),
     prod: k * (1 + 0.18 * h('operaciones')) * (1 + 0.35 * animo),
     calidad: 9 * h('operaciones') + 10 * animo,
-    atrae: k * (1 + 0.18 * h('operaciones') + 0.05 * h('marketing')) * (1 + 0.25 * animo), anuncios: 1 + 0.4 * h('operaciones') + 0.5 * h('marketing'),
+    atrae: re.atrae * k * (1 + 0.18 * h('operaciones') + 0.05 * h('marketing')) * (1 + 0.25 * animo), anuncios: 1 + 0.4 * h('operaciones') + 0.5 * h('marketing'),
     interes: 1 - 0.3 * h('finanzas'), credito: 0.3 + 0.3 * h('finanzas'),
-    compras: 1 - 0.03 * h('compras'), flete: 1 - 0.5 * h('logistica'), central: (1 - 0.3 * h('logistica')) * (1 - 0.15 * h('ti')), merma: 1 - 0.35 * h('control'),
+    compras: 1 - 0.03 * h('compras'), flete: 1 - 0.5 * h('logistica'), central: re.central * (1 - 0.3 * h('logistica')) * (1 - 0.15 * h('ti')), merma: re.merma * (1 - 0.35 * h('control')),
   }
 }
 
@@ -374,7 +377,7 @@ export function efectoPolitica(g: Estado, v: number) {
 }
 export const pagoRelativo = (g: Estado) => { const n = g.rh.gente; return n.length ? n.reduce((a, q) => a + q.sueldo / sueldoOficio(g, q.oficio, ciDe(g, q)), 0) / n.length : g.rh.politica }
 /** Probabilidad mensual de que una persona renuncie. */
-export const riesgo = (g: Estado, q: Empleado) => Math.min(0.35, 0.014 * ciudadId(ciDe(g, q)).rotacion * Math.exp((60 - g.rh.clima) / 22) * (q.sueldo < sueldoOficio(g, q.oficio, ciDe(g, q)) * 0.85 ? 1.5 : 1) * (q.oficio === 'encargado' && E.de(q) >= E.ALTO ? 1.8 : 1) * (1 - 0.4 * alMando(g, 'rh')))
+export const riesgo = (g: Estado, q: Empleado) => Math.min(0.35, 0.014 * ciudadId(ciDe(g, q)).rotacion * Math.exp((60 - g.rh.clima) / 22) * (q.sueldo < sueldoOficio(g, q.oficio, ciDe(g, q)) * 0.85 ? 1.5 : 1) * (q.oficio === 'encargado' && E.de(q) >= E.ALTO ? 1.8 : 1) * (1 - 0.4 * alMando(g, 'rh')) * RE.efectos(g).renuncias)
 export const rotacion = (g: Estado) => g.rh.bajas.filter(b => b.dia > g.dia - 360).length / Math.max(1, g.rh.gente.length + auxTotal(g))
 
 // ---------- Contratación ----------
@@ -452,7 +455,7 @@ export const pesoFavores = (g: Estado) => 6 * [...ejes(g), ...g.rh.gente, ...aux
 export const pesoDueno = (g: Estado) => pesoAmor(g) + pesoFavores(g)
 /** Antes solo podía haber una, guardada aparte. */
 export function ordenarAmor(g: Estado) { const a = g.rh.amor; if (!a) return; delete g.rh.amor; const q = alguien(g, a.id); if (q) q.dueno = 'si' }
-export const climaMeta = (g: Estado) => Math.max(5, Math.min(100, 60 + (pagoRelativo(g) - 1) * 130 + (pesoDueno(g) ? 0 : 20 * alMando(g, 'rh')) - E.malHumor(g) - pesoDueno(g) - 4 * vacantes(g).length - 14 * sobrecarga(g)))
+export const climaMeta = (g: Estado) => Math.max(5, Math.min(100, 60 + (pagoRelativo(g) - 1) * 130 + (pesoDueno(g) ? 0 : 20 * alMando(g, 'rh')) + RE.efectos(g).clima - E.malHumor(g) - pesoDueno(g) - 4 * vacantes(g).length - 14 * sobrecarga(g)))
 /** Parte de tus empresas donde falta personal. */
 export const sobrecarga = (g: Estado) => { const m = mias(g); return m.length ? m.filter(e => enEmpresa(g, e).length < necesita(g, e)).length / m.length : 0 }
 

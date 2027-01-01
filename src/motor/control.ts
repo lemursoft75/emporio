@@ -4,6 +4,7 @@ import { CONTROL } from './datos'
 import { avisar, ciudadId, type Empresa, type Estado, type Unidad } from './motor'
 import { vigila } from './bolsa'
 import * as E from './estres'
+import { alcance } from './reinversion'
 import * as R from './rh'
 import type { Puesto } from './rh'
 
@@ -39,7 +40,7 @@ export const proximo = (d: number, si: (d: number) => boolean = () => true) => {
 // ---------- Lo que se pierde ----------
 /** Con mal clima se pierde más; con buen clima, menos. */
 export const animo = (g: Estado) => Math.max(0.5, Math.min(1.6, 1 + (45 - g.rh.clima) / 60))
-const disuade = (g: Estado) => (1 - CONTROL.disuade * R.alMando(g, 'auditoria')) * (1 - 0.15 * R.alMando(g, 'ti'))
+const disuade = (g: Estado) => (1 - CONTROL.disuade * R.alMando(g, 'auditoria')) * (1 - 0.15 * R.alMando(g, 'ti')) * (1 - 0.2 * alcance(g, 'tecnologia'))
 const robo = (e: Empresa) => Math.max(1, ciudadId(e.ci).robo ** 0.8)
 export const tolInventario = (e: Empresa) => CONTROL.inventario * robo(e)
 export const tolMerma = (e: Empresa) => CONTROL.merma[e.sup ? 'super' : e.tipo as 'tienda' | 'taller' | 'fabrica'] * (e.tipo === 'tienda' ? robo(e) : 1)

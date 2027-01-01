@@ -239,3 +239,4 @@ header{position:relative}header .logo{margin-left:-10px}
 .capa{display:contents}.capa[hidden]{display:none}.volver{border:0;background:none;padding:0 8px 0 0;min-height:44px;color:var(--azul)}.ficha.sola{padding:0;border:0}.foto{display:grid;justify-items:center}.quienes button{margin:6px 0 2px}.lazos{margin:10px 0}.opina{margin:10px 0;padding:12px;border-radius:10px;border-left:5px solid var(--raya);background:#fff}.opina.op-gusto{border-color:var(--bien)}.opina.op-acepta{border-color:#d98a00}.opina.op-no{border-color:var(--mal)}.opina p{margin:4px 0}.opina ul{margin:6px 0 10px;padding-left:20px}
 /* En celular el panel cubre el mapa: el aviso va encima. */
 .toast.sobre{z-index:3;right:12px;bottom:14px}.toast.sobre p{box-shadow:0 6px 20px #1c1f3a66}
+.inversiones section{border-top:1px solid var(--raya);padding:12px 0}.inversiones h4{margin:0 0 4px}.inversiones p{margin:0 0 8px}.inversiones .hara{font-weight:650}

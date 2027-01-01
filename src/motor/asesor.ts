@@ -58,6 +58,7 @@ const LECCIONES: [string, string][] = [
   ['Un taller necesita a quién venderle', 'Con una sola tienda pierde dinero, salvo que también venda a los negocios de la zona. Con tres tiendas propias ya tiene volumen seguro.'],
   ['Deja constancia de los problemas', 'Si alguien se insubordina o falta seguido, levanta un acta. Con tres en un año puedes despedir pagando solo el finiquito. Pero escucha antes: castigar a quien tiene una buena razón enoja a todos.'],
   ['Prepárate para un socio', 'Desde el tercer año puedes buscar uno. Revisa en Finanzas qué números le van a importar.'],
+  ['Reinvierte antes de gastar', 'En Finanzas, en Invertir, compara lo que dejan la capacitación, la tecnología o los paneles solares. Ahí también puedes darte un gusto con tu dinero, pero ese gasto no produce nada.'],
   ['Mide tu planta', 'Si tienes un taller o una fábrica, tócalo y abre «Ingeniería de la planta»: ahí ves su cuello de botella, su OEE y lo que cuesta cada unidad.'],
 ]
 export function consejos(g: Estado, max = 3): Consejo[] {

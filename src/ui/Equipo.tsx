@@ -1,3 +1,4 @@
+import * as GU from '../motor/gustos'
 import { Fragment, useEffect, useRef, useState } from 'react'
 import * as AM from '../motor/amor'
 import * as CP from '../motor/cambios'
@@ -78,7 +79,7 @@ function MiSueldo({ g, cambio, aviso }: Ctx) {
     <p className={meta < 60 ? 'mal' : 'nota'}>{meta < 60 ? 'Con este sueldo te vas a desgastar y atenderás peor tu tienda.' : s > sug * 1.5 ? 'Cobras bastante más de lo sugerido: baja la ganancia que revisan socios y banco.' : 'Eres el último en cobrar: si no hay caja, ese día no te pagas.'}</p>
     <dl><dt>Tu energía{Math.abs(meta - d.energia) > 2 ? (meta > d.energia ? ', subiendo' : ', bajando') : ''}</dt><dd className={d.energia < 60 ? 'mal' : ''}>{Math.round(d.energia)} / 100</dd><dt>Recibes ya sin impuestos</dt><dd>{plata(R.netoDueno(g, s, sug))}</dd></dl>
     <h3>Tu patrimonio personal</h3>
-    <dl><dt>Ahorros</dt><dd>{plata(d.ahorro)}</dd><dt>Tu parte de la compañía{soc ? `, ${Math.round((1 - soc.pct) * 100)} %` : ''}</dt><dd>{plata(parte)}</dd><dt>Total</dt><dd>{plata(d.ahorro + parte)}</dd></dl>
+    <dl><dt>Ahorros</dt><dd>{plata(d.ahorro)}</dd>{GU.bienes(g).length > 0 && <><dt>Tus bienes</dt><dd>{plata(GU.valorBienes(g))}</dd></>}<dt>Tu parte de la compañía{soc ? `, ${Math.round((1 - soc.pct) * 100)} %` : ''}</dt><dd>{plata(parte)}</dd><dt>Total</dt><dd>{plata(d.ahorro + GU.valorBienes(g) + parte)}</dd></dl>
     <label className="et" htmlFor="aporte">Meter ahorros a la compañía</label>
     <div className="fila junta"><input id="aporte" className="campo borde" inputMode="numeric" placeholder="Monto en pesos" value={m} onChange={e => setM(e.target.value.replace(/\D/g, ''))} /><button disabled={d.ahorro < 1} onClick={() => setM(String(Math.floor(d.ahorro)))}>Todo</button><button disabled={aporte < 1} onClick={() => { const k = R.aportar(g, aporte); setM(''); cambio(); aviso(`Aportaste ${plata(k)} a la compañía.`) }}>Aportar</button></div>
     <p className="nota">{d.ahorro < 1 ? 'Tus ahorros crecen con cada sueldo que cobras.' : soc ? 'Al aportar, tu parte de la compañía crece y la de tu socio baja.' : 'Entra como capital, no como ganancia.'}</p>

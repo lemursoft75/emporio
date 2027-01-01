@@ -1,3 +1,4 @@
+import { Invertir } from './Invertir'
 import { Analisis, Que } from './Estudio'
 import * as ES from '../motor/estudio'
 import { Control, ControlEmpresa } from './Control'
@@ -294,13 +295,14 @@ function Salud({ g }: Pick<Ctx, 'g'>) {
   return <><h3>Salud del negocio</h3><dl>{f.map(([a, b, ok]) => <Fragment key={a}><dt>{a}</dt><dd className={ok ? '' : 'mal'}>{b}</dd></Fragment>)}</dl>
     <p className={neto <= 0 ? 'mal' : 'nota'}>{neto <= 0 ? antes > 0 ? `Tu negocio deja ${plata(antes)} al mes antes de tu sueldo, y estás cobrando más que eso.` : 'El negocio pierde dinero aun sin tu sueldo: revisa productos, precios y personal.' : 'Promedio de los últimos tres meses. Guarda al menos dos meses de gastos fijos para imprevistos.'}</p></>
 }
-export function Finanzas({ g, cambio, aviso, reporte }: Ctx & { reporte: () => void }) {
-  const c = g.co[0], b = M.balance(g, 0), lim = M.limiteCredito(g, 0), [t, setT] = useState(0), [r, setR] = useState(0), [ana, setAna] = useState(0)
+export function Finanzas({ g, cambio, aviso, reporte, pestana = 0 }: Ctx & { reporte: () => void; pestana?: number }) {
+  const c = g.co[0], b = M.balance(g, 0), lim = M.limiteCredito(g, 0), [t, setT] = useState(0), [r, setR] = useState(0), [ana, setAna] = useState(pestana)
   const mes = r === 0 ? [] : r === 1 ? c.hist.slice(-1) : c.hist.slice(-12)
   const l: Libro = r === 0 ? c.l : mes.reduce((a, h) => { for (const k in a) a[k as keyof Libro] += h.l[k as keyof Libro]; return a }, { ventas: 0, costo: 0, nomina: 0, renta: 0, operacion: 0, ejecutivos: 0, personal: 0, central: 0, publicidad: 0, depreciacion: 0, interes: 0, impuesto: 0, otros: 0 })
   const s = (k: 'dInv' | 'capex' | 'dDeuda' | 'dCaja' | 'dSocio') => r === 0 ? { dInv: b.inv - c.invIni, capex: c.capexMes, dDeuda: c.deudaMes, dCaja: c.caja - c.cajaIni, dSocio: c.socioMes }[k] : mes.reduce((a, h) => a + h[k], 0)
   const monto = Math.max(50_000, Math.round(Math.max(lim, c.deuda) / 5 / 50_000) * 50_000)
-  const pestanas = <><h2>Finanzas</h2><div className="seg">{['Cuentas', 'Análisis', 'Control'].map((x, i) => <button key={x} aria-pressed={ana === i} onClick={() => setAna(i)}>{x}</button>)}</div></>
+  const pestanas = <><h2>Finanzas</h2><div className="seg">{['Cuentas', 'Análisis', 'Control', 'Invertir'].map((x, i) => <button key={x} aria-pressed={ana === i} onClick={() => setAna(i)}>{x}</button>)}</div></>
+  if (ana === 3) return <>{pestanas}<Invertir g={g} cambio={cambio} aviso={aviso} /></>
   if (ana === 2) return <>{pestanas}<Control g={g} cambio={cambio} /></>
   if (ana) return <>{pestanas}<button className="principal" onClick={reporte}>Hacer reporte en PDF</button><Analisis g={g} /></>
   return <>{pestanas}

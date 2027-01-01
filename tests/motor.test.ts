@@ -1091,4 +1091,20 @@ describe('relaciones del dueño', () => {
       const r = AM.terminar(g, x)!; r.fue ? fue++ : queda++; if (x === e) { expect(!!g.rh.ej[p]).toBe(!r.fue); dem += g.rh.demandas.length } expect(R.pesoAmor(g)).toBe(0); expect(AM.terminar(g, x)).toBeNull(); expect(AM.declararse(g, x)).toBeNull() } expect(fue).toBeGreaterThan(0); expect(queda).toBeGreaterThan(0); expect(dem).toBeGreaterThan(0)
     const { g, q } = base(0); g.rh.amor = { id: q.id, desde: 0 }; arreglar(g); expect(q.dueno).toBe('si'); expect(g.rh.amor).toBeUndefined(); q.dueno = undefined; for (let d = 0; d < 90; d++) M.dia(g)
   })
+  it('insistir tras un no: 5 % más, clima peor y demanda si se va', () => {
+    let si = 0, fue = 0, n = 0; for (let k = 0; k < 400; k++) { const { g, q } = base(k); q.dueno = 'no'; expect(AM.probFavor(q)).toBeCloseTo(0.85); const s = q.sueldo, c = g.rh.clima, r = AM.insistir(g, q, 'sueldo')!; n++; expect(q.sueldo).toBeGreaterThan(s); expect(R.pesoFavores(g)).toBe(r.fue ? 0 : 6); expect(g.rh.clima).toBe(c - 8 - (r.si ? 12 : 5))
+      if (r.si) { si++; expect(R.pesoDueno(g)).toBe(30) } else if (r.fue) { fue++; expect(g.rh.demandas).toHaveLength(1) } else { expect(AM.probFavor(q)).toBeCloseTo(0.9); expect(AM.riesgoFavor(q)).toBeGreaterThan(0.5) } }
+    expect(si / n).toBeGreaterThan(0.79); expect(si / n).toBeLessThan(0.91); expect(fue).toBeGreaterThan(0)
+  })
+  it('promover de empleado a supervisor, de auxiliar a jefatura y de gerencia a dirección', () => {
+    const { g, q, o } = base(3), v = g.rh.gente.find(x => x.oficio === 'ventas')!; expect(R.ascensoDe(g, q)).toBeNull(); q.dueno = 'no'; expect(AM.insistir(g, q, 'puesto')).toBeNull(); v.dueno = 'no'; AM.insistir(g, v, 'puesto'); expect(v.oficio).toBe('encargado')
+    g.rh.abiertos.push('finanzas'); g.rh.creados.push('ger:finanzas', 'jef:finanzas'); g.rh.ej['ger:finanzas'] = jefe('Ger'); const a = R.contratarAux(g, 'ger:finanzas')!, x = R.auxDe(g, 'ger:finanzas')[0], n = R.plantillaTotal(g), s = x.sueldo; expect(a).toBeTruthy(); x.dueno = 'no'; expect(R.ascensoDe(g, x)).toBe('jef:finanzas')
+    const e = R.promover(g, x)!; expect(g.rh.ej['jef:finanzas']).toBe(e); expect(e).toMatchObject({ nombre: x.nombre, dueno: 'no', desde: x.desde }); expect(e.sueldo).toBeGreaterThanOrEqual(s); expect(R.auxDe(g, 'ger:finanzas')).toHaveLength(0); expect(R.plantillaTotal(g)).toBe(n)
+    const ger = g.rh.ej['ger:finanzas']!; expect(R.ascensoDe(g, ger)).toBe('finanzas'); R.promover(g, ger); expect(g.rh.ej.finanzas).toBe(ger); expect(g.rh.ej['ger:finanzas']).toBeUndefined(); expect(R.ascensoDe(g, e)).toBe('ger:finanzas'); arreglar(g); for (let d = 0; d < 60; d++) M.dia(g); expect(o.id).toBe(901)
+  })
+  it('solo la política de sueldos contrarresta el daño, y cuesta', () => {
+    const { g, q } = base(0); const sin = R.climaMeta(g); g.rh.ej.rh = jefe('Per'); expect(R.climaMeta(g)).toBeGreaterThan(sin); q.dueno = 'si'; expect(R.climaMeta(g)).toBeCloseTo(sin - 24); const v = R.POLITICAS.at(-1)!.v, x = R.efectoPolitica(g, v), m = R.climaMeta(g), s = g.rh.gente.reduce((a, y) => a + y.sueldo, 0)
+    expect(x.costo).toBeGreaterThan(0); R.ponerPolitica(g, v); expect(R.climaMeta(g) - m).toBeCloseTo(x.puntos); expect((g.rh.gente.reduce((a, y) => a + y.sueldo, 0) - s) * 1.25).toBeCloseTo(x.costo)
+    q.dueno = undefined; q.favores = { n: 2, dia: g.dia }; expect(R.pesoDueno(g)).toBe(12); g.dia += 360; expect(R.pesoDueno(g)).toBe(0)
+  })
 })

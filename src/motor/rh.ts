@@ -20,10 +20,12 @@ export interface DatosPuesto { id: Puesto; nombre: string; corto: string; desde:
 export interface Presion { /** resuelve sin preguntarte */ solo?: boolean; /** 0 a 100 */ estres?: number; /** último día en que pidió ayuda */ alerta?: number; /** último aumento */ subida?: number; /** meses seguidos al límite */ agotado?: number; /** reportes en su expediente */ hist?: Reporte[]; /** estudios con los que entró */ edu?: string; /** foto que subió el jugador */ img?: string; /** ya se eligieron su nombre y su foto: no se pueden cambiar */ fijo?: boolean }
 /** Relación con el dueño: la tienen, dijo que no o ya terminó. */
 export type ConDueno = 'si' | 'no' | 'fin'
-export interface Ejecutivo extends Presion { nombre: string; dueno?: ConDueno; gen?: 'm' | 'h'; foto: number; hab: number; sueldo: number; desde: number; quejas: number }
+/** Aumentos o ascensos que se le dieron para insistirle, y cuándo fue el último. */
+export interface Favores { n: number; dia: number }
+export interface Ejecutivo extends Presion { nombre: string; dueno?: ConDueno; favores?: Favores; gen?: 'm' | 'h'; foto: number; hab: number; sueldo: number; desde: number; quejas: number }
 /** Antes de contratar, el jugador puede cambiar `nombre` y poner `img`. */
 export interface Candidato { nombre: string; /** cómo se dibuja, si no basta el nombre */ gen?: 'm' | 'h'; hab: number; pide: number; edu?: string; img?: string; /** retrato elegido, solo mandos */ foto?: number; /** empresa que publicó la vacante */ en?: number; /** puesto al que aspira, en el corporativo */ ofi?: Oficio }
-export interface Empleado extends Presion { id: number; dueno?: ConDueno; nombre: string; gen?: 'm' | 'h'; oficio: Oficio; emp: number; sueldo: number; hab: number; desde: number
+export interface Empleado extends Presion { id: number; dueno?: ConDueno; favores?: Favores; nombre: string; gen?: 'm' | 'h'; oficio: Oficio; emp: number; sueldo: number; hab: number; desde: number
   /** días en que se le levantó un acta */ actas?: number[]; /** conflictos en los que ha participado */ inc?: number
   /** último día que no viene */ ausente?: number; /** hasta cuándo sigue de malas */ tenso?: number; /** día en que se irá sin avisar */ seVa?: number; /** faltantes por descontar de su sueldo */ debe?: number; /** día de su último cambio de puesto */ cambio?: number; /** ya aprovechó sus estudios al ascender */ prep?: boolean; /** nombre con el que entró, si se lo cambiaron */ orig?: string
   /** relación sin resolver y cuándo vuelve a dar problemas */ amor?: { b?: number; pu?: Puesto; nombre?: string; dia: number } }
@@ -309,6 +311,24 @@ export function ascender(g: Estado, q: Empleado) {
   if (!q.prep) { q.prep = true; q.hab = Math.min(90, q.hab + efecto(perfil(g, q).educacion).asc) }
   q.oficio = 'encargado'; q.estres = 40; q.sueldo = Math.max(q.sueldo, Math.round((sueldoOficio(g, 'encargado', ciDe(g, q)) * g.rh.politica) / 50) * 50)
 }
+/** Puesto de arriba que está vacante para esta persona: 'encargado' en su negocio, o una jefatura, gerencia o dirección de su área. */
+export function ascensoDe(g: Estado, q: Empleado | Ejecutivo): Puesto | 'encargado' | null {
+  const libre = (l: Puesto[]) => l.find(p => disponible(g, p) && !g.rh.ej[p]) ?? null
+  if (!('id' in q)) { const p = (Object.keys(g.rh.ej) as Puesto[]).find(x => g.rh.ej[x] === q); if (!p || p === 'dg' || plaza(p)) return null; const b = base(p), n = nivel(p); return libre(n === 2 ? [`ger:${b}`, b] : n === 1 ? [b] : ['dg']) }
+  const ger = gerenciaDe(g, q); if (ger) return libre([`jef:${base(ger)}`, `ger:${base(ger)}`])
+  const e = g.emp.find(x => x.id === q.emp); if (!e) return null
+  if (supervisable(e) && q.oficio !== 'encargado') return enEmpresa(g, e).some(x => x.oficio === 'encargado') ? null : 'encargado'
+  return libre(areas(e).flatMap(a => [`jef:${a}`, `ger:${a}`] as Puesto[]))
+}
+/** Sube a la persona a ese puesto y devuelve su ficha nueva. Conserva antigüedad, expediente y, al menos, su sueldo. */
+export function promover(g: Estado, q: Empleado | Ejecutivo): Empleado | Ejecutivo | null {
+  const a = ascensoDe(g, q); if (!a) return null
+  if (a === 'encargado') { ascender(g, q as Empleado); return q }
+  let e: Ejecutivo
+  if ('id' in q) { const i = g.rh.gente.indexOf(q); if (i >= 0) g.rh.gente.splice(i, 1); else sacarAux(g, q); e = { nombre: q.nombre, foto: -1, hab: q.hab, sueldo: q.sueldo, desde: q.desde, quejas: 0, estres: 30, hist: q.hist, edu: perfil(g, q).educacion, dueno: q.dueno, favores: q.favores, ...(q.gen ? { gen: q.gen } : {}), ...(q.img ? { img: q.img } : {}), ...(q.fijo ? { fijo: true } : {}) } }
+  else { e = q; const p = (Object.keys(g.rh.ej) as Puesto[]).find(x => g.rh.ej[x] === q)!; delete g.rh.ej[p]; buscar(g, p) }
+  g.rh.ej[a] = e; delete g.rh.cand[a]; e.sueldo = Math.max(e.sueldo, sueldoMercado(g, a, e.hab)); return e
+}
 const anos = (g: Estado, q: { desde: number }) => (g.dia - q.desde) / 360
 /** Aguinaldo y vacaciones proporcionales: lo que se paga si la persona renuncia. */
 export const finiquito = (g: Estado, q: { desde: number; sueldo: number }) => Math.round((q.sueldo / 30) * 27 * (anos(g, q) % 1))
@@ -343,6 +363,11 @@ export function ponerPolitica(g: Estado, v: number) {
   if (v !== g.rh.politica) anotar(g, 'Personal', 'politica', 0, () => `Sueldos del personal al ${Math.round(v * 100)} % del mercado`)
   g.rh.politica = v
   for (const q of [...g.rh.gente, ...auxiliares(g)]) q.sueldo = Math.max(q.sueldo, Math.round((sueldoOficio(g, q.oficio, ciDe(g, q)) * v) / 50) * 50)
+}
+/** Lo que cuesta al mes, con prestaciones, subir la política y cuántos puntos de clima da. */
+export function efectoPolitica(g: Estado, v: number) {
+  const sube = (q: Empleado) => Math.max(0, Math.round((sueldoOficio(g, q.oficio, ciDe(g, q)) * v) / 50) * 50 - q.sueldo), n = g.rh.gente
+  return { costo: [...n, ...auxiliares(g)].reduce((a, q) => a + sube(q), 0) * (1 + D.CARGA), puntos: n.length ? (n.reduce((a, q) => a + sube(q) / sueldoOficio(g, q.oficio, ciDe(g, q)), 0) / n.length) * 130 : 0 }
 }
 export const pagoRelativo = (g: Estado) => { const n = g.rh.gente; return n.length ? n.reduce((a, q) => a + q.sueldo / sueldoOficio(g, q.oficio, ciDe(g, q)), 0) / n.length : g.rh.politica }
 /** Probabilidad mensual de que una persona renuncie. */
@@ -418,9 +443,13 @@ export const conDueno = (g: Estado): (Empleado | Ejecutivo)[] => [...ejes(g), ..
 export const pesoDe = (q: Empleado | Ejecutivo) => (!('id' in q) || q.oficio === 'asistente' ? 24 : q.oficio === 'encargado' ? 18 : 12)
 /** Lo que tus relaciones le quitan al clima. Cada una a la vez agrava las demás. */
 export const pesoAmor = (g: Estado) => { const l = conDueno(g); return Math.round(l.reduce((a, q) => a + pesoDe(q), 0) * (1 + 0.25 * Math.max(0, l.length - 1))) }
+/** Un favoritismo se recuerda un año. */
+export const pesoFavores = (g: Estado) => 6 * [...ejes(g), ...g.rh.gente, ...auxiliares(g)].reduce((a, q) => a + (q.favores && g.dia - q.favores.dia < 360 ? q.favores.n : 0), 0)
+/** Todo lo que tus asuntos personales le quitan al clima. Mientras pese, solo pagar mejor lo contrarresta: Personal no tiene autoridad para arreglarlo. */
+export const pesoDueno = (g: Estado) => pesoAmor(g) + pesoFavores(g)
 /** Antes solo podía haber una, guardada aparte. */
 export function ordenarAmor(g: Estado) { const a = g.rh.amor; if (!a) return; delete g.rh.amor; const q = alguien(g, a.id); if (q) q.dueno = 'si' }
-export const climaMeta = (g: Estado) => Math.max(5, Math.min(100, 60 + (pagoRelativo(g) - 1) * 130 + 20 * alMando(g, 'rh') - E.malHumor(g) - pesoAmor(g) - 4 * vacantes(g).length - 14 * sobrecarga(g)))
+export const climaMeta = (g: Estado) => Math.max(5, Math.min(100, 60 + (pagoRelativo(g) - 1) * 130 + (pesoDueno(g) ? 0 : 20 * alMando(g, 'rh')) - E.malHumor(g) - pesoDueno(g) - 4 * vacantes(g).length - 14 * sobrecarga(g)))
 /** Parte de tus empresas donde falta personal. */
 export const sobrecarga = (g: Estado) => { const m = mias(g); return m.length ? m.filter(e => enEmpresa(g, e).length < necesita(g, e)).length / m.length : 0 }
 

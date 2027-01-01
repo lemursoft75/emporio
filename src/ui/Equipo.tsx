@@ -27,7 +27,7 @@ export function Equipo({ ini, pestana = 0, ...c }: Ctx & { ini?: Puesto; pestana
   return <>
     <h2>Recursos humanos</h2>
     <div className="cifras"><div><b>{R.plantillaTotal(g)}</b><span>personas</span></div><div><b>{corta(nomina)}</b><span>nómina al mes</span></div><div><b>{Math.round(r.clima)}</b><span>clima laboral{Math.abs(meta - r.clima) > 1.5 ? (meta > r.clima ? ', subiendo' : ', bajando') : ' de 100'}</span></div></div>
-    {R.pesoAmor(g) > 0 && <p className="mal">{R.conDueno(g).length > 1 ? 'Tus relaciones' : 'Tu relación'} con {enLista(R.conDueno(g).map(q => q.nombre))} le {R.conDueno(g).length > 1 ? 'quitan' : 'quita'} {R.pesoAmor(g)} puntos al clima laboral.</p>}
+    <Contrapeso g={g} cambio={cambio} aviso={c.aviso} />
     <div className="seg">{['Organigrama', 'Nómina', `Problemas${r.casos.length ? ` (${r.casos.length})` : ''}`].map((t, i) => <button key={i} aria-pressed={tab === i} onClick={() => setTab(i)}>{t}</button>)}</div>
     {tab === 2 && <Conflictos {...c} />}
     {tab === 1 && <Nomina {...c} />}
@@ -91,6 +91,22 @@ function Expediente({ g, q, p }: { g: M.Estado; q: R.Empleado | R.Ejecutivo; p?:
       {l.length > 4 && !todo && <button onClick={() => setTodo(true)}>Ver los {l.length} reportes</button>}</>}</>
 }
 const enLista = (l: string[]) => (l.length < 2 ? l.join('') : `${l.slice(0, -1).join(', ')} y ${l.at(-1)}`)
+/** Después de un no: un favor sube la probabilidad, pero tiene costo en clima y riesgo legal. */
+function Insistir({ g, q, fin }: { g: M.Estado; q: AM.Persona; fin: (r: AM.Respuesta | null) => void }) {
+  const [con, setCon] = useState<'sueldo' | 'puesto' | null>(null), n = q.nombre.split(' ')[0], a = R.ascensoDe(g, q), p100 = (v: number) => `${Math.round(v * 100)} %`, e = 'id' in q ? g.emp.find(x => x.id === q.emp) : undefined
+  const nombre = a === 'encargado' ? nombreOficio('encargado', e?.tipo ?? 'tienda') : a && R.datosPuesto(a).nombre
+  return <div className="opina op-acepta"><b>{n} te dijo que no</b><p>{q.favores ? `Ya le insististe ${q.favores.n === 1 ? 'una vez' : `${q.favores.n} veces`}. ` : ''}Puedes dejarlo así, o darle un aumento o un ascenso y volver a preguntar.</p>
+    {con ? <><ul><li>{con === 'sueldo' ? `Su sueldo sube de ${plata(q.sueldo)} a ${plata(Math.round((q.sueldo * (1 + AM.AMOR.aumento)) / 50) * 50)}.` : `Pasa a ${nombre}, con el sueldo de ese puesto.`} Se queda con eso aunque diga que no.</li><li>La probabilidad de que diga que sí sube a {p100(AM.probFavor(q))}.</li><li>El clima cae {AM.AMOR.trato} puntos por el favoritismo y queda 6 puntos más bajo durante un año, además de lo que cause su respuesta.</li><li>Ofrecer esto a cambio de una relación es hostigamiento. Si dice que no, puede renunciar ({p100(AM.riesgoFavor(q))}) y seguro te demanda.</li></ul>
+      <div className="fila"><button className="peligro" onClick={() => { setCon(null); fin(AM.insistir(g, q, con)) }}>Sí, insistir</button><button onClick={() => setCon(null)}>Cancelar</button></div></>
+      : <><div className="fila"><button onClick={() => setCon('sueldo')}>Subirle el sueldo {p100(AM.AMOR.aumento)}</button><button disabled={!a} onClick={() => setCon('puesto')}>Promover{nombre ? ` a ${nombre}` : ''}</button></div>{!a && <p className="nota">No hay un puesto superior vacante para {n}.</p>}</>}</div>
+}
+/** Mientras pese lo personal, solo la política salarial lo contrarresta. */
+function Contrapeso({ g, cambio, aviso }: Pick<Ctx, 'g' | 'cambio' | 'aviso'>) {
+  const l = R.conDueno(g), f = R.pesoFavores(g), total = R.pesoDueno(g), mas = R.POLITICAS.filter(p => p.v > g.rh.politica); if (!total) return null
+  return <div className="opina op-no"><b>Tus asuntos personales le quitan {total} puntos al clima laboral</b>
+    <p>{l.length > 0 && `${l.length > 1 ? 'Tus relaciones' : 'Tu relación'} con ${enLista(l.map(q => q.nombre))}: ${R.pesoAmor(g)}. `}{f > 0 && `Favoritismo: ${f}. `}Mientras pese, Personal no puede mejorar el clima. Solo lo contrarresta subir la política de sueldos.</p>
+    {mas.length ? <div className="fila">{mas.map(p => { const x = R.efectoPolitica(g, p.v); return <button key={p.v} onClick={() => { R.ponerPolitica(g, p.v); cambio(); aviso(`Sueldos en «${p.n}»: ${plata(x.costo)} más al mes.`) }}>{p.n}: +{Math.round(x.puntos)} puntos por {plata(x.costo)} al mes</button> })}</div> : <p>Ya pagas la política más alta.</p>}</div>
+}
 /** La relación del dueño con alguien del personal: se avisa el riesgo, se confirma y se ve la respuesta. */
 function Relacion({ g, q, cambio, aviso }: Pick<Ctx, 'g' | 'cambio' | 'aviso'> & { q: AM.Persona }) {
   const [ask, setAsk] = useState(false), n = q.nombre.split(' ')[0], caro = plata(R.finiquito(g, q)), de10 = (v: number) => `${Math.round(v * 10)} de cada 10 veces`, otras = R.conDueno(g).filter(x => x !== q), cerca = R.pesoDe(q) === 24
@@ -99,6 +115,7 @@ function Relacion({ g, q, cambio, aviso }: Pick<Ctx, 'g' | 'cambio' | 'aviso'> &
     {cerca && 'id' in q && <p>Si pasa a un puesto que no dependa directamente de ti, su parte del daño baja a la mitad.</p>}
     {ask ? <><p>Al terminar, el clima se recupera poco a poco. {n} puede renunciar: ocurre {de10(AM.AMOR.rompe)}. Pagarías {caro} de finiquito y podría demandarte.</p><div className="fila"><button className="principal" onClick={() => fin(AM.terminar(g, q))}>Sí, terminar</button><button onClick={() => setAsk(false)}>Cancelar</button></div></>
       : <div className="fila"><button onClick={() => setAsk(true)}>Terminar la relación</button></div>}</div>
+  if (AM.puedeInsistir(g, q)) return <Insistir g={g} q={q} fin={fin} />
   if (q.dueno) return <p className="nota">{q.dueno === 'no' ? `${n} te dijo que no. Su trato es solo de trabajo y no puedes volver a preguntarle.` : `Tu relación con ${n} terminó.`}</p>
   if (!AM.puede(g, q)) return null
   return ask ? <div className="opina op-no"><b>¿Iniciar una relación con {n}?</b><p>{cerca ? 'Trabaja directamente para ti' : 'Trabaja en tu empresa'}, así que hay un conflicto de interés.</p>

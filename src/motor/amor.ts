@@ -3,21 +3,27 @@
 import { avisar, type Estado } from './motor'
 import * as R from './rh'
 import type { Ejecutivo, Empleado, Puesto } from './rh'
+import { aumento } from './estres'
 import { quiza } from './romances'
 
 export type Persona = Empleado | Ejecutivo
-export const AMOR = { si: 0.8, golpe: 12, /** cada relación que ya haya agrava el golpe */ otra: 0.5, rechazo: 5, /** se va tras decir que no */ seVa: 0.25, /** se va al terminar */ rompe: 0.4 }
+export const AMOR = { si: 0.8, golpe: 12, /** cada relación que ya haya agrava el golpe */ otra: 0.5, rechazo: 5, /** se va tras decir que no */ seVa: 0.25, /** se va al terminar */ rompe: 0.4, /** cada favor */ favor: 0.05, tope: 0.95, /** lo que cae el clima por el favoritismo */ trato: 8, aumento: 0.1, /** cada insistencia hace más probable que se vaya */ harto: 0.15 }
 // Aquí el golpe no se diluye con el tamaño: es quien dirige, y lo sabe toda la compañía.
 const baja = (g: Estado, v: number) => { g.rh.clima = Math.max(0, g.rh.clima - v) }
 const esEmpleado = (q: Persona): q is Empleado => 'id' in q
 const puestoDe = (g: Estado, q: Persona) => (Object.keys(g.rh.ej) as Puesto[]).find(p => g.rh.ej[p] === q)
 export const golpe = (g: Estado) => AMOR.golpe * (1 + AMOR.otra * R.conDueno(g).length)
-export const puede = (g: Estado, q: Persona) => { const p = puestoDe(g, q); return !q.dueno && !(esEmpleado(q) && q.amor) && !g.rh.casos.some(c => (esEmpleado(q) && (c.a === q.id || c.b === q.id)) || (!!p && c.pu === p && c.nombre === q.nombre)) }
+const libre = (g: Estado, q: Persona) => { const p = puestoDe(g, q); return !(esEmpleado(q) && q.amor) && !g.rh.casos.some(c => (esEmpleado(q) && (c.a === q.id || c.b === q.id)) || (!!p && c.pu === p && c.nombre === q.nombre)) }
+export const puede = (g: Estado, q: Persona) => !q.dueno && libre(g, q)
+export const puedeInsistir = (g: Estado, q: Persona) => q.dueno === 'no' && libre(g, q)
+/** Probabilidad de que acepte si se le da un favor más. */
+export const probFavor = (q: Persona) => Math.min(AMOR.tope, AMOR.si + AMOR.favor * ((q.favores?.n ?? 0) + 1))
+export const riesgoFavor = (q: Persona) => Math.min(0.85, AMOR.seVa + AMOR.harto * ((q.favores?.n ?? 0) + 1))
 export interface Respuesta { si: boolean; /** ya no trabaja aquí */ fue: boolean; t: string }
-function seVa(g: Estado, q: Persona) {
-  if (esEmpleado(q)) { const emp = q.emp; quiza(g, emp, q); return R.salir(g, q, 'renuncia') }
+function seVa(g: Estado, q: Persona, seguro = false) {
+  if (esEmpleado(q)) { const emp = q.emp; quiza(g, emp, q, seguro); return R.salir(g, q, 'renuncia') }
   const p = puestoDe(g, q); if (!p) return
-  quiza(g, g.emp.find(e => e.co === 0 && e.tipo === 'oficina')?.id ?? g.emp.find(e => e.co === 0)?.id ?? -1, q); R.salirDireccion(g, p)
+  quiza(g, g.emp.find(e => e.co === 0 && e.tipo === 'oficina')?.id ?? g.emp.find(e => e.co === 0)?.id ?? -1, q, seguro); R.salirDireccion(g, p)
 }
 const molesta = (g: Estado, q: Persona, dias: number) => { if (esEmpleado(q)) q.tenso = g.dia + dias; else q.estres = Math.min(100, (q.estres ?? 30) + dias / 5) }
 export function declararse(g: Estado, q: Persona): Respuesta | null {
@@ -34,4 +40,19 @@ export function terminar(g: Estado, q: Persona): Respuesta | null {
   if (q.dueno !== 'si') return null
   q.dueno = 'fin'; molesta(g, q, 60); const fue = R.dado(g) < AMOR.rompe; if (fue) seVa(g, q)
   return { si: false, fue, t: `Terminaste tu relación con ${q.nombre}. ${fue ? 'Renunció, y podría demandarte.' : 'Sigue en su puesto, con incomodidad unas semanas.'} ${R.conDueno(g).length ? 'El clima mejora un poco, pero siguen tus otras relaciones.' : 'El clima laboral se irá recuperando.'}` }
+}
+/** Tras un no, darle un aumento o un ascenso y volver a preguntar. Es hostigamiento: si se va, siempre demanda. */
+export function insistir(g: Estado, q: Persona, con: 'sueldo' | 'puesto'): Respuesta | null {
+  if (!puedeInsistir(g, q) || (con === 'puesto' && !R.ascensoDe(g, q))) return null
+  const prob = probFavor(q), riesgo = riesgoFavor(q)
+  if (con === 'sueldo') aumento(g, q, AMOR.aumento); else q = R.promover(g, q)!
+  q.favores = { n: (q.favores?.n ?? 0) + 1, dia: g.dia }; baja(g, AMOR.trato)
+  const que = con === 'sueldo' ? `${q.nombre} ya gana ${'$' + q.sueldo.toLocaleString('es-MX')}` : `${q.nombre} ya tiene su ascenso`
+  if (R.dado(g) < prob) {
+    baja(g, golpe(g)); q.dueno = 'si'; avisar(g, `El equipo se enteró de que favoreciste a ${q.nombre} y ahora tienen una relación. El clima laboral cae.`, 'mal')
+    return { si: true, fue: false, t: `${que} y te dijo que sí. El equipo lo ve como favoritismo.` }
+  }
+  molesta(g, q, 90); baja(g, AMOR.rechazo); avisar(g, `El equipo se enteró de que favoreciste a ${q.nombre} para insistirle. El clima laboral cae.`, 'mal')
+  const fue = R.dado(g) < riesgo; if (fue) seVa(g, q, true)
+  return { si: false, fue, t: `${que}, pero te volvió a decir que no. ${fue ? 'Renunció y te va a demandar por hostigamiento.' : 'El equipo lo ve como favoritismo.'}` }
 }

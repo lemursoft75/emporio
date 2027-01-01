@@ -47,7 +47,7 @@ Una partida incluye las cuatro ciudades. `Estado.ciudad` es la que está en uso 
 
 ## Estrés y jerarquía
 
-`src/motor/amor.ts` lleva las relaciones del dueño con cualquier empleado o directivo (`dueno` en la persona): 80 % de que acepte y golpe al clima de toda la empresa. `pesoDe` da el daño según qué tan cerca trabaja la persona, y `pesoAmor` lo agrava con cada relación simultánea.
+`src/motor/amor.ts` lleva las relaciones del dueño con cualquier empleado o directivo (`dueno` en la persona): 80 % de que acepte y golpe al clima de toda la empresa. `pesoDe` da el daño según qué tan cerca trabaja la persona, y `pesoAmor` lo agrava con cada relación simultánea. `insistir` da un aumento o ascenso tras un no: 5 % más, favoritismo por un año y demanda segura si la persona se va. Mientras `pesoDueno` no sea cero, solo la política salarial sube el clima.
 
 `src/motor/cambios.ts` mueve a alguien de puesto o departamento sin ascenderlo (`destinos`). `opinion` dice antes de confirmar si quiere, si aceptaría de mala gana o si no quiere, con el riesgo de renuncia y de demanda; `cambiar` lo aplica y mueve el clima.
 

@@ -109,8 +109,8 @@ export function sensata(g: Estado, c: Caso) {
 export interface Demanda { nombre: string; emp: number; monto: number; dia: number }
 /** Con un buen equipo de Recursos Humanos las salidas se manejan mejor; más antigüedad, más que reclamar. */
 export const riesgoDemanda = (g: Estado, x: { desde: number }) => Math.max(0.1, 0.35 + Math.min(0.15, ((g.dia - x.desde) / 360) * 0.04) - 0.2 * R.alMando(g, 'rh'))
-export function quiza(g: Estado, emp: number, x: Empleado | Ejecutivo) {
-  const p = riesgoDemanda(g, x), z = R.dado(g), dia = g.dia + 20 + Math.floor(R.dado(g) * 40)
+export function quiza(g: Estado, emp: number, x: Empleado | Ejecutivo, seguro = false) {
+  const p = seguro ? 1 : riesgoDemanda(g, x), z = R.dado(g), dia = g.dia + 20 + Math.floor(R.dado(g) * 40)
   if (z < p) g.rh.demandas.push({ nombre: x.nombre, emp, monto: R.indemnizacion(g, x) - R.finiquito(g, x), dia })
 }
 /** Demandas que llegan hoy. */

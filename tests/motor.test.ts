@@ -1142,3 +1142,17 @@ describe('relaciones del dueño', () => {
     q.dueno = undefined; q.favores = { n: 2, dia: g.dia }; expect(R.pesoDueno(g)).toBe(12); g.dia += 360; expect(R.pesoDueno(g)).toBe(0)
   })
 })
+
+it('oficina pequeña: alcanza para pocas gerencias, avisa cuando ya no caben y se amplía', () => {
+  const nueva = () => { const g = M.nuevaPartida('merida', 'X', 9), s = M.sitio(g, 'tienda')!; g.co[0].caja += 9e6; g.co[0].capital += 9e6; M.construir(g, 0, 'tienda', s.x, s.y, ['pan']); return g }
+  const pon = (g: M.Estado, p: R.Puesto) => { g.rh.ej[p] = { nombre: p, foto: -1, hab: 60, sueldo: 1e4, desde: 0, quejas: 0 } }
+  const g = nueva(); pon(g, 'ger:finanzas'); const s = M.sitio(g, 'oficina')!, o = M.construir(g, 0, 'oficina', s.x, s.y, [])!
+  expect(o.chica).toBe(true); expect(o.nombre).toBe('Oficina 1'); expect(o.obra).toBe(Math.round(D.OFICINA_CHICA.costo * g.pl)); expect(R.necesita(g, o)).toBe(2); expect(R.huecos(g, o)).toEqual(['recepcion', 'limpieza'])
+  expect(COR.apoyo(g)).toBe(0); R.contratarVarios(g, o, 2); expect(R.huecos(g, o)).toEqual([]); const bien = COR.apoyo(g); expect(bien).toBeGreaterThan(0.2); expect(bien).toBeLessThanOrEqual(0.4)
+  pon(g, 'ger:rh'); expect(pisos(g)).toEqual(['chica']); { const q = reparteOficina(g, 'chica').gente; expect(q).toHaveLength(5); expect(new Set(q.map(x => x.id)).size).toBe(5) }
+  expect(COR.faltaEspacio(g)).toBe(false); pon(g, 'ger:compras'); expect(COR.faltaEspacio(g)).toBe(true); expect(COR.apoyo(g)).toBeCloseTo(bien / 2); expect(reparteOficina(g, 'chica').gente).toHaveLength(6)
+  const avisos = () => g.avisos.filter(a => a.txt.startsWith('Ya no caben')).length; M.dia(g); M.dia(g); expect(avisos()).toBe(1)
+  const caja = g.co[0].caja, k = COR.costoAmpliar(g); g.co[0].caja = 0; expect(COR.ampliar(g)).toBe(false); g.co[0].caja = caja; expect(COR.ampliar(g)).toBe(true); expect(g.co[0].caja).toBeCloseTo(caja - k); expect(o.chica).toBeUndefined(); expect(o.nombre).toBe('Corporativo 1'); expect(R.necesita(g, o)).toBe(8); expect(pisos(g)).not.toContain('chica'); expect(COR.ampliar(g)).toBe(false)
+  // Con una dirección, desde el principio se abre la corporativa.
+  const h = nueva(); pon(h, 'finanzas'); const z = M.sitio(h, 'oficina')!, c = M.construir(h, 0, 'oficina', z.x, z.y, [])!; expect(c.chica).toBeUndefined(); expect(c.nombre).toBe('Corporativo 1'); expect(c.obra).toBe(Math.round(D.TIPOS.oficina.costo * h.pl))
+})

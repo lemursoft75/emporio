@@ -32,6 +32,7 @@ export interface Unidad {
 export interface Cuentas { rev: number; cogs: number; ops: number; adv: number }
 export interface Empresa {
   /** supermercado: desde cuándo, y cuántas de las tiendas que se entregaron ganaban dinero */ sup?: { desde: number; sanas: number }
+  /** oficina pequeña, y si ya se avisó que no caben */ chica?: boolean; apretada?: boolean
   id: number; co: number; tipo: Tipo; nombre: string; /** ciudad donde está */ ci: string; x: number; y: number
   u: (Unidad | null)[]; suelo: number; obra: number; dep: number
   /** local rentado: `suelo` guarda el depósito */ rentado: boolean
@@ -212,7 +213,7 @@ export const seRenta = (g: Estado, x: number, y: number) => g.mapa[idx(x, y)].t 
 export const yaListo = (g: Estado, x: number, y: number) => seRenta(g, x, y) && (x * 5 + y * 3) % 6 === 0
 export function costoObra(g: Estado, t: Tipo, x: number, y: number, ps: string[] = []) {
   const k = t === 'taller' ? (D.TALLER[ps[0]]?.inversion ?? D.TIPOS.taller.costo) - plantilla(t, ps).length * D.TIPOS.taller.depto
-    : t !== 'tienda' ? D.TIPOS[t].costo : !seRenta(g, x, y) ? D.OBRA_TIENDA_PROPIA : yaListo(g, x, y) ? D.OBRA_LISTA : D.TIPOS.tienda.costo
+    : t === 'oficina' && COR.cabeChica(g) ? D.OFICINA_CHICA.costo : t !== 'tienda' ? D.TIPOS[t].costo : !seRenta(g, x, y) ? D.OBRA_TIENDA_PROPIA : yaListo(g, x, y) ? D.OBRA_LISTA : D.TIPOS.tienda.costo
   return Math.round(k * g.pl * (t === 'tienda' || t === 'taller' ? ciudad(g).inversion : 1))
 }
 export const costoDepto = (g: Estado, t: Tipo, sup = false) => Math.round((sup ? D.SUPER.pasillo : D.TIPOS[t].depto) * g.pl * (t === 'tienda' || t === 'taller' ? ciudad(g).inversion : 1))
@@ -222,7 +223,7 @@ export function gastoDiario(g: Estado, e: Empresa) {
   // De abril a septiembre los enfriadores y el aire gastan más luz.
   const mes = Math.floor(g.dia / 30) % 12, calor = e.tipo !== 'tienda' ? 1 : mes >= 3 && mes <= 8 ? 1.3 : 0.75
   const k = e.sup ? D.SUPER : D.TIPOS[e.tipo]
-  return (k.diario + n * k.diarioDepto) * calor * ciudadId(e.ci).luz * g.pl * RH.efectos(g, e.co).op
+  return ((e.chica ? D.OFICINA_CHICA.diario : k.diario) + n * k.diarioDepto) * calor * ciudadId(e.ci).luz * g.pl * RH.efectos(g, e.co).op
 }
 
 // ---------- Balance ----------
@@ -363,9 +364,10 @@ export function construir(g: Estado, co: number, tipo: Tipo, x: number, y: numbe
   if (co === 0 && tipo === 'taller' && yaTiene(g, ps[0])) return null
   const rentado = seRenta(g, x, y)
   if (g.co[co].caja < costoTotal(g, tipo, x, y, ps) + (co === 0 ? reservaBanco(g) : 0) || requisitos(g, co, tipo, rentado).some(r => !r.ok)) return null
-  const base = tipo === 'taller' ? D.TALLER[ps[0]]?.nombre ?? 'Taller' : tipo === 'cedis' ? 'Distribución' : tipo === 'oficina' ? 'Corporativo' : tipo === 'fabrica' ? D.FABRICAS[ps[0]] ?? 'Fábrica' : D.TIPOS[tipo].nombre
+  const base = tipo === 'taller' ? D.TALLER[ps[0]]?.nombre ?? 'Taller' : tipo === 'cedis' ? 'Distribución' : tipo === 'oficina' ? (co === 0 && COR.cabeChica(g) ? 'Oficina' : 'Corporativo') : tipo === 'fabrica' ? D.FABRICAS[ps[0]] ?? 'Fábrica' : D.TIPOS[tipo].nombre
   const n = Math.max(0, ...g.emp.filter(e => e.co === co && e.tipo === tipo && e.nombre.startsWith(base)).map(e => +(e.nombre.match(/(\d+)$/)?.[1] ?? 0))) + 1, suelo = rentado ? rentaMes(g, x, y) * D.DEPOSITO : precioSuelo(g, x, y)
   const e: Empresa = { id: g.sig++, co, tipo, nombre: `${base}${co ? ' Altamar' : ''} ${n}`, ci: g.ciudad, x, y, u: Array(9).fill(null), suelo, obra: 0, dep: 0, rentado, pot: 0, mes: cuentas0(), hist: [] }
+  if (co === 0 && tipo === 'oficina' && COR.cabeChica(g)) e.chica = true
   const c = g.co[co]; c.caja -= suelo; c.capexMes += suelo
   invertir(g, e, costoObra(g, tipo, x, y, ps)); g.emp.push(e)
   for (const [i, t, p] of plantilla(tipo, ps)) ponerDepto(g, e, i, t, p)
@@ -764,7 +766,7 @@ export function dia(g: Estado) {
   for (const e of g.emp) for (const u of e.u) if (u) u.sal = u.sal * 0.8 + u.hoy * 0.2
   if (g.dia % 10 === 0) enTodas(g, () => gerentes(g))
   enTodas(g, () => { g.ev = g.ev.filter(e => e.fin > g.dia) })
-  CTL.dia(g); POS.dia(g)
+  CTL.dia(g); POS.dia(g); COR.dia(g)
   if (g.dia % 30 === 0) { cierreMes(g); GUS.cerrarMes(g) }
   if (g.logo?.impulso && g.dia === g.logo.dia + D.CAMBIO_LOGO.dias) avisar(g, 'La gente ya reconoce tu logo nuevo y le gusta: durante un año tus tiendas atraen más clientes.', 'bien')
   misiones(g); RAN.revisar(g)

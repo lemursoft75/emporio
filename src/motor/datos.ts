@@ -83,6 +83,8 @@ export const TAMANO = { tiendas: 10, supers: 3, fabricas: 1 }
 export const CEDIS = { tiendas: 25, precio: 0.08, /** parte del descuento que queda como ganancia; el resto se va en precios más bajos */ queda: 0.65, flete: 0.5, lejos: 0.5, fallas: 0.5 }
 /** Corporativo: personal y cuánto bajan el gasto central, la carga de los mandos y la merma. */
 export const OFICINA = { gente: { recepcion: 1, asistente: 1, limpieza: 3, seguridad: 3 }, central: 0.2, carga: 0.12, merma: 0.1 }
+/** Oficina pequeña: hasta cuántas gerencias y auxiliares caben, y qué parte de la ayuda del corporativo completo da. */
+export const OFICINA_CHICA = { gerencias: 2, aux: 4, gente: { recepcion: 1, limpieza: 1 }, costo: 150_000, diario: 140, ayuda: 0.4, /** lo que queda de esa ayuda si ya no caben */ apretada: 0.5, ampliar: 330_000, nombre: 'Oficina pequeña', texto: 'Para tus primeras gerencias: caben hasta 2, con 4 auxiliares entre todas. Cuando crezcas la puedes ampliar a oficina corporativa.' }
 /** Pesos por UDI al empezar la partida (enero de 2025: cerca de 8.4); después sube con la inflación. */
 export const UDI = 8.4
 /** Máximo legal que una emisora simplificada puede colocar en acciones, en UDIS. */

@@ -27,7 +27,7 @@ export function Equipo({ ini, pestana = 0, ...c }: Ctx & { ini?: Puesto; pestana
   useEffect(() => { if (toco.current && sel) abajo.current?.scrollIntoView({ block: 'start', behavior: 'smooth' }); toco.current = false }, [sel])
   const ver = (p: Puesto) => { R.crearPuesto(g, p); setSel(p); cambio() }
   const plantas = es.filter(e => esPlanta(e.tipo))
-  const grupos = [['Tiendas, a cargo de Operaciones', es.filter(e => e.tipo === 'tienda')], [`Talleres, fábricas y granjas, a cargo de ${R.cubierto(g, 'produccion') ? 'Producción' : 'Operaciones'}`, plantas], ['Centros de distribución, a cargo de Logística', es.filter(e => e.tipo === 'cedis')], ['Oficina corporativa, a cargo de Dirección General y Mantenimiento', es.filter(e => e.tipo === 'oficina')]] as const
+  const grupos = [['Tiendas, a cargo de Operaciones', es.filter(e => e.tipo === 'tienda')], [`Talleres, fábricas y granjas, a cargo de ${R.cubierto(g, 'produccion') ? 'Producción' : 'Operaciones'}`, plantas], ['Centros de distribución, a cargo de Logística', es.filter(e => e.tipo === 'cedis')], ['Oficina, a cargo de Dirección General y Mantenimiento', es.filter(e => e.tipo === 'oficina')]] as const
   return <>
     <h2>Recursos humanos</h2>
     <div className="cifras"><div><b>{R.plantillaTotal(g)}</b><span>personas</span></div><div><b>{corta(nomina)}</b><span>nómina al mes</span></div><div><b>{Math.round(r.clima)}</b><span>clima laboral{Math.abs(meta - r.clima) > 1.5 ? (meta > r.clima ? ', subiendo' : ', bajando') : ' de 100'}</span></div></div>
@@ -67,7 +67,7 @@ function Corporativo({ g, abrir, aviso, lote }: Ctx) {
   const o = COR.oficina(g); if (o) return <button className="ancho" onClick={() => abrir(o)}>Ver {o.nombre} en el mapa</button>
   if (!R.pideOficina(g)) return null
   const ve = () => { M.ir(g, g.sede); const s = g.semilla, l = M.sitio(g, 'oficina', true) ?? M.sitio(g, 'oficina', false); g.semilla = s; if (l) lote?.(l.x, l.y, 'oficina'); else aviso('No hay locales ni terrenos libres en tu ciudad.') }
-  return <div className="editor"><h3>Ya puedes abrir tu oficina</h3><p>Renta un local o compra un terreno: ahí trabajarán tus gerencias y direcciones. Mientras tanto no tienen oficina. Alivia su carga y baja el gasto central, pero necesita {COR.GENTE_OFICINA} empleados y se paga cada mes.</p><button className="principal" onClick={ve}>Buscar dónde abrirla</button></div>
+  return <div className="editor"><h3>Ya puedes abrir tu oficina</h3><p>Renta un local o compra un terreno: ahí trabajarán tus gerencias y direcciones. {COR.cabeChica(g) ? 'Por ahora te basta una pequeña, y la amplías cuando crezcas.' : 'Con tu equipo actual necesitas la corporativa.'} Alivia su carga y baja el gasto central, pero necesita {COR.genteOficina(COR.cabeChica(g))} empleados y se paga cada mes.</p><button className="principal" onClick={ve}>Buscar dónde abrirla</button></div>
 }
 function MiSueldo({ g, cambio, aviso }: Ctx) {
   const d = g.rh.dir, s = R.sueldoDirector(g), sug = R.sueldoSugerido(g), meta = R.energiaMeta(g, s), soc = g.soc.socio, parte = (1 - (soc?.pct ?? 0)) * M.balance(g, 0).patrimonio, [m, setM] = useState('')

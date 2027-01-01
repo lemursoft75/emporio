@@ -25,7 +25,7 @@ import { esPlanta } from '../motor/industrial'
 import { Oficina } from './Oficina'
 import { Aspira, Iniciales } from './Personas'
 import { Apoyo, Bolsa } from './Bolsa'
-import { cuentasCedis, esApoyo, oficina } from '../motor/corporativo'
+import { cabeChica, cuentasCedis, esApoyo, genteOficina, oficina } from '../motor/corporativo'
 import { nombreOficio } from '../motor/datos'
 
 const { P } = D
@@ -67,10 +67,10 @@ export function Terreno({ x, y, ini, ...c }: Ctx & { x: number; y: number; ini?:
   return <>
     <h2>{M.yaListo(g, x, y) ? 'Local ya acondicionado' : renta ? 'Local en renta' : t.t === 'campo' ? 'Terreno rural' : 'Terreno en venta'}</h2>
     <div className="cifras"><div><b>{corta(renta ? mes : M.precioSuelo(g, x, y))}</b><span>{renta ? 'renta al mes' : 'precio del suelo'}</span></div>{tipo === 'tienda' && <div><b>{Math.round(M.transito(x, y) * 100)}</b><span>tránsito de clientes</span></div>}<div><b>{M.dist({ x, y }, M.PUERTO)}</b><span>calles {ci.llegada === 'central de carga' ? 'a la' : 'al'} {ci.llegada}</span></div></div>
-    {(tipos.length > 1 || cabeSuper) && <div className="seg">{tipos.map(k => <button key={k} aria-pressed={!sup && tipo === k} onClick={() => { setTipo(k); setPs([]); setSup(false) }}><Glifo n={k} /> {D.TIPOS[k].nombre}</button>)}{cabeSuper && <button aria-pressed={sup} onClick={() => setSup(true)}><Glifo n="super" /> Supermercado</button>}</div>}
+    {(tipos.length > 1 || cabeSuper) && <div className="seg">{tipos.map(k => <button key={k} aria-pressed={!sup && tipo === k} onClick={() => { setTipo(k); setPs([]); setSup(false) }}><Glifo n={k} /> {k === 'oficina' && cabeChica(g) ? 'Oficina' : D.TIPOS[k].nombre}</button>)}{cabeSuper && <button aria-pressed={sup} onClick={() => setSup(true)}><Glifo n="super" /> Supermercado</button>}</div>}
     {sup ? <Super {...c} x={x} y={y} /> : tipo === 'fabrica' ? <><p>{D.TIPOS.fabrica.texto}</p><Nave {...c} x={x} y={y} ini={ini?.tipo === 'fabrica' ? ini.ps[0] : undefined} /></> : <>
-    <p>{D.TIPOS[tipo].texto}{tipo === 'tienda' && M.yaListo(g, x, y) && ' Aquí ya hubo un abarrotes: el piso, la cortina y los estantes están listos.'}</p>
-    {reqs.length > 0 && <><h3>{tipo === 'tienda' ? 'Para comprar y construir necesitas' : `Para abrir ${{ granja: 'una granja', taller: 'un taller', cedis: 'un centro de distribución', oficina: 'tu oficina corporativa' }[tipo]} necesitas`}</h3><Lista r={reqs} /></>}
+    <p>{tipo === 'oficina' && !falta && cabeChica(g) ? <><b>{D.OFICINA_CHICA.nombre}.</b> {D.OFICINA_CHICA.texto} Necesita {genteOficina(true)} empleados: recepción y limpieza.</> : D.TIPOS[tipo].texto}{tipo === 'tienda' && M.yaListo(g, x, y) && ' Aquí ya hubo un abarrotes: el piso, la cortina y los estantes están listos.'}</p>
+    {reqs.length > 0 && <><h3>{tipo === 'tienda' ? 'Para comprar y construir necesitas' : `Para abrir ${{ granja: 'una granja', taller: 'un taller', cedis: 'un centro de distribución', oficina: 'tu oficina' }[tipo]} necesitas`}</h3><Lista r={reqs} /></>}
     {falta && tipo === 'tienda' && <p>Mientras tanto, renta: busca edificios con letrero rosa.</p>}
     {tipo === 'cedis' && !falta && <NotaCedis g={g} />}
     {!falta && <>
@@ -161,7 +161,7 @@ export function VistaEmpresa({ e, ...c }: Ctx & { e: Empresa }) {
     {mia && e.mal?.some(x => x.hasta >= g.dia) && <p className="nota">Ahora: {[...new Set(e.mal.filter(x => x.hasta >= g.dia).map(x => x.txt))].join('; ')}.</p>}
     {mia && e.tipo === 'oficina' && <Oficina g={g} ficha={c.ficha} />}
     {mia && (e.tipo === 'fabrica' || e.tipo === 'cedis' || e.tipo === 'taller' || e.tipo === 'granja') && <Planta key={e.id} g={g} e={e} ficha={c.ficha} />}
-    {esApoyo(e) && <Apoyo g={g} e={e} />}
+    {esApoyo(e) && <Apoyo g={g} e={e} cambio={c.cambio} aviso={c.aviso} />}
     {mia && e.sup && <p className="nota">Cuenta como {D.SUPER.tiendas} tiendas. Cada pasillo compra, guarda y vende un producto.</p>}
     {mia && e.tipo === 'tienda' && <Interior key={e.id} g={g} e={e} ficha={c.ficha} />}
     {!esApoyo(e) && <div className={e.sup ? 'plano super' : 'plano'} ref={plano}>

@@ -69,3 +69,8 @@ for n, tinte, sat in (('tortilleria', 48, 105), ('queseria', 106, 120), ('salsas
     for m in MUROS: cv2.fillPoly(z, [(np.array(m) * e).astype(np.int32)], 1)
     v = cv2.cvtColor(im, cv2.COLOR_BGR2HSV); m = z > 0; v[..., 0][m] = tinte; v[..., 1][m] = np.clip(v[..., 1][m] * 0.35 + sat * 0.75, 0, 255)
     guarda(cv2.cvtColor(v, cv2.COLOR_HSV2BGR), a, n, 260)
+# Oficina pequeña: también se quita el blanco encerrado entre la bicicleta, el poste y los tubos del tinaco.
+im = abre('oficinita'); e = im.shape[1] / 1932; f = alfa(im, 3); n, et, st, _ = cv2.connectedComponentsWithStats(((im.min(2) >= 244) & (f > 0)).astype(np.uint8), connectivity=4)
+for i in range(1, n):
+    if st[i, 4] > 40 and (st[i, 0] < 520 * e and st[i, 1] > 800 * e or st[i, 1] < 480 * e): f[et == i] = 0
+guarda(im, f, 'oficinita', 260)

@@ -46,10 +46,19 @@ export function Bolsa({ g, cambio, aviso, Linea }: P & { Linea: (p: { v: number[
   </>
 }
 
+/** De oficina pequeña a corporativo, en el mismo lugar. */
+function Ampliar({ g, cambio, aviso }: { g: Estado; cambio: () => void; aviso: (t: string) => void }) {
+  const [ask, setAsk] = useState(false), no = COR.faltaEspacio(g), k = COR.costoAmpliar(g), falta = k + M.reservaBanco(g) - g.co[0].caja, mas = COR.genteOficina(false) - COR.genteOficina(true)
+  return <div className="editor"><h3>{no ? 'Ya no caben: amplía tu oficina' : 'Ampliar a oficina corporativa'}</h3>
+    <p className={no ? 'mal' : ''}>{no ? 'Tu equipo creció y la oficina pequeña ayuda la mitad de lo que debería.' : `Todavía caben. Hará falta con ${D.OFICINA_CHICA.gerencias + 1} gerencias, ${D.OFICINA_CHICA.aux + 1} auxiliares o tu primera dirección.`}</p>
+    {ask ? <><p>Pagas {plata(k)} de obra y muebles, y después contratas a {mas} personas más: asistente, limpieza y seguridad.</p><div className="fila"><button className="principal" disabled={falta > 0} onClick={() => { if (COR.ampliar(g)) { cambio(); aviso('Oficina ampliada. Falta contratar a su personal.') } }}>Sí, ampliar</button><button onClick={() => setAsk(false)}>Cancelar</button></div></> : <button className={no ? 'principal' : ''} disabled={falta > 0} onClick={() => setAsk(true)}>Ampliar por {corta(k)}</button>}
+    {falta > 0 && <p className="mal">Te faltan {corta(falta)}{M.reservaBanco(g) > 0 && ', contando la reserva que pide tu banco'}.</p>}</div>
+}
+
 /** Panel de un centro de distribución o del corporativo. */
-export function Apoyo({ g, e }: { g: Estado; e: Empresa }) {
+export function Apoyo({ g, e, cambio, aviso }: { g: Estado; e: Empresa; cambio: () => void; aviso: (t: string) => void }) {
   const r = RH.rendimiento(g, e), gasto = -(e.hist.at(-1) ?? M.resultado(e.mes))
-  if (e.tipo === 'oficina') return <><p>{D.TIPOS.oficina.texto}</p><dl><dt>Trabaja al</dt><dd className={r < 0.8 ? 'mal' : ''}>{pct(r)}</dd><dt>Gasto central</dt><dd>−{parte(D.OFICINA.central * r)}</dd><dt>Carga de tus mandos</dt><dd>−{parte(D.OFICINA.carga * r)}</dd><dt>Merma en tus tiendas</dt><dd>−{parte(D.OFICINA.merma * r)}</dd><dt>Cuesta al mes</dt><dd>{plata(gasto)}</dd></dl><p className="nota">Los pasos para cotizar están en Finanzas.</p></>
+  if (e.tipo === 'oficina') { const k = COR.apoyo(g); return <><p>{e.chica ? D.OFICINA_CHICA.texto : D.TIPOS.oficina.texto}</p><dl><dt>Trabaja al</dt><dd className={r < 0.8 ? 'mal' : ''}>{pct(r)}</dd><dt>Gasto central</dt><dd>−{parte(D.OFICINA.central * k)}</dd><dt>Carga de tus mandos</dt><dd>−{parte(D.OFICINA.carga * k)}</dd><dt>Merma en tus tiendas</dt><dd>−{parte(D.OFICINA.merma * k)}</dd><dt>Cuesta al mes</dt><dd>{plata(gasto)}</dd></dl>{e.chica && <Ampliar g={g} cambio={cambio} aviso={aviso} />}<p className="nota">Los pasos para cotizar están en Finanzas.</p></> }
   const ts = M.tiendasDe(g, 0), aqui = ts.filter(t => t.ci === e.ci), k = aqui.length ? COR.reparto(g, aqui[0]) : 0, h = g.co[0].hist.slice(-1)[0]
   const ahorro = h ? (h.l.costo * D.CEDIS.precio * D.CEDIS.queda * ts.reduce((a, t) => a + COR.reparto(g, t), 0)) / Math.max(1, ts.length) : 0, cs = g.emp.filter(q => q.co === 0 && q.tipo === 'cedis').length
   return <><p>{D.TIPOS.cedis.texto}</p><dl><dt>Trabaja al</dt><dd className={r < 0.8 ? 'mal' : ''}>{pct(r)}</dd><dt>Surtido de tus tiendas en {M.ciudadId(e.ci).nombre}</dt><dd>{pct(k)}</dd><dt>Descuento por camión completo ahí</dt><dd>{pct(D.CEDIS.precio * k)}</dd><dt>Flete ahí</dt><dd>−{parte(D.CEDIS.flete * k)}</dd><dt>{cs > 1 ? 'Tus centros ahorran' : 'Ahorra'} al mes, cerca de</dt><dd>{plata(ahorro)}</dd><dt>Cuesta al mes</dt><dd>{plata(gasto)}</dd></dl>

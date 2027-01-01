@@ -1,5 +1,5 @@
 // Recursos humanos: organigrama, sueldos y clima laboral de la compañía del jugador.
-import { apoyo, esApoyo, gente } from './corporativo'
+import { apoyo, esApoyo, gente, plazas } from './corporativo'
 import { vigila } from './bolsa'
 import { avisar, azar, ciudadId, sede, type Empresa, type Estado } from './motor'
 import * as D from './datos'
@@ -169,7 +169,7 @@ export function efectos(g: Estado, co: number) {
 // ---------- Personal ----------
 export const oficioDe = (e: Empresa): Oficio => (e.tipo === 'tienda' ? 'ventas' : e.tipo === 'fabrica' || e.tipo === 'taller' ? 'obrero' : e.tipo === 'cedis' ? 'almacen' : e.tipo === 'oficina' ? 'limpieza' : 'campo')
 /** Lugares vacíos del corporativo, primero los que solo ocupa una persona. */
-export const huecos = (g: Estado, e: Empresa) => (Object.entries(D.OFICINA.gente) as [Oficio, number][]).flatMap(([o, n]) => Array<Oficio>(Math.max(0, n - enEmpresa(g, e).filter(q => q.oficio === o).length)).fill(o))
+export const huecos = (g: Estado, e: Empresa) => (Object.entries(plazas(e)) as [Oficio, number][]).flatMap(([o, n]) => Array<Oficio>(Math.max(0, n - enEmpresa(g, e).filter(q => q.oficio === o).length)).fill(o))
 /** Puesto que toma quien entra hoy. */
 export const entraDe = (g: Estado, e: Empresa): Oficio => (e.tipo === 'oficina' && huecos(g, e)[0]) || oficioDe(e)
 export const enEmpresa = (g: Estado, e: Empresa) => g.rh.gente.filter(q => q.emp === e.id)
@@ -186,7 +186,7 @@ const porPersona = (e: Empresa) => D.VENTA_PERSONA * (e.sup ? D.SUPER.persona : 
 /** Personas que hacen falta para no perder ventas ni producción (sin contar al dueño). */
 const puestosTaller = (e: Empresa) => e.u.reduce((a, u) => a + (u?.t === 'produccion' && u.p ? (D.TALLER[u.p]?.gente ?? 2) * u.nv : 0), 0)
 export function necesita(g: Estado, e: Empresa) {
-  if (esApoyo(e)) return gente(g, e.tipo)
+  if (esApoyo(e)) return gente(g, e)
   if (e.sup) return Math.max(6, Math.ceil(e.pot / (porPersona(e) * g.pl) - (g.rh.dueno === e.id ? rindeDueno(g) : 0) - 0.08))
   if (e.tipo === 'tienda') return Math.max(g.rh.dueno === e.id && e.co === 0 ? 0 : 1, Math.ceil(e.pot / (D.VENTA_PERSONA * g.pl) - (g.rh.dueno === e.id && e.co === 0 ? rindeDueno(g) : 0) - 0.08))
   if (e.tipo === 'taller') return Math.max(0, puestosTaller(e) - (g.rh.dueno === e.id ? 1 : 0))

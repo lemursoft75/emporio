@@ -54,7 +54,7 @@ const CASAS: Record<string, string[][]> = {
 }
 const casa = (g: Estado, t: M.Casilla, x: number, y: number) => { const f = (CASAS[g.ciudad] ?? MERIDA)[Math.max(0, Math.min(5, t.h) - 2)]; return f[(t.c + x * 5 + y * 3) % f.length] }
 const TALLERES: Record<string, string> = { granos: 'empacadora', botanas: 'botanas', pan: 'panaderia', tortilla: 'tortilleria', queso: 'queseria', salsa: 'salsas', camiseta: 'costura' }
-const local = (e: Empresa) => e.tipo === 'tienda' ? (e.co ? 'rival' : e.sup ? 'super' : 'tienda') : e.tipo === 'taller' ? TALLERES[e.u.find(u => u?.t === 'produccion' && u.p)?.p ?? ''] ?? 'empacadora' : e.tipo
+const local = (e: Empresa) => e.tipo === 'tienda' ? (e.co ? 'rival' : e.sup ? 'super' : 'tienda') : e.tipo === 'taller' ? TALLERES[e.u.find(u => u?.t === 'produccion' && u.p)?.p ?? ''] ?? 'empacadora' : e.chica ? 'oficinita' : e.tipo
 const KE = 0.9, KC = 0.97
 /** El supermercado incluye su estacionamiento: se agranda para que el edificio no parezca una tiendita. */
 const escala = (e: Empresa) => (e.sup ? 1.22 : KE)

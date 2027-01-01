@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState } from 'react'
+import { useState } from 'react'
 import * as D from '../motor/datos'
 import type { Empresa, Estado } from '../motor/motor'
 import * as R from '../motor/rh'
@@ -45,8 +45,6 @@ export const compradores = (e: Empresa, n: number): Persona[] => COMPRAN.map((_,
 
 /** La tienda o el supermercado por dentro, con quienes trabajan hoy y algunos clientes. */
 export function Interior({ g, e }: { g: Estado; e: Empresa }) {
-  const [cerca, setCerca] = useState(false), lupa = useRef<HTMLDivElement>(null)
-  useLayoutEffect(() => { const c = lupa.current; if (c && cerca) { c.scrollLeft = (c.scrollWidth - c.clientWidth) * 0.3; c.scrollTop = (c.scrollHeight - c.clientHeight) * 0.7 } }, [cerca])
   const [ver, setVer] = useState<string | null>(null), todos = R.enEmpresa(g, e), hoy = todos.filter(q => !R.ausente(g, q)), faltan = todos.filter(q => R.ausente(g, q))
   const l = reparte(hoy), soy = g.rh.dueno === e.id, jefe = jefeEn(g, e), queja = g.rh.casos.some(c => c.tipo === 'cliente' && c.emp === e.id), hay = todos.length || soy ? Math.max(clientela(g, e), queja ? 1 : 0) : 0, q = todos.find(p => `t${p.id}` === ver)
   const sale = [...(queja ? ['molesto'] : []), ...GENTE.map((_, i) => GENTE[(i + e.id * 4) % GENTE.length])].slice(0, hay), cobra = l.some(p => p.papel === 'quieto')
@@ -63,8 +61,7 @@ export function Interior({ g, e }: { g: Estado; e: Empresa }) {
   ]
   const clientes = su ? gente.filter(p => p.papel === 'cliente' || p.papel === 'bolsa' || p.id === 'molesto').length : hay, fuera = su ? su.fuera : hoy.length - l.length
   return <div className="interior">
-    <div className={cerca ? 'lupa cerca' : 'lupa'} ref={lupa}><Escenario lugar={su ? SUPERMERCADO : TIENDA} fondo={su ? 'super-dentro' : 'tienda'} gente={gente} ver={ver} tocar={id => setVer(ver === id ? null : id)} alt={`Interior de ${e.nombre}: ${hoy.length} ${hoy.length === 1 ? 'persona trabajando' : 'personas trabajando'}${soy ? ' y tú' : ''}, ${clientes} ${clientes === 1 ? 'cliente' : 'clientes'}.`} /></div>
-    {su && <button className="acerca" aria-pressed={cerca} onClick={() => setCerca(!cerca)}>{cerca ? 'Ver completo' : 'Ver de cerca'}</button>}
+    <Escenario lugar={su ? SUPERMERCADO : TIENDA} fondo={su ? 'super-dentro' : 'tienda'} gente={gente} ver={ver} tocar={id => setVer(ver === id ? null : id)} alt={`Interior de ${e.nombre}: ${hoy.length} ${hoy.length === 1 ? 'persona trabajando' : 'personas trabajando'}${soy ? ' y tú' : ''}, ${clientes} ${clientes === 1 ? 'cliente' : 'clientes'}.`} />
     <p aria-live="polite">{ver === 'jefe' && jefe ? <><b>{jefe.nombre}</b>, jefatura comercial. Habilidad {jefe.hab} de 100.</> : q ? <><b>{q.nombre}</b>, {D.OFICIOS[q.oficio].nombre.toLowerCase()}. Habilidad {Math.round(q.hab)} de 100{(q.tenso ?? 0) > g.dia ? '. Sigue de malas' : ''}{R.ausente(g, q) ? '. Hoy no vino' : ''}.</> : <>{!todos.length && !soy ? `${su ? 'El supermercado' : 'La tienda'} está ${su ? 'solo' : 'sola'}: nadie atiende.` : hoy.length ? 'Toca a alguien de tu personal para ver quién es.' : soy ? 'Hoy atiendes sin ayuda.' : 'Hoy no vino nadie a trabajar.'}
       {fuera > 0 && ` Hay ${fuera} más que no se ven aquí.`}{faltan.length > 0 && ` No vino hoy: ${faltan.map(p => p.nombre.split(' ')[0]).join(', ')}.`}{queja && ' Un cliente espera que resuelvas su queja.'}</>}</p>
   </div>

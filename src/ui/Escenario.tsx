@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { Escena, type Quien } from './andar'
 import type { Lugar, Punto } from './lugares'
+import { MAX, useZoom } from './zoom'
 
 const DIBUJOS = Object.fromEntries(Object.entries(import.meta.glob<string>('../interior/*.webp', { eager: true, query: '?no-inline', import: 'default' })).map(([k, v]) => [k.split('/').pop()!.replace('.webp', ''), v]))
 export interface Persona extends Quien {
@@ -11,7 +12,7 @@ export interface Persona extends Quien {
 export function Escenario({ lugar: l, fondo, alt, gente, ver, tocar, children }: { lugar: Lugar; fondo: string; alt: string; gente: Persona[]; ver?: string | null; tocar?: (id: string) => void; /** lo que se mueve sin ser gente */ children?: ReactNode }) {
   const [x0, y0, w, h] = l.caja, u = (v: number) => `${((v / w) * 100).toFixed(2)}cqw`
   const recorte = (p: Punto[]) => `polygon(${p.map(([x, y]) => `${(((x - x0) / w) * 100).toFixed(2)}% ${(((y - y0) / h) * 100).toFixed(2)}%`).join(',')})`
-  const local = useRef<HTMLDivElement>(null), escena = useRef<Escena>(null), vivos = useRef(gente); if (escena.current?.l !== l) escena.current = new Escena(l); vivos.current = gente
+  const lupa = useRef<HTMLDivElement>(null), local = useRef<HTMLDivElement>(null), escena = useRef<Escena>(null), vivos = useRef(gente); if (escena.current?.l !== l) escena.current = new Escena(l); vivos.current = gente
   const pinta = () => { for (const p of vivos.current) { const a = escena.current!.actores.get(p.id), n = local.current?.querySelector<HTMLElement>(`[data-id="${p.id}"]`); if (!a || !n) continue
     const b = a.ruta.length ? Math.sin(a.paso) : 0; n.style.transform = `translate(calc(${u(a.x - x0)} - 50%),calc(${u(a.y - y0 - Math.abs(b) * l.alto * 0.03)} - 100%)) rotate(${(b * 1.6).toFixed(2)}deg)`
     const pon = (k: 'zIndex' | 'opacity', v: string) => { if (n.style[k] !== v) n.style[k] = v }; pon('zIndex', String(Math.round(a.y))); pon('opacity', a.ve.toFixed(2))
@@ -28,11 +29,14 @@ export function Escenario({ lugar: l, fondo, alt, gente, ver, tocar, children }:
     let id = 0, antes = 0; const paso = (t: number) => { const dt = Math.min(0.1, (t - (antes || t)) / 1000); antes = t; escena.current!.avanza(vivos.current, dt); pinta(); id = requestAnimationFrame(paso) }
     id = requestAnimationFrame(paso); return () => cancelAnimationFrame(id)
   }, [])
+  const { nivel, acerca, aleja } = useZoom(lupa, local)
   const alto = (s?: boolean, t = 1) => ({ height: u(l.alto * t * (s ? 0.913 : 1)) })
-  return <div className={llego === fondo ? 'local' : 'local espera'} ref={local} style={{ aspectRatio: `${w}/${h}` }}><img key={mal ? 'mal' : vez} className="piso" src={DIBUJOS[fondo]} alt={alt} draggable={false} onLoad={() => setLlego(fondo)} onError={() => setMal(fondo)} />{llego !== fondo && <p className="llega" role="status">{mal === fondo ? 'Este dibujo todavía no se descarga. Aparecerá cuando tengas internet; el juego sigue funcionando.' : 'Cargando el local…'}</p>}
+  return <div className="marco"><div className={nivel > 1 ? 'lupa cerca' : 'lupa'} ref={lupa}><div className={llego === fondo ? 'local' : 'local espera'} ref={local} style={{ aspectRatio: `${w}/${h}` }}><img key={mal ? 'mal' : vez} className="piso" src={DIBUJOS[fondo]} alt={alt} draggable={false} onLoad={() => setLlego(fondo)} onError={() => setMal(fondo)} />{llego !== fondo && <p className="llega" role="status">{mal === fondo ? 'Este dibujo todavía no se descarga. Aparecerá cuando tengas internet; el juego sigue funcionando.' : 'Cargando el local…'}</p>}
     {l.muebles.map((m, i) => <img key={fondo + i} className="mueble" src={DIBUJOS[fondo]} alt="" draggable={false} style={{ zIndex: m.z, clipPath: recorte(m.p) }} />)}
     {children}
     {gente.map(p => { const cuerpo = <><span className="cuerpo"><img className="frente" style={alto(p.sentado, p.talla)} src={DIBUJOS[p.img]} alt="" draggable={false} />{p.atras && <img className="atras" style={alto()} src={DIBUJOS[p.atras]} alt="" draggable={false} />}{p.silla && <img className="silla" style={alto(true)} src={DIBUJOS[p.silla]} alt="" draggable={false} />}</span>{p.cara && <span className="cara">{p.cara}</span>}</>
       return p.nombre && tocar ? <button key={p.id} data-id={p.id} className="gente" aria-pressed={ver === p.id} aria-label={`Ver a ${p.nombre}`} onClick={() => tocar(p.id)}>{cuerpo}</button> : <span key={p.id} data-id={p.id} className="gente">{cuerpo}</span> })}
+  </div></div>
+    {llego === fondo && <div className="zoom"><button aria-label="Alejar" disabled={nivel <= 1} onClick={aleja}>−</button><button aria-label="Acercar" disabled={nivel >= MAX} onClick={acerca}>+</button></div>}
   </div>
 }

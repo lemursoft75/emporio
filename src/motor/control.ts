@@ -18,7 +18,7 @@ export interface Libreta {
   /** cada mes se pierde un poco más o un poco menos */ suerte: number
   actas: Acta[]
 }
-export interface Contraloria { /** la empresa paga los excedentes en vez del personal */ absorbe?: boolean; /** ya se le explicó al jugador */ dicho?: boolean; /** tiempo extra del último conteo */ extra?: number; sem?: number; /** día del conteo cuyo resultado no ha visto el jugador */ ver?: number }
+export interface Contraloria { /** la empresa paga los excedentes en vez del personal */ absorbe?: boolean; /** ya se le explicó al jugador */ dicho?: boolean; /** tiempo extra del último conteo */ extra?: number; sem?: number; /** día del conteo cuyo resultado no ha visto el jugador */ ver?: number; /** lo mismo, para la merma del mes */ verMerma?: number }
 
 const pesos = (v: number) => '$' + Math.round(v).toLocaleString('es-MX')
 export const seCuenta = (e: Empresa) => e.co === 0 && (e.tipo === 'tienda' || e.tipo === 'taller' || e.tipo === 'fabrica')
@@ -137,6 +137,8 @@ function conteo(g: Estado) {
 }
 /** Lo que salió en el conteo que falta por ver. */
 export const resultado = (g: Estado) => g.emp.flatMap(e => { const a = e.co === 0 && g.ctl?.ver !== undefined ? e.ctl?.actas.filter(x => x.dia === g.ctl!.ver) ?? [] : [], i = a.find(x => x.tipo === 'total' || x.tipo === 'rapido'); return i ? [{ e, i, q: a.find(x => x.tipo === 'arqueo') }] : [] })
+/** La merma del mes que falta por ver. */
+export const mermaDelMes = (g: Estado) => g.emp.flatMap(e => { const a = e.co === 0 && g.ctl?.verMerma !== undefined ? e.ctl?.actas.find(x => x.tipo === 'merma' && x.dia === g.ctl!.verMerma) : undefined; return a ? [{ e, a }] : [] })
 /** La merma del mes se compara con la venta. En talleres y fábricas son las piezas que salieron mal. */
 function mermas(g: Estado) {
   const l: [Empresa, Acta][] = []
@@ -144,7 +146,7 @@ function mermas(g: Estado) {
     const b = libreta(e), m = e.tipo === 'tienda' ? b.merma : e.ind?.valor ?? 0, v = b.venta; b.merma = b.venta = 0; if (v < 1) continue
     const tol = tolMerma(e), a: Acta = { dia: g.dia, tipo: 'merma', dif: m, pct: m / v, tol, cobro: cobrar(g, e, m - v * tol, CONTROL.responsable.merma), quien: contralor(g).nombre }; anotaActa(e, a); l.push([e, a])
   }
-  const t = l.reduce((a, x) => a + x[1].cobro, 0); molesta(g, t)
+  const t = l.reduce((a, x) => a + x[1].cobro, 0); molesta(g, t); if (l.length) (g.ctl ??= {}).verMerma = g.dia
   if (t >= 1) avisar(g, `La merma del mes rebasó la tolerancia en ${resumen(l)}. Se cobrarán ${pesos(t)} al personal. Revisa Finanzas, Control.`, 'mal')
 }
 /** Cada día, antes del cierre de mes. */

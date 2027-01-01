@@ -1,6 +1,6 @@
 {
-  "id": "2027-01-03b",
+  "id": "2027-01-03c",
   "lista": [
-    "Después de cada inventario, el juego se pausa y te muestra el resultado: cuánto faltó en cada negocio, cuánto se permite y cuánto se cobra al personal."
+    "Al cierre de cada mes, el juego se pausa y te muestra la merma: cuánto se perdió en cada negocio, cuánto se permite y cuánto se cobra al personal."
   ]
 }

@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import nov from '../novedades.json'
 import { propia } from './Instalar'
-import { cargar } from './util'
+import { cargar } from './partidas'
 
 declare const __VERSION__: string
 interface Nueva { version: string; lista: string[] }

@@ -63,7 +63,7 @@ export interface Logo { n: number; img?: string; dia: number; /** sustituyó a u
 export interface Credito { monto: number; saldo: number; tasa: number; cuota: number; gracia: number; /** pagos que hay que tener guardados */ reserva?: number }
 /** `ciudad` es la plaza en uso: su mapa, eventos y mercado están en `mapa`, `ev` y `mkt`; los de las demás esperan en `plazas`. */
 export interface Estado {
-  v: 2; semilla: number; ciudad: string; dia: number; pl: number
+  v: 2; /** identifica la partida guardada */ idp?: string; semilla: number; ciudad: string; dia: number; pl: number
   /** donde empezó la compañía: ahí están su banco y sus oficinas */ sede: string
   /** ciudades donde la compañía ya opera */ abiertas: string[]
   plazas: Record<string, Plaza>

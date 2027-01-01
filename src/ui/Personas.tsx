@@ -9,7 +9,8 @@ import { efecto } from '../motor/perfil'
 import * as R from '../motor/rh'
 import type { Candidato, Dueno, Ejecutivo, Empleado } from '../motor/rh'
 import type { Estado } from '../motor/motor'
-import { guardar, plata } from './util'
+import { plata } from './util'
+import { guardar } from './partidas'
 
 const letras = (n: string) => n.split(' ').map(p => p[0]).slice(0, 2).join('')
 const FOTOS = [f1, f2, f3, f4, f5]

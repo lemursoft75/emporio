@@ -6,7 +6,7 @@ import * as R from '../motor/rh'
 import { Que } from './Estudio'
 import { plata } from './util'
 
-const p1 = (v: number) => (v * 100).toFixed(v > 0.1 ? 0 : 2) + ' %'
+export const p1 = (v: number) => (v * 100).toFixed(v > 0.1 ? 0 : 2) + ' %'
 const TIPO: Record<CT.Revision, string> = { total: 'Inventario total', rapido: 'Inventario rápido', merma: 'Merma del mes', arqueo: 'Arqueo de caja chica' }
 const estado = (a?: CT.Acta) => (!a ? <small>Pendiente</small> : <b className={CT.mal(a) ? 'mal' : 'bien'}>{p1(a.pct)}</b>)
 const quien = (r: CT.Revisor) => (r.dueno ? 'Tú' : r.nombre)

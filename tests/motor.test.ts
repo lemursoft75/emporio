@@ -466,6 +466,11 @@ describe('contraloría: inventarios, mermas y arqueos', () => {
     const { g, e, q } = con(4); correr(g, 20); const l = CT.libreta(e); l.falta = l.base * 0.05; const inv = M.balance(g, 0).inv, a = CT.contar(g, e, CT.contralor(g), true)!; expect(CT.mal(a)).toBe(true); expect(a.cobro).toBeGreaterThan(0); expect(inv - M.balance(g, 0).inv).toBeCloseTo(a.dif, 2); cuadra(g)
     const d = q.reduce((t, x) => t + (x.debe ?? 0), 0); expect(d).toBeCloseTo(a.cobro); correr(g, 15); expect(g.rh.gente.reduce((t, x) => t + (x.debe ?? 0), 0)).toBeLessThan(d); cuadra(g); correr(g, 200); cuadra(g); expect(new Set(l.actas.map(x => x.tipo))).toEqual(new Set(['total', 'merma', 'arqueo']))
   })
+  it('después de cada conteo queda pendiente el resultado, con el arqueo cuando toca', () => {
+    const { g, e } = con(4); let n = 0
+    for (let i = 0; i < 400; i++) { M.dia(g); g.rh.casos = []; const l = CT.resultado(g); expect(l.length > 0).toBe(CT.tocaContar(g.dia) && e.ctl!.actas.some(a => a.dia === g.dia)); if (l.length) { n++; expect(l[0].i.dia).toBe(g.dia); expect(!!l[0].q).toBe(CT.tocaArqueo(g.dia)); delete g.ctl!.ver; expect(CT.resultado(g)).toEqual([]) } }
+    expect(n).toBeGreaterThan(10)
+  })
   it('con peor clima salen peor inventarios, mermas y arqueos', () => {
     const n = (clima: number) => { const t = { total: 0, merma: 0, arqueo: 0, rapido: 0 }, v = { ...t }; for (let s = 1; s <= 6; s++) { const { g, e } = con(4); g.rh.sem = s * 991; for (let d = 0; d < 360; d++) { g.rh.clima = clima; g.co[0].caja = Math.max(g.co[0].caja, 5e5); M.dia(g); C.atender(g); if (R.enEmpresa(g, e).length < 4) R.contratarVarios(g, e, 1); if (!CT.responsable(g, e)) R.ascender(g, R.enEmpresa(g, e)[0]); for (const a of e.ctl?.actas ?? []) if (a.dia === g.dia) { t[a.tipo] += a.pct; v[a.tipo]++ } } } return { total: t.total / v.total, merma: t.merma / v.merma, arqueo: t.arqueo / v.arqueo } }
     const bien = n(80), mal = n(20); expect(mal.total).toBeGreaterThan(bien.total * 1.5); expect(mal.merma).toBeGreaterThan(bien.merma * 1.3); expect(mal.arqueo).toBeGreaterThan(bien.arqueo); expect(mal.total).toBeGreaterThan(CT.tolInventario(con().e))

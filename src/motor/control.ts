@@ -18,7 +18,7 @@ export interface Libreta {
   /** cada mes se pierde un poco más o un poco menos */ suerte: number
   actas: Acta[]
 }
-export interface Contraloria { /** la empresa paga los excedentes en vez del personal */ absorbe?: boolean; /** ya se le explicó al jugador */ dicho?: boolean; /** tiempo extra del último conteo */ extra?: number; sem?: number }
+export interface Contraloria { /** la empresa paga los excedentes en vez del personal */ absorbe?: boolean; /** ya se le explicó al jugador */ dicho?: boolean; /** tiempo extra del último conteo */ extra?: number; sem?: number; /** día del conteo cuyo resultado no ha visto el jugador */ ver?: number }
 
 const pesos = (v: number) => '$' + Math.round(v).toLocaleString('es-MX')
 export const seCuenta = (e: Empresa) => e.co === 0 && (e.tipo === 'tienda' || e.tipo === 'taller' || e.tipo === 'fabrica')
@@ -128,13 +128,15 @@ function conteo(g: Estado) {
     l.push([e, a]); const k = costoExtra(g, e), c = g.co[0]; c.caja -= k; c.l.nomina += k; e.mes.ops += k; extra += k; pesa += grande(e) ? 2 : 1
   }
   if (!l.length) return
-  ;(g.ctl ??= {}).extra = extra; E.sumar(q.quien, q.dueno ? Math.min(10, 1.2 * pesa) : Math.min(6, 0.4 * pesa))
+  ;(g.ctl ??= {}).extra = extra; g.ctl.ver = g.dia; E.sumar(q.quien, q.dueno ? Math.min(10, 1.2 * pesa) : Math.min(6, 0.4 * pesa))
   if (tocaArqueo(g.dia)) { const a = auditor(g); for (const [e] of l) arq.push([e, arquear(g, e, a)]); E.sumar(a.quien, Math.min(4, (a.dueno ? 0.5 : 0.2) * l.length)) }
   const cobro = [...l, ...arq].reduce((a, x) => a + x[1].cobro, 0), fuera = l.filter(x => mal(x[1])).length, caja = arq.filter(x => mal(x[1])).length; molesta(g, cobro)
   if (fuera || caja) avisar(g, `${fuera ? `El inventario salió fuera de tolerancia en ${resumen(l)}.` : 'Los inventarios salieron bien.'}${caja ? ` Faltó dinero en la caja chica de ${resumen(arq)}.` : ''}${cobro >= 1 ? ` Se cobrarán ${pesos(cobro)} al personal.` : ''} Revisa Finanzas, Control.`, 'mal')
   else if (!g.ctl.dicho) avisar(g, `Domingo de inventario: ${q.dueno ? 'contaste' : `${q.nombre} contó`} la mercancía y todo quedó dentro de la tolerancia. Se repite cada mes. Los resultados están en Finanzas, Control.`, 'info')
   g.ctl.dicho = true
 }
+/** Lo que salió en el conteo que falta por ver. */
+export const resultado = (g: Estado) => g.emp.flatMap(e => { const a = e.co === 0 && g.ctl?.ver !== undefined ? e.ctl?.actas.filter(x => x.dia === g.ctl!.ver) ?? [] : [], i = a.find(x => x.tipo === 'total' || x.tipo === 'rapido'); return i ? [{ e, i, q: a.find(x => x.tipo === 'arqueo') }] : [] })
 /** La merma del mes se compara con la venta. En talleres y fábricas son las piezas que salieron mal. */
 function mermas(g: Estado) {
   const l: [Empresa, Acta][] = []

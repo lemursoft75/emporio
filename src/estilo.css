@@ -242,3 +242,5 @@ header{position:relative}header .logo{margin-left:-10px}
 .inversiones section{border-top:1px solid var(--raya);padding:12px 0}.inversiones h4{margin:0 0 4px}.inversiones p{margin:0 0 8px}.inversiones .hara{font-weight:650}
 .guardadas{margin:14px 0 18px}.inicio .guardadas h2{color:#fff;margin:0 0 8px}.guardadas>div{margin-bottom:10px}.guardadas>div>button{width:100%;min-height:56px;text-align:left}.guardadas .suave{margin-top:0}.guardadas .fila{gap:22px;justify-content:flex-start}.guardadas .fila .enlace{flex:none;min-height:40px;font-weight:550}
 .guardadas small{display:block;font-weight:450;font-size:14px;margin-top:2px}
+ul.conteo{list-style:none;padding:0;margin:12px 0}ul.conteo li{border-top:1px solid var(--raya);padding:10px 0}ul.conteo li>div{display:flex;flex-wrap:wrap;justify-content:space-between;gap:2px 10px}ul.conteo p{margin:3px 0 0;font-size:15px}details.conteo summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-weight:650;color:var(--azul)}.consejos .cifras{margin:12px 0}
+.consejos:focus{outline:none}

@@ -63,7 +63,7 @@ En una web propia (Netlify, por ejemplo) el juego se instala desde el navegador 
 
 ## Publicar
 
-Antes de publicar, actualiza `src/novedades.json` (cambia `id` para que se muestre una vez a cada persona). `./publicar.sh` compila y sube `dist` a la rama `gh-pages`. GitHub Pages la muestra en https://lemursoft75.github.io/emporio/.
+Antes de publicar, actualiza `src/novedades.json` (cambia `id` para que se muestre una vez a cada persona y deja en `lista` solo los cambios de esta publicación, sin los anteriores). `./publicar.sh` compila y sube `dist` a la rama `gh-pages`. GitHub Pages la muestra en https://lemursoft75.github.io/emporio/.
 
 ## Fábrica y centro por dentro
 

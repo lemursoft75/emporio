@@ -27,7 +27,7 @@ import * as CL from './motor/clase'
 import type { Actividad } from './motor/clase'
 import { Instalar } from './ui/Instalar'
 import { AvisoVersion, Novedades, hayNovedades } from './ui/Version'
-import { Despedida } from './ui/Salir'
+import { Saliendo, SeguroSalir } from './ui/Salir'
 import { ElegirMision, Encargo, Resultado, pendiente } from './ui/Campana'
 import { Partida } from './ui/Estudio'
 import { Marcas, metaLibre } from './ui/Rangos'
@@ -193,7 +193,7 @@ function Juego({ g, salir, cerrar, otra }: { g: Estado; salir: () => void; cerra
       <div className={'toast' + (vista ? ' sobre' : '')} role="status">{msg && <p>{msg}</p>}</div><button className="menu" onClick={alMenu}><Glifo n="inicio" s={20} /><span>Menú</span></button><Musica /></main>
     {vista && <aside ref={hoja}><button className="cerrar" aria-label="Cerrar" onClick={() => setVista(null)}><Glifo n="x" /></button>
       {persona && <Ficha key={persona.nombre + persona.desde} {...ctx} q={persona} volver={cierraFicha} ver={p => { crearPuesto(g, p); alPuesto(p) }} />}
-      <div className="capa" hidden={!!persona}>{vista === 'vacantes' ? <Vacantes {...ctx} puesto={alPuesto} /> : vista === 'plaza' ? <Plaza {...ctx} /> : vista === 'equipo' ? <Equipo key={`${ini}${buzon}-${salto}`} {...ctx} ini={ini} pestana={buzon ? 2 : 0} /> : vista === 'empresas' ? <Empresas {...ctx} /> : vista === 'mercado' ? <Mercado {...ctx} /> : vista === 'finanzas' ? <Finanzas {...ctx} reporte={reporte} /> : vista === 'objetivos' ? <Objetivos {...ctx} reporte={reporte} pedir={() => { previo.current = vel; aconseja() }} salir={alMenu} cerrarJuego={() => { guardar(g); cerrar() }} exportar={() => { setVel(0); guardar(g); setCopia(true) }} eliminar={() => { setVel(0); setQuitar(true) }} /> : e ? <VistaEmpresa key={clave} {...ctx} e={e} /> : 'x' in vista ? <Terreno key={clave} {...ctx} {...vista} /> : <p>Esta empresa ya no existe.</p>}</div></aside>}
+      <div className="capa" hidden={!!persona}>{vista === 'vacantes' ? <Vacantes {...ctx} puesto={alPuesto} /> : vista === 'plaza' ? <Plaza {...ctx} /> : vista === 'equipo' ? <Equipo key={`${ini}${buzon}-${salto}`} {...ctx} ini={ini} pestana={buzon ? 2 : 0} /> : vista === 'empresas' ? <Empresas {...ctx} /> : vista === 'mercado' ? <Mercado {...ctx} /> : vista === 'finanzas' ? <Finanzas {...ctx} reporte={reporte} /> : vista === 'objetivos' ? <Objetivos {...ctx} reporte={reporte} pedir={() => { previo.current = vel; aconseja() }} salir={alMenu} cerrarJuego={() => { setVel(0); guardar(g); cerrar() }} exportar={() => { setVel(0); guardar(g); setCopia(true) }} eliminar={() => { setVel(0); setQuitar(true) }} /> : e ? <VistaEmpresa key={clave} {...ctx} e={e} /> : 'x' in vista ? <Terreno key={clave} {...ctx} {...vista} /> : <p>Esta empresa ya no existe.</p>}</div></aside>}
     <nav>{NAV.map(([k, t]) => <button key={k} aria-pressed={k === 'mapa' ? !vista : vista === k} onClick={() => { setIni(undefined); setBuzon(0); setVista(k === 'mapa' ? null : k) }}><Glifo n={k} /><span>{t}</span></button>)}</nav>
     {encargo && <Encargo g={g} empezar={() => setEncargo(false)} />}
     {cons?.abierto && !encargo && !acabo && !quitar && <Consejos g={g} lista={cons.lista} hechos={cons.hechos} cambio={cambio} ir={lleva} seguir={() => { setCons(null); setVel(previo.current); previo.current = 0 }} />}
@@ -208,11 +208,11 @@ function Juego({ g, salir, cerrar, otra }: { g: Estado; salir: () => void; cerra
   </div></Partida.Provider>
 }
 function App() {
-  const [g, setG] = useState<Estado | null>(null), [intro, setIntro] = useState(false), [fuera, setFuera] = useState(false), vez = useRef(0)
+  const [g, setG] = useState<Estado | null>(null), [intro, setIntro] = useState(false), [fuera, setFuera] = useState<'' | 'pregunta' | 'sale'>(''), vez = useRef(0)
   // Repite o sigue la campaña con el mismo nombre, foto, logo y ayuda.
   const otra = (v: Estado, id: string) => { const d = v.rh.dir, p = arma(id, { dir: d.fijo ? d.nombre : '', foto: d.foto, img: d.img, nombre: v.co[0].nombre, logo: v.logo ? { n: v.logo.n, img: v.logo.img } : { n: 0 } }, v.modo); guardar(p); vez.current++; setG(p) }
-  if (fuera) return <Despedida guardada={!!cargar() || !!cargarMision()} volver={() => setFuera(false)} />
+  if (fuera === 'sale') return <Saliendo volver={() => setFuera('')} />
   if (intro) return <Intro g={g} fin={() => setIntro(false)} />
-  return <><AvisoVersion />{g ? <Juego key={vez.current} g={g} otra={id => otra(g, id)} salir={() => setG(null)} cerrar={() => { setG(null); setFuera(true) }} /> : <Inicio cerrar={() => setFuera(true)} verIntro={() => setIntro(true)} jugar={(p, nueva) => { guardar(p); setG(p); if (nueva) setIntro(true) }} />}</>
+  return <><AvisoVersion />{fuera && <SeguroSalir guardada={!!g || !!cargar() || !!cargarMision() || !!cargarClase()} si={() => { setG(null); setFuera('sale') }} no={() => setFuera('')} />}{g ? <Juego key={vez.current} g={g} otra={id => otra(g, id)} salir={() => setG(null)} cerrar={() => setFuera('pregunta')} /> : <Inicio cerrar={() => setFuera('pregunta')} verIntro={() => setIntro(true)} jugar={(p, nueva) => { guardar(p); setG(p); if (nueva) setIntro(true) }} />}</>
 }
 createRoot(document.getElementById('root')!).render(<App />)

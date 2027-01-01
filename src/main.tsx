@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, useMemo } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, useMemo } from 'react'
 import { createRoot } from 'react-dom/client'
 import '@fontsource-variable/figtree/wght.css'
 import '@fontsource/lilita-one/latin-400.css'
@@ -10,7 +10,8 @@ import { Glifo } from './ui/iconos'
 import { Mapa } from './ui/Mapa'
 import { Musica } from './ui/Musica'
 import { Intro, preparaIntro } from './ui/Intro'
-import { Equipo } from './ui/Equipo'
+import { Equipo, Ficha } from './ui/Equipo'
+import { vigente, type Persona } from './motor/amor'
 import { ElegirRetrato, Retrato, SubirFoto } from './ui/Personas'
 import { ElegirLogo, VerLogo, type Eleccion } from './ui/Logo'
 import { Buzon, Conflicto } from './ui/Conflictos'
@@ -111,8 +112,13 @@ function arma(id: string, p: Perfil, modo: Modo) {
 
 function Juego({ g, salir, cerrar, otra }: { g: Estado; salir: () => void; cerrar: () => void; otra: (id: string) => void }) {
   const [quitar, setQuitar] = useState(false), [copia, setCopia] = useState(false), [rep, setRep] = useState(false), eliminada = useRef(false)
-  const [tic, setTic] = useState(0), [vel, setVel] = useState(0), [vista, setVista] = useState<Vista>(null), [msg, setMsg] = useState<string | null>(null), hoja = useRef<HTMLElement>(null)
-  const [cons, setCons] = useState<{ lista: Consejo[]; hechos: Fallo; abierto: boolean } | null>(null), [conf, setConf] = useState(false), [tenso, setTenso] = useState(false), [ini, setIni] = useState<Puesto | undefined>(), [buzon, setBuzon] = useState(0), previo = useRef(0), ultima = useRef(1), [encargo, setEncargo] = useState(!!g.mision && g.dia === 0), termino = g.mision?.fin, acabo = !!(g.fin || g.gano || termino || g.clase?.fin)
+  const [tic, setTic] = useState(0), [vel, setVel] = useState(0), [vista, ponVista] = useState<Vista>(null), [msg, setMsg] = useState<string | null>(null), hoja = useRef<HTMLElement>(null)
+  // Las fichas abiertas van encima del panel. Quien deja la empresa cierra la suya.
+  const [fichas, setFichas] = useState<Persona[]>([]), vivas = fichas.flatMap(q => vigente(g, q) ?? []), persona = vivas.at(-1), altos = useRef<number[]>([]), hondo = useRef(0), refF = useRef(vivas); refF.current = vivas
+  const setVista = useCallback((v: Vista | ((v: Vista) => Vista)) => { setFichas([]); ponVista(v) }, []), cierraFicha = () => setFichas(refF.current.slice(0, -1))
+  const ficha = (q: Persona) => { altos.current[vivas.length] = hoja.current?.scrollTop ?? 0; setFichas([...vivas, q]) }
+  useLayoutEffect(() => { const n = vivas.length, antes = hondo.current; hondo.current = n; if (n !== antes) hoja.current?.scrollTo(0, n > antes ? 0 : altos.current[n] ?? 0) }, [vivas.length])
+  const [cons, setCons] = useState<{ lista: Consejo[]; hechos: Fallo; abierto: boolean } | null>(null), [conf, setConf] = useState(false), [tenso, setTenso] = useState(false), [ini, setIni] = useState<Puesto | undefined>(), [buzon, setBuzon] = useState(0), [salto, setSalto] = useState(0), previo = useRef(0), ultima = useRef(1), [encargo, setEncargo] = useState(!!g.mision && g.dia === 0), termino = g.mision?.fin, acabo = !!(g.fin || g.gano || termino || g.clase?.fin)
   // Al terminar una misión se anotan las estrellas y se libera su lugar.
   useEffect(() => { if (!termino) return; guardarAvance(CA.sumar(cargarAvance(), g)); eliminada.current = true; borrar(g) }, [termino, g])
   const aconseja = useCallback(() => { setVel(0); setMsg(null); setCons({ lista: consejos(g), hechos: {}, abierto: true }) }, [g])
@@ -136,7 +142,7 @@ function Juego({ g, salir, cerrar, otra }: { g: Estado; salir: () => void; cerra
   useEffect(() => {
     const f = () => { if (!eliminada.current) guardar(g); if (document.hidden) setVel(0) }
     document.addEventListener('visibilitychange', f); addEventListener('pagehide', f)
-    const k = (e: KeyboardEvent) => { if ((e.target as HTMLElement).matches('input,button')) return; if (e.key === ' ') { e.preventDefault(); setVel(v => (v ? 0 : ultima.current)) } if ('123'.includes(e.key)) setVel(+e.key); if (e.key === 'Escape') setVista(null) }
+    const k = (e: KeyboardEvent) => { if ((e.target as HTMLElement).matches('input,button')) return; if (e.key === ' ') { e.preventDefault(); setVel(v => (v ? 0 : ultima.current)) } if ('123'.includes(e.key)) setVel(+e.key); if (e.key === 'Escape') { if (refF.current.length) cierraFicha(); else setVista(null) } }
     addEventListener('keydown', k)
     return () => { if (!eliminada.current) guardar(g); document.removeEventListener('visibilitychange', f); removeEventListener('pagehide', f); removeEventListener('keydown', k) }
   }, [g])
@@ -149,14 +155,14 @@ function Juego({ g, salir, cerrar, otra }: { g: Estado; salir: () => void; cerra
     import('@capacitor/core').then(async ({ Capacitor }) => {
       if (!Capacitor.isNativePlatform()) return
       const { App } = await import('@capacitor/app')
-      const h = await App.addListener('backButton', () => { if (refV.current) setVista(null); else { guardar(g); App.minimizeApp() } })
+      const h = await App.addListener('backButton', () => { if (refF.current.length) cierraFicha(); else if (refV.current) setVista(null); else { guardar(g); App.minimizeApp() } })
       if (vivo) quita = () => { h.remove() }; else h.remove()
     })
     return () => { vivo = false; quita() }
   }, [g])
 
   const abrir = (e: Empresa) => { M.ir(g, e.ci); setVista({ id: e.id }) }, c = g.co[0]
-  const ctx = { g, cambio, abrir, aviso: setMsg, cerrar: () => setVista(null), lote: (x: number, y: number, tipo: Tipo) => setVista({ x, y, ini: { tipo, ps: [] } }) }
+  const ctx = { g, cambio, abrir, ficha, aviso: setMsg, cerrar: () => setVista(null), lote: (x: number, y: number, tipo: Tipo) => setVista({ x, y, ini: { tipo, ps: [] } }) }
   const e = vista && typeof vista === 'object' && 'id' in vista ? g.emp.find(f => f.id === vista.id) : undefined
   const sel = e ?? (vista && typeof vista === 'object' && 'x' in vista ? vista : null)
   const viaja = (id: string) => { M.ir(g, id); setVista(v => (v && typeof v === 'object') || v === 'plaza' ? null : v); cambio() }, abierta = g.abiertas.includes(g.ciudad)
@@ -185,7 +191,8 @@ function Juego({ g, salir, cerrar, otra }: { g: Estado; salir: () => void; cerra
       {parado && <button className="reanuda" onClick={reanuda}><span className="disco"><Glifo n="play" s={20} /></span><span><b>Juego en pausa</b>{g.dia ? 'Toca para continuar' : 'Toca para empezar'}</span></button>}
       <div className={'toast' + (parado ? ' sube' : '') + (vista ? ' sobre' : '')} role="status">{msg && <p>{msg}</p>}</div><button className="menu" onClick={alMenu}><Glifo n="inicio" s={20} /><span>Menú</span></button><Musica /></main>
     {vista && <aside ref={hoja}><button className="cerrar" aria-label="Cerrar" onClick={() => setVista(null)}><Glifo n="x" /></button>
-      {vista === 'plaza' ? <Plaza {...ctx} /> : vista === 'equipo' ? <Equipo key={`${ini}${buzon}`} {...ctx} ini={ini} pestana={buzon ? 2 : 0} /> : vista === 'empresas' ? <Empresas {...ctx} /> : vista === 'mercado' ? <Mercado {...ctx} /> : vista === 'finanzas' ? <Finanzas {...ctx} reporte={reporte} /> : vista === 'objetivos' ? <Objetivos {...ctx} reporte={reporte} pedir={() => { previo.current = vel; aconseja() }} salir={alMenu} cerrarJuego={() => { guardar(g); cerrar() }} exportar={() => { setVel(0); guardar(g); setCopia(true) }} eliminar={() => { setVel(0); setQuitar(true) }} /> : e ? <VistaEmpresa key={clave} {...ctx} e={e} /> : 'x' in vista ? <Terreno key={clave} {...ctx} {...vista} /> : <p>Esta empresa ya no existe.</p>}</aside>}
+      {persona && <Ficha key={persona.nombre + persona.desde} {...ctx} q={persona} volver={cierraFicha} ver={p => { crearPuesto(g, p); setBuzon(0); setIni(p); setSalto(n => n + 1); setVista('equipo'); cambio() }} />}
+      <div className="capa" hidden={!!persona}>{vista === 'plaza' ? <Plaza {...ctx} /> : vista === 'equipo' ? <Equipo key={`${ini}${buzon}-${salto}`} {...ctx} ini={ini} pestana={buzon ? 2 : 0} /> : vista === 'empresas' ? <Empresas {...ctx} /> : vista === 'mercado' ? <Mercado {...ctx} /> : vista === 'finanzas' ? <Finanzas {...ctx} reporte={reporte} /> : vista === 'objetivos' ? <Objetivos {...ctx} reporte={reporte} pedir={() => { previo.current = vel; aconseja() }} salir={alMenu} cerrarJuego={() => { guardar(g); cerrar() }} exportar={() => { setVel(0); guardar(g); setCopia(true) }} eliminar={() => { setVel(0); setQuitar(true) }} /> : e ? <VistaEmpresa key={clave} {...ctx} e={e} /> : 'x' in vista ? <Terreno key={clave} {...ctx} {...vista} /> : <p>Esta empresa ya no existe.</p>}</div></aside>}
     <nav>{NAV.map(([k, t]) => <button key={k} aria-pressed={k === 'mapa' ? !vista : vista === k} onClick={() => { setIni(undefined); setBuzon(0); setVista(k === 'mapa' ? null : k) }}><Glifo n={k} /><span>{t}</span></button>)}</nav>
     {encargo && <Encargo g={g} empezar={() => setEncargo(false)} />}
     {cons?.abierto && !encargo && !acabo && !quitar && <Consejos g={g} lista={cons.lista} hechos={cons.hechos} cambio={cambio} ir={lleva} seguir={() => { setCons(null); setVel(previo.current); previo.current = 0 }} />}

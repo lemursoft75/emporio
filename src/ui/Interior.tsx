@@ -46,7 +46,7 @@ export const compradores = (e: Empresa, n: number): Persona[] => COMPRAN.map((_,
   return { id: k, papel: k.startsWith('bolsas') ? 'bolsa' : 'cliente', mira: -1, img: con ? k + 'c' : k, talla: con ? 1.17 : 1 } })
 
 /** La tienda o el supermercado por dentro, con quienes trabajan hoy y algunos clientes. */
-export function Interior({ g, e }: { g: Estado; e: Empresa }) {
+export function Interior({ g, e, ficha }: { g: Estado; e: Empresa; /** abre el expediente */ ficha?: (q: Empleado | R.Ejecutivo) => void }) {
   const [ver, setVer] = useState<string | null>(null), todos = R.enEmpresa(g, e), hoy = todos.filter(q => !R.ausente(g, q)), faltan = todos.filter(q => R.ausente(g, q))
   const l = reparte(hoy), soy = g.rh.dueno === e.id, jefe = jefeEn(g, e), queja = g.rh.casos.some(c => c.tipo === 'cliente' && c.emp === e.id), hay = todos.length || soy ? Math.max(clientela(g, e), queja ? 1 : 0) : 0, q = todos.find(p => `t${p.id}` === ver)
   const sale = [...(queja ? ['molesto'] : []), ...GENTE.map((_, i) => GENTE[(i + e.id * 4) % GENTE.length])].slice(0, hay), cobra = l.some(p => p.papel === 'quieto')
@@ -61,10 +61,11 @@ export function Interior({ g, e }: { g: Estado; e: Empresa }) {
     ...(jefe ? [{ id: 'jefe', papel: 'quieto', mira: 1, en: JEFE, img: sexo(jefe) + 'auxs', sentado: true, nombre: jefe.nombre } as Persona] : []),
     ...(soy ? [tu(g, !cobra ? COBRA : jefe ? JUNTO : DE_PIE, cobra && jefe ? -1 : 1)] : []),
   ]
+  const toca = (id: string) => { const p = id === 'jefe' ? jefe : todos.find(x => `t${x.id}` === id); if (ficha && p) ficha(p); else setVer(ver === id ? null : id) }
   const clientes = su ? gente.filter(p => p.papel === 'cliente' || p.papel === 'bolsa' || p.id === 'molesto').length : hay, fuera = su ? su.fuera : hoy.length - l.length
   return <div className="interior">
-    <Escenario lugar={su ? SUPERMERCADO : TIENDA} fondo={su ? 'super-dentro' : 'tienda'} gente={rotular(g, gente)} ver={ver} tocar={id => setVer(ver === id ? null : id)} alt={`Interior de ${e.nombre}: ${hoy.length} ${hoy.length === 1 ? 'persona trabajando' : 'personas trabajando'}${soy ? ' y tú' : ''}, ${clientes} ${clientes === 1 ? 'cliente' : 'clientes'}.`} />
-    <p aria-live="polite">{ver === 'jefe' && jefe ? <><b>{jefe.nombre}</b>, jefatura de Operaciones. Habilidad {jefe.hab} de 100.</> : q ? <><b>{q.nombre}</b>, {D.OFICIOS[q.oficio].nombre.toLowerCase()}. Habilidad {Math.round(q.hab)} de 100{(q.tenso ?? 0) > g.dia ? '. Sigue de malas' : ''}{R.ausente(g, q) ? '. Hoy no vino' : ''}.</> : <>{!todos.length && !soy ? `${su ? 'El supermercado' : 'La tienda'} está ${su ? 'solo' : 'sola'}: nadie atiende.` : hoy.length ? 'Toca a alguien de tu personal para ver quién es.' : soy ? 'Hoy atiendes sin ayuda.' : 'Hoy no vino nadie a trabajar.'}
+    <Escenario lugar={su ? SUPERMERCADO : TIENDA} fondo={su ? 'super-dentro' : 'tienda'} gente={rotular(g, gente)} ver={ver} tocar={toca} alt={`Interior de ${e.nombre}: ${hoy.length} ${hoy.length === 1 ? 'persona trabajando' : 'personas trabajando'}${soy ? ' y tú' : ''}, ${clientes} ${clientes === 1 ? 'cliente' : 'clientes'}.`} />
+    <p aria-live="polite">{ver === 'jefe' && jefe ? <><b>{jefe.nombre}</b>, jefatura de Operaciones. Habilidad {jefe.hab} de 100.</> : q ? <><b>{q.nombre}</b>, {D.OFICIOS[q.oficio].nombre.toLowerCase()}. Habilidad {Math.round(q.hab)} de 100{(q.tenso ?? 0) > g.dia ? '. Sigue de malas' : ''}{R.ausente(g, q) ? '. Hoy no vino' : ''}.</> : <>{!todos.length && !soy ? `${su ? 'El supermercado' : 'La tienda'} está ${su ? 'solo' : 'sola'}: nadie atiende.` : hoy.length ? 'Toca a alguien de tu personal para ver su ficha.' : soy ? 'Hoy atiendes sin ayuda.' : 'Hoy no vino nadie a trabajar.'}
       {fuera > 0 && ` Hay ${fuera} más que no se ven aquí.`}{faltan.length > 0 && ` No vino hoy: ${faltan.map(p => p.nombre.split(' ')[0]).join(', ')}.`}{queja && ' Un cliente espera que resuelvas su queja.'}</>}</p>
   </div>
 }

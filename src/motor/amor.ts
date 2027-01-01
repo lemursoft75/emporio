@@ -20,6 +20,12 @@ export const puedeInsistir = (g: Estado, q: Persona) => q.dueno === 'no' && libr
 /** Probabilidad de que acepte si se le da un favor más. */
 export const probFavor = (q: Persona) => Math.min(AMOR.tope, AMOR.si + AMOR.favor * ((q.favores?.n ?? 0) + 1))
 export const riesgoFavor = (q: Persona) => Math.min(0.85, AMOR.seVa + AMOR.harto * ((q.favores?.n ?? 0) + 1))
+/** La persona como está hoy en la empresa: si subió a una jefatura, su nuevo puesto. Nada si ya no trabaja aquí. */
+export const vigente = (g: Estado, q: Persona): Persona | undefined => {
+  const mandan = Object.values(g.rh.ej).filter(Boolean) as Ejecutivo[], l: Persona[] = [...mandan, ...g.rh.gente, ...R.auxiliares(g)]
+  return l.includes(q) ? q : mandan.find(e => e.nombre === q.nombre && e.desde === q.desde)
+}
+export const suPuesto = puestoDe
 /** Puesto de la persona, en palabras. */
 export function cargo(g: Estado, q: Persona) {
   const p = puestoDe(g, q); if (p) return R.datosPuesto(p).nombre

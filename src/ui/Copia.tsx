@@ -7,7 +7,7 @@ import { cargar, cargarClase, cargarMision, corta, guardar } from './util'
 
 export type Bajar = (nombre: string, texto: string, tipo?: string) => Promise<unknown>
 type Claude = { use?: (n: string) => Promise<{ save: (r: { filename: string; data: string }) => Promise<unknown> } | null> }
-const claude = (window as unknown as { claude?: Claude }).claude
+const claude = (globalThis as unknown as { claude?: Claude }).claude
 /** Cómo guardar un archivo aquí: enlace normal en la web, permiso de Claude en su visor. `null`: no se puede. */
 export async function modoBajar(): Promise<Bajar | null> {
   const { Capacitor } = await import('@capacitor/core'); if (Capacitor.isNativePlatform()) return null

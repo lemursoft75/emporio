@@ -16,6 +16,7 @@ import { aCodigo, aTexto, deTexto, nombreArchivo } from '../src/ui/formato'
 import { describe, expect, it } from 'vitest'
 import * as M from '../src/motor/motor'
 import * as AM from '../src/motor/amor'
+import { Ficha } from '../src/ui/Equipo'
 import * as CP from '../src/motor/cambios'
 import * as R from '../src/motor/rh'
 import * as D from '../src/motor/datos'
@@ -1098,6 +1099,12 @@ describe('relaciones del dueño', () => {
     const { g, q, o } = base(0), v = R.enEmpresa(g, o).find(x => x.oficio === 'limpieza')!; v.dueno = 'si'; expect(AM.registro(g)[0]).toMatchObject({ estado: 'si', dia: -1 }); AM.terminar(g, v); expect(AM.registro(g)).toHaveLength(1); expect(AM.registro(g)[0]).toMatchObject({ estado: 'fin', dia: -1, fin: g.dia })
     for (let j = 0; j < 40 && q.dueno !== 'si'; j++) { delete q.dueno; delete q.lazo; g.rh.lazos = []; if (!g.rh.gente.includes(q)) g.rh.gente.push(q); AM.declararse(g, q) } g.dia += 10; R.salir(g, q, 'renuncia'); const ido = AM.registro(g).find(x => x.nombre === q.nombre)!; expect(ido).toMatchObject({ estado: 'fin', fin: g.dia }); expect(ido.q).toBeUndefined()
     const a = base(0), w = a.g.rh.gente.find(x => x.oficio === 'ventas')!; w.oficio = 'encargado'; w.lazo = 4; w.dueno = 'si'; a.g.rh.lazos = [{ id: 4, nombre: w.nombre, puesto: '', estado: 'si', dia: 3 }]; a.g.rh.creados.push('jef:operaciones'); const e = R.promover(a.g, w); if (e) { expect(e.lazo).toBe(4); expect(AM.registro(a.g)).toHaveLength(1) }
+  })
+  it('la ficha completa se arma para cualquiera: empleado, auxiliar o directivo', () => {
+    const { g, q } = base(0); g.rh.ej.finanzas = jefe('Dora Ek Pat'); g.rh.creados.push('ger:finanzas'); g.rh.ej['ger:finanzas'] = jefe('Gil Uc Chi'); R.contratarAux(g, 'ger:finanzas'); const x = R.auxDe(g, 'ger:finanzas')[0], nada = () => {}
+    const ve = (p: AM.Persona) => renderToStaticMarkup(createElement(Ficha, { g, q: p, volver: nada, ver: nada, cambio: nada, abrir: nada, aviso: nada, cerrar: nada }))
+    for (const p of [...g.rh.gente, x, g.rh.ej.finanzas!, g.rh.ej['ger:finanzas']!]) { const h = ve(p); for (const t of [p.nombre, AM.cargo(g, p), 'Habilidad', 'Sueldo mensual', 'Perfil personal', 'Edad', 'Estado civil', 'Educación', 'Historial de reportes y actas', 'Despedir']) expect(h).toContain(t); if ('id' in p) expect(h).toContain('Antigüedad') }
+    expect(AM.vigente(g, q)).toBe(q); R.salir(g, q, 'renuncia'); expect(AM.vigente(g, q)).toBeUndefined(); g.rh.creados.push('jef:finanzas'); x.dueno = 'no'; const e = R.promover(g, x)!; expect(AM.vigente(g, x)).toBe(e)
   })
   it('insistir tras un no: 5 % más, clima peor y demanda si se va', () => {
     let si = 0, fue = 0, n = 0; for (let k = 0; k < 400; k++) { const { g, q } = base(k); q.dueno = 'no'; expect(AM.probFavor(q)).toBeCloseTo(0.85); const s = q.sueldo, c = g.rh.clima, r = AM.insistir(g, q, 'sueldo')!; n++; expect(q.sueldo).toBeGreaterThan(s); expect(R.pesoFavores(g)).toBe(r.fue ? 0 : 6); expect(g.rh.clima).toBe(c - 8 - (r.si ? 12 : 5))

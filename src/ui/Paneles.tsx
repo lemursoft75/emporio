@@ -22,13 +22,13 @@ import { Planta } from './Planta'
 import { Ingenieria, Proyecto } from './Ingenieria'
 import { esPlanta } from '../motor/industrial'
 import { Oficina } from './Oficina'
-import { Aspira } from './Personas'
+import { Aspira, Iniciales } from './Personas'
 import { Apoyo, Bolsa } from './Bolsa'
 import { cuentasCedis, esApoyo, oficina } from '../motor/corporativo'
 import { nombreOficio } from '../motor/datos'
 
 const { P } = D
-export interface Ctx { g: Estado; cambio: () => void; abrir: (e: Empresa) => void; aviso: (t: string) => void; cerrar: () => void; /** abre un lugar del mapa con el negocio ya elegido */ lote?: (x: number, y: number, tipo: Tipo) => void }
+export interface Ctx { g: Estado; cambio: () => void; abrir: (e: Empresa) => void; aviso: (t: string) => void; cerrar: () => void; /** abre un lugar del mapa con el negocio ya elegido */ lote?: (x: number, y: number, tipo: Tipo) => void; /** abre la ficha de alguien del personal */ ficha?: (q: RH.Empleado | RH.Ejecutivo) => void }
 const signo = (v: number) => (v < -0.5 ? 'mal' : 'bien')
 
 const Lista = ({ r }: { r: { txt: string; ok: boolean }[] }) => <ul className="reqs">{r.map(q => <li key={q.txt} className={q.ok ? 'si' : ''}>{q.txt}</li>)}</ul>
@@ -145,11 +145,11 @@ export function VistaEmpresa({ e, ...c }: Ctx & { e: Empresa }) {
     <h2>{e.nombre}</h2>{donde(g, e) && <p className="nota">{donde(g, e)}{mia && RH.descuidada(g, e.ci) ? '. Sin ti y sin dirección regional vende 12 % menos.' : ''}</p>}
     <p>{mia ? `Mes en curso: ` : `De ${g.co[e.co].nombre}. Mes en curso: `}<b className={signo(M.resultado(e.mes))}>{plata(M.resultado(e.mes))}</b>{ult !== undefined && <> · Mes pasado: <b className={signo(ult)}>{plata(ult)}</b></>}</p>
     {mia && e.mal?.some(x => x.hasta >= g.dia) && <p className="nota">Ahora: {[...new Set(e.mal.filter(x => x.hasta >= g.dia).map(x => x.txt))].join('; ')}.</p>}
-    {mia && e.tipo === 'oficina' && <Oficina g={g} />}
-    {mia && (e.tipo === 'fabrica' || e.tipo === 'cedis' || e.tipo === 'taller' || e.tipo === 'granja') && <Planta key={e.id} g={g} e={e} />}
+    {mia && e.tipo === 'oficina' && <Oficina g={g} ficha={c.ficha} />}
+    {mia && (e.tipo === 'fabrica' || e.tipo === 'cedis' || e.tipo === 'taller' || e.tipo === 'granja') && <Planta key={e.id} g={g} e={e} ficha={c.ficha} />}
     {esApoyo(e) && <Apoyo g={g} e={e} />}
     {mia && e.sup && <p className="nota">Cuenta como {D.SUPER.tiendas} tiendas. Cada pasillo compra, guarda y vende un producto.</p>}
-    {mia && e.tipo === 'tienda' && <Interior key={e.id} g={g} e={e} />}
+    {mia && e.tipo === 'tienda' && <Interior key={e.id} g={g} e={e} ficha={c.ficha} />}
     {!esApoyo(e) && <div className={e.sup ? 'plano super' : 'plano'} ref={plano}>
       {!e.sup && <svg viewBox="0 0 300 300" preserveAspectRatio="none" aria-hidden="true">{ls.map(([a, b]) => <line key={a + '-' + b} x1={(a % 3) * 100 + 50} y1={((a / 3) | 0) * 100 + 50} x2={(b % 3) * 100 + 50} y2={((b / 3) | 0) * 100 + 50} />)}</svg>}
       {e.u.map((v, k) => <Celda key={k} e={e} u={v} k={k} on={i === k} mia={mia} tocar={() => { setI(i === k ? null : k); if (i === null) plano.current?.scrollIntoView({ block: 'start' }) }} />)}
@@ -164,13 +164,15 @@ export function VistaEmpresa({ e, ...c }: Ctx & { e: Empresa }) {
     {mia && !(e.tipo === 'oficina' && g.bolsa?.cotiza) && <div className="pie">{ask ? <><p>Recibes {corta(M.valorVenta(g, e))}{e.rentado ? ' del depósito y el equipo' : ''}, más la mitad del valor de las existencias.{RH.enEmpresa(g, e).length > 0 && <> Pagas <b className="mal">{plata(RH.costoCierre(g, e))}</b> para liquidar a {RH.enEmpresa(g, e).length} personas. Puedes moverlas antes a otra empresa desde Equipo.</>}</p><div className="fila"><button className="peligro" onClick={() => { M.venderEmpresa(g, e); c.cambio(); c.cerrar(); c.aviso(e.rentado ? 'Local entregado.' : 'Empresa vendida.') }}>Sí, {e.rentado ? 'cerrar' : 'vender'}</button><button onClick={() => setAsk(false)}>Cancelar</button></div></> : <button onClick={() => setAsk(true)}>{e.rentado ? 'Cerrar y dejar el local' : 'Vender empresa'}</button>}</div>}
   </>
 }
-function Personal({ g, cambio, aviso, e }: Ctx & { e: Empresa }) {
+function Personal({ g, cambio, aviso, ficha, e }: Ctx & { e: Empresa }) {
+  const [todos, setTodos] = useState(false)
   const q = RH.enEmpresa(g, e), mejor = [...q].sort((a, b) => b.hab - a.hab)[0], n = RH.necesita(g, e), soy = g.rh.dueno === e.id, faltan = n - q.length, valor = M.precioSuelo(g, e.x, e.y), caja = g.co[0].caja
   return <section className="editor">
     <h3>Personal <small>{q.length} {q.length === 1 ? 'persona' : 'personas'}{soy ? ' y tú' : ''}</small></h3>
     {!q.length && !soy ? <p className="mal">Nadie atiende aquí: no {e.tipo === 'tienda' ? 'vende' : esApoyo(e) ? 'trabaja' : 'produce'}.</p> : faltan > 0 ? <p className="mal">{faltan === 1 ? 'Falta 1 persona' : `Faltan ${faltan} personas`} para {e.tipo === 'tienda' ? 'atender a todos los clientes' : esApoyo(e) ? 'que trabaje completo' : 'producir a toda su capacidad'}.</p> : <p>{esApoyo(e) ? 'El personal está completo.' : `El personal alcanza para lo que se ${e.tipo === 'tienda' ? 'vende' : 'produce'}.`}</p>}
     {!esApoyo(e) && !RH.conMando(g, e) && q.length > 0 && <p className="nota">Sin ti y sin supervisor se atiende 12 % peor y sube la merma.</p>}
     {!esApoyo(e) && mejor && !q.some(x => x.oficio === 'encargado') && <button onClick={() => { RH.ascender(g, mejor); cambio(); aviso(`${mejor.nombre} ya supervisa ${e.nombre}.`) }}>Ascender a {mejor.nombre} a {nombreOficio('encargado', e.tipo).toLowerCase()}</button>}
+    {ficha && q.length > 0 && <div className="auxs"><p className="nota">Toca a una persona para ver su ficha.</p><div className="lista">{(todos ? q : q.slice(0, 5)).map(p => <div key={p.id}><button onClick={() => ficha(p)}><span className="fila izq"><Iniciales n={p.nombre} img={p.img} /><span>{p.nombre}<small className="bloque">{nombreOficio(p.oficio, e.tipo)}{RH.ausente(g, p) && ', hoy no vino'}</small></span></span><b>{plata(p.sueldo)}</b></button></div>)}</div>{q.length > 5 && !todos && <button onClick={() => setTodos(true)}>Ver a las {q.length} personas</button>}</div>}
     <Aspirantes g={g} cambio={cambio} aviso={aviso} e={e} />
     <div className="fila">{e.tipo === 'tienda' && !soy && !oficina(g) && <button onClick={() => { g.rh.dueno = e.id; cambio(); aviso(`Ahora atiendes ${e.nombre}.`) }}>Atender yo esta tienda</button>}{e.tipo === 'taller' && !soy && !oficina(g) && <button onClick={() => { g.rh.dueno = e.id; cambio(); aviso(`Ahora trabajas en ${e.nombre}: necesita una persona menos.`) }}>Trabajar yo en este taller</button>}</div>
     {e.tipo === 'tienda' && <><h3>Seguridad</h3>{e.seguro ? <p>Con cámaras y control de inventario pierdes {pct(RH.merma(g, e))} de la venta en merma y robo.</p> : <><p>Se estima que pierdes {pct(RH.merma(g, e))} de la venta en merma, robo y limpieza. Con cámaras, rejas y conteo bajaría a {pct(RH.merma(g, { ...e, seguro: true }))}, por {plata(D.SEGURIDAD.mes * g.pl)} al mes.</p><button disabled={caja < D.SEGURIDAD.costo * g.pl} onClick={() => { if (M.asegurar(g, e)) { cambio(); aviso('Seguridad instalada.') } }}>Instalar por {corta(D.SEGURIDAD.costo * g.pl)}</button></>}</>}

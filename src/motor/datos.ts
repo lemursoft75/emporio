@@ -82,7 +82,7 @@ export const TAMANO = { tiendas: 10, supers: 3, fabricas: 1 }
 /** Centro de distribución: tiendas que surte, descuento por comprar camiones completos, flete que ahorra, y cuánto ayuda a tiendas de otra ciudad. */
 export const CEDIS = { tiendas: 25, precio: 0.08, /** parte del descuento que queda como ganancia; el resto se va en precios más bajos */ queda: 0.65, flete: 0.5, lejos: 0.5, fallas: 0.5 }
 /** Corporativo: personal y cuánto bajan el gasto central, la carga de los mandos y la merma. */
-export const OFICINA = { gente: 3, central: 0.2, carga: 0.12, merma: 0.1 }
+export const OFICINA = { gente: { recepcion: 1, asistente: 1, limpieza: 3, seguridad: 3 }, central: 0.2, carga: 0.12, merma: 0.1 }
 /** Pesos por UDI al empezar la partida (enero de 2025: cerca de 8.4); después sube con la inflación. */
 export const UDI = 8.4
 /** Máximo legal que una emisora simplificada puede colocar en acciones, en UDIS. */
@@ -162,11 +162,12 @@ export const RENTA = 0.004
 export const DEPOSITO = 2
 
 // Personal
-export type Oficio = 'ventas' | 'encargado' | 'obrero' | 'campo' | 'almacen' | 'admin' | 'aux'
+export type Oficio = 'ventas' | 'encargado' | 'obrero' | 'campo' | 'almacen' | 'recepcion' | 'asistente' | 'limpieza' | 'seguridad' | 'aux'
 export const OFICIOS: Record<Oficio, { nombre: string; sueldo: number }> = {
   ventas: { nombre: 'Ventas', sueldo: 11_000 }, encargado: { nombre: 'Supervisión', sueldo: 15_000 },
   obrero: { nombre: 'Producción', sueldo: 12_500 }, campo: { nombre: 'Campo', sueldo: 10_800 },
-  almacen: { nombre: 'Almacén y reparto', sueldo: 12_000 }, admin: { nombre: 'Administración', sueldo: 14_000 },
+  almacen: { nombre: 'Almacén y reparto', sueldo: 12_000 }, recepcion: { nombre: 'Recepción', sueldo: 10_500 },
+  asistente: { nombre: 'Asistente de Dirección', sueldo: 15_000 }, limpieza: { nombre: 'Limpieza', sueldo: 9_000 }, seguridad: { nombre: 'Seguridad', sueldo: 10_500 },
   /** trabaja con una gerencia, no en un local */ aux: { nombre: 'Auxiliar', sueldo: 9_500 },
 }
 /** Seguro social, aguinaldo y demás prestaciones sobre el sueldo. */

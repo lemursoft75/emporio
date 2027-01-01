@@ -13,14 +13,14 @@ import * as E from './estres'
 import { anotar, pesos } from './bitacora'
 
 /** Ocho direcciones centrales, una regional por ciudad (`reg:cancun`), la general (`dg`) y los apoyos que se crean: gerencia (`ger:rh`) y jefatura (`jef:rh`). */
-export type Puesto = 'operaciones' | 'rh' | 'finanzas' | 'produccion' | 'marketing' | 'ti' | 'compras' | 'logistica' | 'control' | 'auditoria' | 'dg' | `reg:${string}` | `ger:${string}` | `jef:${string}`
+export type Puesto = 'operaciones' | 'rh' | 'finanzas' | 'produccion' | 'marketing' | 'ti' | 'compras' | 'logistica' | 'control' | 'auditoria' | 'mantenimiento' | 'dg' | `reg:${string}` | `ger:${string}` | `jef:${string}`
 export interface DatosPuesto { id: Puesto; nombre: string; corto: string; desde: number; base: number; texto: string
   /** también se abre al tener esto */ con?: 'cedis' | 'oficina' | 'planta'; /** vacante no cuesta nada: ayuda, pero no es indispensable */ opcional?: boolean; /** sin jefatura de área */ sinJef?: boolean }
 /** Lo que se lleva de estrés cada mando. */
 export interface Presion { /** resuelve sin preguntarte */ solo?: boolean; /** 0 a 100 */ estres?: number; /** último día en que pidió ayuda */ alerta?: number; /** último aumento */ subida?: number; /** meses seguidos al límite */ agotado?: number; /** reportes en su expediente */ hist?: Reporte[]; /** estudios con los que entró */ edu?: string; /** foto que subió el jugador */ img?: string; /** ya se eligieron su nombre y su foto: no se pueden cambiar */ fijo?: boolean }
 export interface Ejecutivo extends Presion { nombre: string; gen?: 'm' | 'h'; foto: number; hab: number; sueldo: number; desde: number; quejas: number }
 /** Antes de contratar, el jugador puede cambiar `nombre` y poner `img`. */
-export interface Candidato { nombre: string; /** cómo se dibuja, si no basta el nombre */ gen?: 'm' | 'h'; hab: number; pide: number; edu?: string; img?: string; /** retrato elegido, solo mandos */ foto?: number; /** empresa que publicó la vacante */ en?: number }
+export interface Candidato { nombre: string; /** cómo se dibuja, si no basta el nombre */ gen?: 'm' | 'h'; hab: number; pide: number; edu?: string; img?: string; /** retrato elegido, solo mandos */ foto?: number; /** empresa que publicó la vacante */ en?: number; /** puesto al que aspira, en el corporativo */ ofi?: Oficio }
 export interface Empleado extends Presion { id: number; nombre: string; gen?: 'm' | 'h'; oficio: Oficio; emp: number; sueldo: number; hab: number; desde: number
   /** días en que se le levantó un acta */ actas?: number[]; /** conflictos en los que ha participado */ inc?: number
   /** último día que no viene */ ausente?: number; /** hasta cuándo sigue de malas */ tenso?: number; /** día en que se irá sin avisar */ seVa?: number; /** faltantes por descontar de su sueldo */ debe?: number; /** ya aprovechó sus estudios al ascender */ prep?: boolean; /** nombre con el que entró, si se lo cambiaron */ orig?: string
@@ -65,19 +65,22 @@ export const PUESTOS: DatosPuesto[] = [
 ]
 /** Auditoría no tiene dirección propia: es una gerencia que depende de Contraloría. */
 const AUDITORIA: DatosPuesto = { id: 'auditoria', nombre: 'Dirección de Auditoría', corto: 'Auditoría', desde: Infinity, base: 13000, sinJef: true, texto: 'Depende de Contraloría. Hace por ti los arqueos de caja chica, y saber que alguien revisa baja los faltantes.' }
-const definido = (p: Puesto) => (p === 'auditoria' ? AUDITORIA : PUESTOS.find(q => q.id === p))
+/** Solo existe como gerencia y depende de Finanzas. */
+const MANTENIMIENTO: DatosPuesto = { id: 'mantenimiento', nombre: 'Dirección de Mantenimiento', corto: 'Mantenimiento', desde: Infinity, base: 13000, sinJef: true, texto: 'Depende de Finanzas. Cuida el equipo de todos tus negocios, que se descompone menos, y coordina la limpieza y la seguridad del corporativo.' }
+const definido = (p: Puesto) => (p === 'auditoria' ? AUDITORIA : p === 'mantenimiento' ? MANTENIMIENTO : PUESTOS.find(q => q.id === p))
 /** Departamento al que pertenece un puesto. */
 export const base = (p: Puesto) => (p.startsWith('ger:') || p.startsWith('jef:') ? p.slice(4) : p) as Puesto
 export const nivel = (p: Puesto) => (p.startsWith('ger:') ? 1 : p.startsWith('jef:') ? 2 : 0)
 /** Gerencia y jefatura del mismo departamento. */
 export const apoyos = (p: Puesto): Puesto[] => (base(p) === 'dg' ? [] : definido(base(p))?.sinJef ? [`ger:${base(p)}`] : [`ger:${base(p)}`, `jef:${base(p)}`])
 /** Puestos que se pueden crear debajo de este. */
-export const debajo = (p: Puesto): Puesto[] => [...(nivel(p) ? [] : apoyos(p)), ...(p === 'control' || p === 'ger:control' ? ['ger:auditoria' as const] : [])]
+export const debajo = (p: Puesto): Puesto[] => [...(nivel(p) ? [] : apoyos(p)), ...(p === 'control' || p === 'ger:control' ? ['ger:auditoria' as const] : p === 'finanzas' || p === 'ger:finanzas' ? ['ger:mantenimiento' as const] : [])]
 /** Hay alguien, del nivel que sea, a cargo del departamento. */
 export const cubierto = (g: Estado, p: Puesto) => !!g.rh.ej[base(p)] || apoyos(p).some(q => g.rh.ej[q])
 const plaza = (p: Puesto) => (base(p).startsWith('reg:') ? ciudadId(base(p).slice(4)) : null)
 export const datosPuesto = (p: Puesto): DatosPuesto => {
   if (p === 'dg') return { id: p, nombre: 'Dirección General', corto: 'General', desde: 0, base: 26000, texto: 'Lleva la estrategia contigo: se le pueden delegar demandas e inversiones, y te quita dos tercios de la carga. Lo operativo es de supervisores y jefaturas.' }
+  if (p === 'ger:mantenimiento') return { ...MANTENIMIENTO, id: p, desde: 0, nombre: 'Gerencia de Mantenimiento' }
   if (p === 'ger:auditoria') return { ...AUDITORIA, id: p, desde: 0, nombre: 'Gerencia de Auditoría' }
   if (nivel(p)) { const d = datosPuesto(base(p)), n = nivel(p); return { ...d, id: p, desde: 0, nombre: d.nombre.replace(/^Dirección/, n === 1 ? 'Gerencia' : 'Jefatura'), texto: `${n === 1 ? 'Reparte el trabajo de la dirección y ve lo estratégico' : 'Le puedes delegar los problemas operativos del área'}. Si no hay nadie arriba, cubre ${n === 1 ? 'poco más de la mitad' : 'una tercera parte'} de lo que haría la dirección.` } }
   const c = plaza(p); if (!c) return definido(p)!
@@ -101,7 +104,7 @@ export const abreCon = (d: DatosPuesto) => [Number.isFinite(d.desde) && `${d.des
 export const pendientes = (g: Estado) => { const n = mias(g).length; return g.rh.abiertos.filter(p => { const d = definido(p); return !cubierto(g, p) && (!d || (!d.opcional && n >= d.desde)) }) }
 export const vacantes = (g: Estado) => pendientes(g).filter(p => !plaza(p))
 /** Quién ve cada negocio, en orden: si no hay nadie en el área propia, lo toma Operaciones. */
-export const areas = (e: { tipo: D.Tipo }): Puesto[] => (e.tipo === 'tienda' || e.tipo === 'oficina' ? ['operaciones'] : e.tipo === 'cedis' ? ['logistica', 'operaciones'] : ['produccion', 'operaciones'])
+export const areas = (e: { tipo: D.Tipo }): Puesto[] => (e.tipo === 'tienda' ? ['operaciones'] : e.tipo === 'oficina' ? ['mantenimiento', 'finanzas'] : e.tipo === 'cedis' ? ['logistica', 'operaciones'] : ['produccion', 'operaciones'])
 /** Comercial y Operaciones son un solo departamento. Quien venía de Comercial toma el puesto equivalente o el libre más cercano, con el mismo sueldo. */
 export function unirComercial(g: Estado) {
   const r = g.rh, son = (p: string) => p.endsWith('comercial'), todos = [...Object.keys(r.ej), ...r.abiertos, ...r.creados, ...Object.keys(r.cand), ...Object.keys(r.aux ?? {})]; if (!todos.some(son)) return
@@ -134,7 +137,7 @@ export const miPlaza = (g: Estado) => g.emp.find(e => e.id === g.rh.dueno)?.ci ?
 /** Una ciudad sin ti y sin dirección regional se descuida. */
 export const descuidada = (g: Estado, ci: string) => miPlaza(g) !== ci && !cubierto(g, `reg:${ci}`)
 /** Habilidad con la que se dirige un departamento, de 0 a 1: cuenta quien más aporte y qué tan agotado esté. */
-export const alMando = (g: Estado, p: Puesto) => { const v = (q: Puesto, k: number) => { const e = g.rh.ej[q]; return e ? (e.hab / 100) * k * E.lucidez(e) : 0 }; return Math.max(v(p, 1), v(`ger:${p}`, (p === 'auditoria' ? 0.9 : 0.55) + 0.02 * ayuda(g, `ger:${p}`)), v(`jef:${p}`, 0.35)) }
+export const alMando = (g: Estado, p: Puesto) => { const v = (q: Puesto, k: number) => { const e = g.rh.ej[q]; return e ? (e.hab / 100) * k * E.lucidez(e) : 0 }; return Math.max(v(p, 1), v(`ger:${p}`, (p === 'auditoria' || p === 'mantenimiento' ? 0.9 : 0.55) + 0.02 * ayuda(g, `ger:${p}`)), v(`jef:${p}`, 0.35)) }
 const regional = (g: Estado, ci: string) => (cubierto(g, `reg:${ci}`) ? 0.97 + 0.08 * alMando(g, `reg:${ci}`) : 0)
 const atencion = (g: Estado, ci: string) => (descuidada(g, ci) ? 0.88 : Math.max(miPlaza(g) === ci ? 1 : 0, regional(g, ci)))
 
@@ -152,7 +155,11 @@ export function efectos(g: Estado, co: number) {
 }
 
 // ---------- Personal ----------
-export const oficioDe = (e: Empresa): Oficio => (e.tipo === 'tienda' ? 'ventas' : e.tipo === 'fabrica' || e.tipo === 'taller' ? 'obrero' : e.tipo === 'cedis' ? 'almacen' : e.tipo === 'oficina' ? 'admin' : 'campo')
+export const oficioDe = (e: Empresa): Oficio => (e.tipo === 'tienda' ? 'ventas' : e.tipo === 'fabrica' || e.tipo === 'taller' ? 'obrero' : e.tipo === 'cedis' ? 'almacen' : e.tipo === 'oficina' ? 'limpieza' : 'campo')
+/** Lugares vacíos del corporativo, primero los que solo ocupa una persona. */
+export const huecos = (g: Estado, e: Empresa) => (Object.entries(D.OFICINA.gente) as [Oficio, number][]).flatMap(([o, n]) => Array<Oficio>(Math.max(0, n - enEmpresa(g, e).filter(q => q.oficio === o).length)).fill(o))
+/** Puesto que toma quien entra hoy. */
+export const entraDe = (g: Estado, e: Empresa): Oficio => (e.tipo === 'oficina' && huecos(g, e)[0]) || oficioDe(e)
 export const enEmpresa = (g: Estado, e: Empresa) => g.rh.gente.filter(q => q.emp === e.id)
 export const sueldoOficio = (g: Estado, o: Oficio, ci: string) => D.OFICIOS[o].sueldo * g.pl * ciudadId(ci).salarios
 const ciDe = (g: Estado, q: Empleado) => g.emp.find(e => e.id === q.emp)?.ci ?? g.sede
@@ -245,20 +252,23 @@ function aspirante(g: Estado, o: Oficio, ci: string, suerte: (g: Estado) => numb
 export function publicar(g: Estado, e: Empresa, n = 1) {
   const k = costoVacante(g) * n; if (g.co[0].caja < k) return false
   gasto(g, k); const otros = (g.rh.aspira ?? []).filter(a => a.en !== e.id && mias(g).some(f => f.id === a.en))
-  g.rh.aspira = [...Array.from({ length: n + 2 }, () => ({ ...aspirante(g, oficioDe(e), e.ci), en: e.id })), ...otros]; return true
+  g.rh.aspira = [...Array.from({ length: n + 2 }, (_, i) => { const l = huecos(g, e).slice(0, n), ofi = e.tipo === 'oficina' ? l[i % l.length] ?? oficioDe(e) : undefined; return { ...aspirante(g, ofi ?? oficioDe(e), e.ci), en: e.id, ...(ofi ? { ofi } : {}) } }), ...otros]; return true
 }
 export const aspirantes = (g: Estado, e: Empresa) => (g.rh.aspira ?? []).filter(a => a.en === e.id)
 const persona = (g: Estado, a: Aspirante, oficio: Oficio, emp: number, fijo: boolean): Empleado => ({ id: g.rh.sig++, nombre: a.nombre, oficio, emp, sueldo: a.pide, hab: a.hab, desde: g.dia, edu: a.edu, ...(a.gen ? { gen: a.gen } : {}), ...(a.img ? { img: a.img } : {}), ...(fijo ? { fijo } : {}) })
-function alta(g: Estado, e: Empresa, a: Aspirante, fijo = false) { gasto(g, costoAlta(g)); g.rh.gente.push(persona(g, a, oficioDe(e), e.id, fijo)) }
+function alta(g: Estado, e: Empresa, a: Aspirante, fijo = false) { gasto(g, costoAlta(g)); g.rh.gente.push(persona(g, a, a.ofi ?? entraDe(g, e), e.id, fijo)) }
 const altas = (g: Estado, k: number) => anotar(g, 'Personal', 'alta', k, (_, t) => `Contratación de ${t === 1 ? '1 persona' : `${t} personas`}`)
 export function contratarAspirante(g: Estado, e: Empresa, i: number) {
   const a = g.rh.aspira?.[i]; if (!a || g.co[0].caja < costoAlta(g)) return false
-  alta(g, e, a, true); g.rh.aspira!.splice(i, 1); altas(g, 1); return true
+  alta(g, e, a, true); g.rh.aspira!.splice(i, 1); altas(g, 1)
+  // En el corporativo, al llenarse un puesto se retiran los demás que lo pedían.
+  if (a.ofi && !huecos(g, e).includes(a.ofi)) g.rh.aspira = g.rh.aspira!.filter(x => x.en !== e.id || x.ofi !== a.ofi)
+  return true
 }
 /** Contrata a varias personas sin entrevistar. `solo`: lo hizo la reposición automática. */
 export function contratarVarios(g: Estado, e: Empresa, n: number, solo = false) {
   let k = 0; const c = costoVacante(g) + costoAlta(g)
-  while (k < n && g.co[0].caja >= c) { gasto(g, costoVacante(g)); alta(g, e, aspirante(g, oficioDe(e), e.ci)); k++ }
+  while (k < n && g.co[0].caja >= c) { gasto(g, costoVacante(g)); alta(g, e, aspirante(g, entraDe(g, e), e.ci)); k++ }
   if (k && !solo) altas(g, k)
   return k
 }
@@ -277,10 +287,20 @@ export function fijar(g: Estado, q: Empleado | Ejecutivo | Dueno, x: { nombre: s
 export const ocupados = (g: Estado, yo?: Ejecutivo | Dueno) => [g.rh.dir, ...ejes(g)].filter(o => o !== yo && o.foto >= 0).map(o => o.foto)
 /** En el corporativo no hay supervisores: ahí mandan las jefaturas, gerencias y direcciones. */
 export const supervisable = (e: { tipo: D.Tipo }) => e.tipo !== 'oficina'
-/** Cambia a alguien de negocio. Quien supervisaba entra a la oficina como administrativo, con el mismo sueldo. */
-export function trasladar(q: Empleado, e: Empresa) { q.emp = e.id; if (q.oficio !== 'encargado' || !supervisable(e)) { q.oficio = oficioDe(e); delete q.estres } }
+/** Cambia a alguien de negocio. En la oficina toma el primer puesto libre, con el mismo sueldo. */
+export function trasladar(g: Estado, q: Empleado, e: Empresa) { if (q.emp === e.id && q.oficio !== 'encargado') return; const o = entraDe(g, e); q.emp = e.id; if (q.oficio !== 'encargado' || !supervisable(e)) { q.oficio = o; delete q.estres } }
 /** Partidas anteriores: había supervisores en el corporativo. */
-export function sinSupervisorEnOficina(g: Estado) { for (const e of mias(g)) if (!supervisable(e)) for (const q of enEmpresa(g, e)) if (q.oficio === 'encargado') trasladar(q, e) }
+export function sinSupervisorEnOficina(g: Estado) { for (const e of mias(g)) if (!supervisable(e)) for (const q of enEmpresa(g, e)) if (q.oficio === 'encargado') trasladar(g, q, e) }
+/** Partidas anteriores: «Administración» se reparte entre asistente, recepción y auxiliares de Mantenimiento, y el corporativo estrena limpieza y seguridad. */
+export function ordenarOficina(g: Estado) {
+  const e = mias(g).find(x => x.tipo === 'oficina'), l = e ? enEmpresa(g, e).filter(q => (q.oficio as string) === 'admin' || q.oficio === 'encargado') : []; if (!e || !l.some(q => (q.oficio as string) === 'admin')) return
+  const [a, b, ...resto] = l.sort((x, y) => y.hab - x.hab), m: Puesto = 'ger:mantenimiento'; a.oficio = 'asistente'; if (b) b.oficio = 'recepcion'; for (const q of l) delete q.estres
+  if (!disponible(g, m)) { g.rh.creados.push(m); buscar(g, m) }
+  for (const q of resto) if (auxDe(g, m).length < AUX_MAX) { g.rh.gente.splice(g.rh.gente.indexOf(q), 1); q.oficio = 'aux'; q.emp = -1; (g.rh.aux ??= {})[m] = [...auxDe(g, m), q] } else q.oficio = 'limpieza'
+  for (const o of huecos(g, e)) if (o === 'limpieza' || o === 'seguridad') g.rh.gente.push(persona(g, aspirante(g, o, e.ci, dado), o, e.id, false))
+  g.rh.aspira = (g.rh.aspira ?? []).filter(x => x.en !== e.id)
+  avisar(g, `${e.nombre} se reorganizó: ${a.nombre} es asistente de Dirección${b ? ` y ${b.nombre} está en recepción` : ''}. ${resto.length ? 'Los demás son auxiliares de Mantenimiento. ' : ''}Entraron limpieza y seguridad. Falta contratar la Gerencia de Mantenimiento en Equipo.`, 'info')
+}
 export function ascender(g: Estado, q: Empleado) {
   const e = g.emp.find(x => x.id === q.emp); if (e && !supervisable(e)) return
   if (!q.prep) { q.prep = true; q.hab = Math.min(90, q.hab + efecto(perfil(g, q).educacion).asc) }

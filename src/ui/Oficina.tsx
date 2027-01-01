@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { oficina } from '../motor/corporativo'
+import { OFICIOS } from '../motor/datos'
 import { de } from '../motor/estres'
 import type { Estado } from '../motor/motor'
 import * as R from '../motor/rh'
@@ -7,7 +8,7 @@ import type { Puesto } from '../motor/rh'
 import { Escenario, type Persona } from './Escenario'
 import { sexo, tu } from './Interior'
 import { rotular } from './rotulo'
-import { ADMINS, DESPACHOS, DIRECCION, DUENO_GER, GERENCIAS, GERENTE1, PRESIDENCIA, SILLAS } from './lugares'
+import { ASISTENTE, DESPACHOS, DIRECCION, DUENO_GER, GERENCIAS, GERENTE1, PRESIDENCIA, RECEPCION, SILLAS } from './lugares'
 
 /** En la oficina quepan a la vista. Los demás se cuentan abajo. */
 const PASEAN = 5
@@ -18,11 +19,16 @@ export function reparteOficina(g: Estado, piso: 'direccion' | 'gerencias') {
   const estas = !!oficina(g) || !g.emp.some(e => e.id === g.rh.dueno)
   const di = (id: string, nombre: string, t: string) => { quien[id] = t; return nombre }
   const mando = (p: Puesto) => { const e = g.rh.ej[p]!; return { e, s: sexo(e), nombre: di(p, e.nombre, `${R.datosPuesto(p).nombre}. Habilidad ${e.hab} de 100, estrés ${Math.round(de(e))} %.`) } }
+  const o = oficina(g), a = o ? R.enEmpresa(g, o).filter(q => !R.ausente(g, q)) : []
+  // Uno de cada tres de limpieza y de seguridad cuida el piso de gerencias.
+  const arriba = (l: R.Empleado[], q: R.Empleado) => pisos(g).length > 1 && (q.oficio === 'limpieza' || q.oficio === 'seguridad') && l.filter(x => x.oficio === q.oficio).indexOf(q) % 3 === 2
+  const servicio = (l: R.Empleado[]) => { for (const q of l) { const s = sexo(q), id = `a${q.id}`, en = q.oficio === 'recepcion' ? RECEPCION : q.oficio === 'asistente' ? ASISTENTE : undefined
+      const nombre = di(id, q.nombre, `${OFICIOS[q.oficio].nombre}. Habilidad ${Math.round(q.hab)} de 100.`)
+      gente.push(en && !gente.some(x => x.en === en) ? { id, papel: 'quieto', mira: 1, en, img: s + 'auxs', sentado: true, nombre } : q.oficio === 'seguridad' ? { id, papel: 'vigila', mira: -1, img: s + 'sguardia', nombre } : q.oficio === 'limpieza' ? { id, papel: 'barre', mira: 1, img: s + 'barre', nombre } : { id, papel: 'pasea', mira: 1, img: s + 'aux1', nombre }) } }
   if (piso === 'direccion') {
     const l = ps.filter(p => !R.nivel(p)).sort((a, b) => +(b === 'dg') - +(a === 'dg'))
     l.forEach((p, i) => { const { s, nombre } = mando(p), k = (i % 3) + 1, d = DESPACHOS[i]; gente.push({ id: p, papel: d ? 'dirige' : 'pasea', mira: k === 3 ? 1 : 1, en: d?.en, lado: d?.lado, img: `${s}dir${k}`, atras: `${s}dir${k}b`, silla: d && `${s}dirs${k}`, nombre }) })
-    const o = oficina(g), a = o ? R.enEmpresa(g, o).filter(q => !R.ausente(g, q)) : []
-    a.slice(0, ADMINS.length).forEach((q, i) => gente.push({ id: `a${q.id}`, papel: 'quieto', mira: 1, en: ADMINS[i], img: sexo(q) + 'auxs', sentado: true, nombre: di(`a${q.id}`, q.nombre, `Administración. Habilidad ${Math.round(q.hab)} de 100.`) })); fuera = Math.max(0, a.length - ADMINS.length)
+    servicio(a.filter(q => !arriba(a, q)))
     if (estas) gente.push(tu(g, PRESIDENCIA))
   } else {
     const l = ps.filter(p => R.nivel(p)).sort((a, b) => R.nivel(a) - R.nivel(b)), papeles = ['quieto', 'g2', 'g3', 'g4']
@@ -30,6 +36,7 @@ export function reparteOficina(g: Estado, piso: 'direccion' | 'gerencias') {
     const aux = (Object.keys(g.rh.aux ?? {}) as Puesto[]).flatMap(p => R.auxDe(g, p).map((q, i) => ({ q, p, id: `x${p}${i}` }))).filter(x => !R.ausente(g, x.q)).sort((a, b) => a.id.slice(-1).localeCompare(b.id.slice(-1)))
     aux.forEach(({ q, p, id }, i) => { const s = sexo(q), k = i - SILLAS.length; if (k >= PASEAN) return void fuera++; const nombre = di(id, q.nombre, `Auxiliar de la ${R.datosPuesto(p).nombre}. Habilidad ${Math.round(q.hab)} de 100.`)
       gente.push(k < 0 ? { id, papel: 'quieto', mira: 1, en: SILLAS[(i * 3) % SILLAS.length], img: s + 'auxs', sentado: true, nombre } : { id, papel: 'pasea', mira: 1, img: `${s}aux${(k % 2) + 1}`, nombre }) })
+    servicio(a.filter(q => arriba(a, q)))
     if (estas && !pisos(g).includes('direccion')) gente.push(tu(g, DUENO_GER))
   }
   return { gente, quien, fuera }

@@ -36,7 +36,7 @@ function trabajo(g: Estado, p: Puesto) {
   const suave = (v: number) => (v > 60 ? 60 + (v - 60) * 0.55 : v)
   if (b === 'dg') return cargaDueno(g) * 0.9
   if (b.startsWith('reg:')) return suave(10 + 6 * es.filter(e => e.ci === b.slice(4)).length)
-  return suave(({ operaciones: 10 + 4.6 * t + 7 * (n - t) - (R.cubierto(g, 'produccion') ? 5 * f : 0), produccion: 10 + 7 * f, marketing: 10 + 1.6 * t, ti: 10 + 1.4 * n, auditoria: 10 + 1.6 * n, rh: 10 + 0.8 * g.rh.gente.length, finanzas: 12 + 2.2 * n, compras: 10 + 2.6 * t, logistica: 10 + 2.2 * n, control: 10 + 2 * n } as Record<string, number>)[b] ?? 20)
+  return suave(({ operaciones: 10 + 4.6 * t + 7 * (n - t) - (R.cubierto(g, 'produccion') ? 5 * f : 0), produccion: 10 + 7 * f, marketing: 10 + 1.6 * t, ti: 10 + 1.4 * n, auditoria: 10 + 1.6 * n, mantenimiento: 10 + 2.2 * n, rh: 10 + 0.8 * g.rh.gente.length, finanzas: 12 + 2.2 * n, compras: 10 + 2.6 * t, logistica: 10 + 2.2 * n, control: 10 + 2 * n } as Record<string, number>)[b] ?? 20)
 }
 const niveles = (g: Estado, p: Puesto) => [R.base(p), ...R.apoyos(p)].filter(q => g.rh.ej[q]).length
 /** Parte de su trabajo que le quita cada auxiliar. */

@@ -4,6 +4,7 @@ import f2 from '../retratos/2.jpg'
 import f3 from '../retratos/3.jpg'
 import f4 from '../retratos/4.jpg'
 import f5 from '../retratos/5.jpg'
+import { OFICIOS } from '../motor/datos'
 import { efecto } from '../motor/perfil'
 import * as R from '../motor/rh'
 import type { Candidato, Dueno, Ejecutivo, Empleado } from '../motor/rh'
@@ -70,7 +71,7 @@ export function Aspira({ g, q, id, dir, no, cambio, contratar }: { g: Estado; q:
   const [abre, setAbre] = useState(false), [orig] = useState(q.nombre), [t, setT] = useState(q.nombre)
   const pon = (img?: string) => { const antes = { img: q.img, foto: q.foto }; q.img = img; delete q.foto; if (img && !guardar(g)) { Object.assign(q, antes); guardar(g); cambio(); return LLENO } cambio() }
   return <div className="aspira"><Iniciales n={q.nombre} x={q} />
-    <div><b>{q.nombre}</b><small>Habilidad {q.hab} · {dir ? '' : 'pide '}{plata(q.pide)} al mes</small><i className="barra ancha"><i style={{ width: q.hab + '%' }} /></i>{q.edu && <small><b>{q.edu}.</b> {ventaja(q.edu, dir)}</small>}</div>
+    <div><b>{q.nombre}</b>{q.ofi && <small><b>{OFICIOS[q.ofi].nombre}</b></small>}<small>Habilidad {q.hab} · {dir ? '' : 'pide '}{plata(q.pide)} al mes</small><i className="barra ancha"><i style={{ width: q.hab + '%' }} /></i>{q.edu && <small><b>{q.edu}.</b> {ventaja(q.edu, dir)}</small>}</div>
     <button disabled={no} onClick={contratar}>Contratar</button>
     <button className="retoca" aria-expanded={abre} onClick={() => setAbre(!abre)}>{abre ? 'Listo' : 'Cambiar nombre o foto'}</button>
     {abre && <div className="cambia"><label className="et" htmlFor={id}>Nombre</label><input id={id} className="campo borde" maxLength={dir ? 26 : 40} autoComplete="off" placeholder={orig} value={t} onChange={e => { setT(e.target.value); q.gen ??= R.esMujer({ nombre: orig }) ? 'm' : 'h'; q.nombre = e.target.value.trim().replace(/\s+/g, ' ') || orig; cambio() }} />

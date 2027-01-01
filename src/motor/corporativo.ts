@@ -5,10 +5,12 @@ import * as R from './rh'
 
 const mias = (g: Estado, t: D.Tipo) => g.emp.filter(e => e.co === 0 && e.tipo === t)
 export const oficina = (g: Estado) => g.emp.find(e => e.co === 0 && e.tipo === 'oficina')
+/** Recepción, asistente, limpieza y seguridad. */
+export const GENTE_OFICINA = Object.values(D.OFICINA.gente).reduce((a, n) => a + n, 0)
 export const esApoyo = (e: { tipo: D.Tipo }) => e.tipo === 'cedis' || e.tipo === 'oficina'
 /** Personal: el corporativo es fijo; el centro crece con las tiendas que surte. */
 export const gente = (g: Estado, t: D.Tipo) => {
-  if (t === 'oficina') return D.OFICINA.gente
+  if (t === 'oficina') return GENTE_OFICINA
   const n = cuantas(g, 0) / Math.max(1, mias(g, 'cedis').length); return 3 + Math.ceil(Math.min(D.CEDIS.tiendas, n) / 5)
 }
 /** De 0 a 1: qué parte del surtido de esa tienda pasa por tus centros. En otra ciudad ayuda menos. */

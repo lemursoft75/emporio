@@ -14,7 +14,7 @@ export type TipoCaso = 'pleito' | 'insubordinacion' | 'retardo' | 'falta' | 'aba
 export interface Caso {
   id: number; tipo: TipoCaso; emp: number; /** empleado principal */ a: number; b?: number; dia: number
   txt: string; /** la persona tenía una razón válida */ justo: boolean
-  /** de quien se fue sin avisar */ nombre?: string; encargado?: boolean; sueldo?: number
+  /** de quien se fue sin avisar */ nombre?: string; encargado?: boolean; sueldo?: number; ofi?: R.Empleado['oficio']
   /** ya se le mostró al dueño */ visto?: boolean; /** se puede delegar: no le pesa al dueño hasta que lo toma */ libre?: boolean
   /** relación comprobada, no solo un rumor */ evid?: boolean; /** directivo que forma parte de la relación */ pu?: Puesto
   /** es entre auxiliares: la gerencia donde trabajan */ ger?: Puesto; /** clase de problema con proveedor o equipo */ sub?: string; /** producto */ p?: string; /** pesos en juego */ monto?: number; /** ya falló la reparación barata */ fallo?: boolean
@@ -44,6 +44,7 @@ type Motivo = [string, boolean]
 const PLEITO = { ventas: ['por los turnos del fin de semana', 'por quién acomoda la mercancía', 'por un comentario en el grupo de WhatsApp', 'porque uno siente que hace el trabajo del otro', 'frente a los clientes, por un cobro mal hecho'], otros: ['por quién dejó sucia el área de trabajo', 'por el turno de la noche', 'por una herramienta que no aparece', 'porque uno siente que hace el trabajo del otro', 'por quién descarga el camión'], oficina: ['por quién entrega el reporte del mes', 'porque uno siente que hace el trabajo del otro', 'por el aire acondicionado', 'por un archivo que alguien borró', 'por un comentario en el grupo de WhatsApp'] }
 const INSUB: Motivo[] = [['se negó a hacer el inventario y contestó de mal modo', false], ['sigue usando el celular aunque ya se le pidió que no', false], ['se fue antes de terminar su turno, aunque se le pidió quedarse', false], ['se negó a trabajar horas extra porque las anteriores no se le pagaron', true], ['se negó a cargar bultos pesados porque trae lastimada la espalda', true]]
 const INSUB_OFI: Motivo[] = [['se negó a rehacer un reporte y contestó de mal modo', false], ['sigue usando el celular aunque ya se le pidió que no', false], ['se fue antes de terminar el cierre del mes, aunque se le pidió quedarse', false], ['se negó a quedarse más tarde porque las horas extra anteriores no se le pagaron', true], ['se negó a firmar un documento que traía datos equivocados', true]]
+const INSUB_SERV: Motivo[] = [['dejó su lugar sin avisar y contestó de mal modo', false], ['sigue usando el celular aunque ya se le pidió que no', false], ['se fue antes de que llegara su relevo', false], ['se negó a doblar turno porque el anterior no se le pagó', true], ['se negó a usar material sin guantes ni protección', true]]
 const RETARDO: Motivo[] = [['lleva una semana llegando media hora tarde. Dice que es el tráfico', false], ['llegó tarde cuatro veces este mes y no da explicación', false], ['llega tarde los lunes, casi siempre con desvelo', false], ['llega tarde desde que lleva a su mamá a sus terapias', true], ['llega tarde porque cambiaron la ruta de su camión', true]]
 const FALTA: Motivo[] = [['no llegó hoy y no contesta el teléfono', false], ['faltó hoy. Alguien del equipo vio fotos suyas en la playa', false], ['volvió a faltar después del día de quincena', false], ['no llegó hoy: su hijo amaneció con fiebre y avisó tarde', true], ['no llegó hoy: está en urgencias del Seguro Social', true]]
 
@@ -72,8 +73,10 @@ export function delegados(g: Estado, c: Caso): Jefe[] {
   const e = empresaDe(g, c); if (!e) return []
   const de = (q: Puesto): Jefe[] => { const j = g.rh.ej[q]; return j && q !== c.pu ? [{ nombre: j.nombre, cargo: R.datosPuesto(q).nombre, hab: j.hab, quien: j }] : [] }
   const suyas = R.areas(e), reg = `reg:${e.ci}` as Puesto
-  if (estrategico(g, c)) return (c.tipo === 'equipo' ? [...suyas, reg, 'dg' as const] : (['rh', 'dg'] as Puesto[])).flatMap(p => (p === 'dg' ? de(p) : [...de(`ger:${p}` as Puesto), ...de(p)]))
+  if (estrategico(g, c)) return (c.tipo === 'equipo' ? ['mantenimiento' as const, ...suyas, reg, 'dg' as const] : (['rh', 'dg'] as Puesto[])).flatMap(p => (p === 'dg' ? de(p) : [...de(`ger:${p}` as Puesto), ...de(p)]))
   const ger = gerDe(g, c); if (ger) return ([ger, `jef:${R.base(ger)}`, 'jef:rh'] as Puesto[]).flatMap(de)
+  // En el corporativo, recepción y asistente dependen de la Dirección General; limpieza y seguridad, de Mantenimiento.
+  if (e.tipo === 'oficina') { const o = persona(g, c.a)?.oficio ?? c.ofi; return ([...(o === 'recepcion' || o === 'asistente' ? ['dg'] : ['ger:mantenimiento', 'jef:finanzas']), 'jef:rh'] as Puesto[]).flatMap(de) }
   const jef = (ps: Puesto[]) => [...new Set(ps)].flatMap(p => de(`jef:${p}` as Puesto)), enc = (menos = 0): Jefe[] => R.enEmpresa(g, e).filter(q => q.oficio === 'encargado' && q.id !== c.a && q.id !== c.b && !R.ausente(g, q)).map(q => ({ nombre: q.nombre, cargo: `supervisor de ${e.nombre}`, hab: Math.max(10, q.hab - menos), quien: q }))
   if (c.tipo === 'cliente') return [...enc(), ...jef(['operaciones', reg])]
   if (c.tipo === 'equipo') return [...jef(suyas), ...enc()]
@@ -282,7 +285,7 @@ export function dia(g: Estado) {
   for (const q of [...r.gente, ...R.auxiliares(g)]) {
     if (persona(g, q.id) !== q) continue
     const ger = q.oficio === 'aux' ? R.gerenciaDe(g, q) : undefined, e = ger ? gerencia(g, ger) : g.emp.find(x => x.id === q.emp)!
-    if (q.seVa && q.seVa <= g.dia) { const k = { nombre: q.nombre, encargado: q.oficio === 'encargado', sueldo: q.sueldo }; R.salir(g, q, 'abandono'); nuevo(g, { tipo: 'abandono', emp: e.id, ...(ger ? { ger } : {}), a: q.id, justo: false, txt: `${q.nombre}${ger ? `, auxiliar de la ${e.nombre}, dejó de venir` : ` dejó de venir a ${e.nombre}`} y mandó un mensaje: ya no regresa. Le pagaste lo que se le debía.`, ...k }); continue }
+    if (q.seVa && q.seVa <= g.dia) { const k = { nombre: q.nombre, encargado: q.oficio === 'encargado', sueldo: q.sueldo, ofi: q.oficio }; R.salir(g, q, 'abandono'); nuevo(g, { tipo: 'abandono', emp: e.id, ...(ger ? { ger } : {}), a: q.id, justo: false, txt: `${q.nombre}${ger ? `, auxiliar de la ${e.nombre}, dejó de venir` : ` dejó de venir a ${e.nombre}`} y mandó un mensaje: ya no regresa. Le pagaste lo que se le debía.`, ...k }); continue }
     if (R.ausente(g, q) || r.casos.some(c => c.a === q.id || c.b === q.id)) continue
     const m = q.amor ? (q.amor.dia <= g.dia ? L.pendiente(g, q, e) : null) : R.dado(g) < ROMANCE / 30 ? L.crear(g, e, q) : null
     if (m) { if ((r.casos.length >= 2 || g.dia - r.ultimoCaso < RESPIRO) && !responsable(g, { ...m, id: 0, dia: 0 })) { if (m.evid) q.amor = { b: m.b, pu: m.pu, nombre: m.nombre, dia: g.dia + 5 } } else nuevo(g, m); continue }
@@ -300,7 +303,7 @@ function delPersonal(g: Estado, e: Sitio, q: Empleado, tipo: keyof typeof TASA):
   const otros = tipo === 'pleito' ? equipo(g, e).filter(x => x !== q && !R.ausente(g, x) && !g.rh.casos.some(c => c.a === x.id || c.b === x.id)) : []
   if (tipo === 'pleito' && !otros.length) return null
   const b = tipo === 'pleito' ? elige(g, otros) : undefined
-  const [txt, justo] = b ? [`${q.nombre} y ${b.nombre} discutieron en ${e.ger ? 'la ' : ''}${e.nombre} ${elige(g, e.ger ? PLEITO.oficina : e.tipo === 'tienda' ? PLEITO.ventas : PLEITO.otros)}.`, false] as Motivo : (([m, j]) => [`${q.nombre}, ${e.ger ? 'auxiliar de la' : 'de'} ${e.nombre}, ${m}.`, j] as Motivo)(elige(g, tipo === 'insubordinacion' ? (e.ger ? INSUB_OFI : INSUB) : tipo === 'retardo' ? RETARDO : FALTA))
+  const [txt, justo] = b ? [`${q.nombre} y ${b.nombre} discutieron en ${e.ger ? 'la ' : ''}${e.nombre} ${elige(g, e.ger ? PLEITO.oficina : e.tipo === 'tienda' ? PLEITO.ventas : PLEITO.otros)}.`, false] as Motivo : (([m, j]) => [`${q.nombre}, ${e.ger ? 'auxiliar de la' : 'de'} ${e.nombre}, ${m}.`, j] as Motivo)(elige(g, tipo === 'insubordinacion' ? (e.ger || q.oficio === 'asistente' ? INSUB_OFI : e.tipo === 'oficina' ? INSUB_SERV : INSUB) : tipo === 'retardo' ? RETARDO : FALTA))
   return { tipo, emp: e.id, ...(e.ger ? { ger: e.ger } : {}), a: q.id, ...(b ? { b: b.id } : {}), txt, justo }
 }
 const alta = (g: Estado, e: Empresa) => { const t = ciudadId(e.ci).temporada, m = Math.floor(g.dia / 30) % 12; return (t[m] * 12) / t.reduce((a, b) => a + b, 0) > 1.08 }
@@ -310,7 +313,7 @@ function externos(g: Estado) {
   const r = g.rh
   for (const e of mias(g)) {
     const t = TASA_EXT[e.tipo === 'tienda' ? 'tienda' : 'otra'], corto = e.tipo === 'tienda' && R.enEmpresa(g, e).length < R.necesita(g, e)
-    const tasa = { proveedor: t.proveedor, equipo: t.equipo * (alta(g, e) ? 1.8 : 1) * (e.nuevo !== undefined && g.dia - e.nuevo < 720 ? 0.15 : 1) * previene(g, e), cliente: t.cliente * (corto ? 1.6 : 1) * (r.clima < 45 ? 1.4 : 1) }
+    const tasa = { proveedor: t.proveedor, equipo: t.equipo * (alta(g, e) ? 1.8 : 1) * (e.nuevo !== undefined && g.dia - e.nuevo < 720 ? 0.15 : 1) * previene(g, e) * (1 - 0.35 * R.alMando(g, 'mantenimiento')), cliente: t.cliente * (corto ? 1.6 : 1) * (r.clima < 45 ? 1.4 : 1) }
     const z = R.dado(g) / Math.min(1.8, tropiezos(g)); let s = 0; const tipo = (['proveedor', 'equipo', 'cliente'] as const).find(k => z < (s += tasa[k] / 30)); if (!tipo) continue
     const x = I.crear(g, e, tipo); if (!x) continue
     if ((r.casos.length >= 2 || g.dia - r.ultimoCaso < RESPIRO) && !responsable(g, { ...x, id: 0, dia: 0 })) continue

@@ -52,7 +52,8 @@ export const GERENCIAS: Lugar = {
   nodos: { agua: [650, 1105], cafe: [815, 1060], medio: [785, 1090], pasa: [905, 1238], abajo: [1000, 1268], centro: [930, 1370], copias: [1010, 1420], frente: [745, 1440], esquina: [505, 1245], cruce: [1088, 1205], sube: [1212, 1090], r1: [1130, 905], r2: [1230, 985], r3: [1330, 1050], r4: [1440, 1082], r5: [1530, 1175], g2: [1100, 866], g3: [1312, 994], g4: [1526, 1120] },
   lineas: ['agua medio', 'medio cafe', 'medio pasa', 'pasa abajo', 'abajo centro', 'centro copias', 'centro frente', 'agua esquina', 'abajo cruce', 'cruce sube', 'sube r2', 'r1 r2', 'r2 r3', 'r3 r4', 'r4 r5', 'g2 r1', 'g3 r3', 'g4 r5'],
   muebles: [{ z: 860, p: [[585, 820], [612, 805], [702, 764], [725, 768], [756, 793], [750, 835], [645, 918], [585, 882]] }, { z: 660, p: [[914, 620], [1030, 552], [1078, 580], [986, 650], [986, 690], [965, 702], [914, 665]] }, ...GRUPOS.flatMap(cubiculos)],
-  metas: { pasea: [['agua', 1], ['cafe', -1], ['copias', 1], ['centro', 1], ['esquina', 1], ['sube', -1], ['r3', 1], ['frente', 1]], g2: [['g2', 1], ['g2', 1], ['cafe', -1], ['r1', 1]], g3: [['g3', 1], ['g3', 1], ['copias', 1], ['r2', 1]], g4: [['g4', 1], ['g4', 1], ['r4', 1], ['abajo', -1]] },
+  metas: { pasea: [['agua', 1], ['cafe', -1], ['copias', 1], ['centro', 1], ['esquina', 1], ['sube', -1], ['r3', 1], ['frente', 1]],
+    barre: [['agua', 1], ['cafe', -1], ['copias', 1], ['centro', 1], ['esquina', 1], ['sube', -1], ['r3', 1], ['frente', 1]], vigila: [['agua', 1], ['cafe', -1], ['copias', 1], ['centro', 1], ['esquina', 1], ['sube', -1], ['r3', 1], ['frente', 1]], g2: [['g2', 1], ['g2', 1], ['cafe', -1], ['r1', 1]], g3: [['g3', 1], ['g3', 1], ['copias', 1], ['r2', 1]], g4: [['g4', 1], ['g4', 1], ['r4', 1], ['abajo', -1]] },
 }
 export const SILLAS: Punto[] = GRUPOS.flatMap(([dx, dy]) => [[304 + dx, 1118 + dy], [414 + dx, 1048 + dy]] as Punto[]), GERENTE1: Punto = [962, 648], DUENO_GER: Punto = [624, 856]
 
@@ -71,11 +72,12 @@ export const DIRECCION: Lugar = {
     { z: 1262, p: [[490, 1243], [530, 1222], [530, 1215], [565, 1195], [570, 1210], [618, 1180], [692, 1222], [692, 1302], [650, 1315], [575, 1328], [493, 1290]] },
     { z: 1390, p: [[772, 1395], [800, 1378], [850, 1350], [850, 1325], [888, 1308], [892, 1322], [945, 1295], [953, 1312], [951, 1370], [805, 1456], [772, 1440]] },
   ],
-  metas: { pasea: [['s1', 1], ['s2', 1], ['s3', 1], ['s4', -1], ['s5', -1], ['s6', 1], ['recibe', 1]] },
+  metas: { pasea: [['s1', 1], ['s2', 1], ['s3', 1], ['s4', -1], ['s5', -1], ['s6', 1], ['recibe', 1]],
+    barre: [['s1', 1], ['s2', 1], ['s3', 1], ['s4', -1], ['s5', -1], ['s6', 1]], vigila: [['recibe', 1], ['s6', 1], ['s1', 1], ['s4', -1], ['s2', 1]] },
 }
 /** Lugar de cada dirección: las más cercanas a la presidencia primero. */
 export const DESPACHOS: { en: Punto; lado: Lado }[] = PASOS.flatMap(([dx, dy]) => [{ en: [290 + dx, 1086 + dy] as Punto, lado: 1 as Lado }, { en: [1642 - dx, 1086 + dy] as Punto, lado: -1 as Lado }])
-export const ADMINS: Punto[] = [[838, 1380], [516, 1256], [628, 1176]], PRESIDENCIA: Punto = [914, 706]
+export const RECEPCION: Punto = [838, 1380], ASISTENTE: Punto = [628, 1176], PRESIDENCIA: Punto = [914, 706]
 
 // ---------- Fábrica: el mismo cuarto para todos los giros; cambian las tres máquinas ----------
 const BANDA1: Punto[] = [[590, 1300], [690, 1245], [715, 1280], [715, 1345], [655, 1372], [595, 1345]]

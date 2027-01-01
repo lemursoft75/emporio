@@ -290,8 +290,23 @@ describe('diez direcciones', () => {
   it('en el corporativo no hay supervisores', () => {
     const g = M.nuevaPartida('merida', 'X', 9), s = M.sitio(g, 'tienda')!; g.co[0].caja += 9e6; g.co[0].capital += 9e6; const e = M.construir(g, 0, 'tienda', s.x, s.y, ['pan'])!; R.contratarVarios(g, e, 2)
     const o: M.Empresa = { ...JSON.parse(JSON.stringify(e)), id: 901, tipo: 'oficina', nombre: 'Corporativo', u: Array(9).fill(null) }; g.emp.push(o); const [a, b] = R.enEmpresa(g, e); R.ascender(g, a); expect(a.oficio).toBe('encargado'); const k = a.sueldo
-    a.emp = o.id; arreglar(g); expect(a).toMatchObject({ oficio: 'admin', sueldo: k }); R.ascender(g, a); expect(a.oficio).toBe('admin')
-    R.ascender(g, b); R.trasladar(b, o); expect(b.oficio).toBe('admin'); R.trasladar(b, e); expect(b.oficio).toBe('ventas'); R.ascender(g, b); R.trasladar(b, e); expect(b.oficio).toBe('encargado')
+    a.emp = o.id; arreglar(g); expect(a).toMatchObject({ oficio: 'recepcion', sueldo: k }); R.ascender(g, a); expect(a.oficio).toBe('recepcion')
+    R.ascender(g, b); R.trasladar(g, b, o); expect(b.oficio).toBe('asistente'); R.trasladar(g, b, e); expect(b.oficio).toBe('ventas'); R.ascender(g, b); R.trasladar(g, b, e); expect(b.oficio).toBe('encargado')
+  })
+  it('el corporativo anterior se reparte y Mantenimiento depende de Finanzas', () => {
+    const g = M.nuevaPartida('merida', 'X', 9), s = M.sitio(g, 'tienda')!; g.co[0].caja += 9e6; g.co[0].capital += 9e6; const e = M.construir(g, 0, 'tienda', s.x, s.y, ['pan'])!; R.contratarVarios(g, e, 7)
+    const o: M.Empresa = { ...JSON.parse(JSON.stringify(e)), id: 901, tipo: 'oficina', nombre: 'Corporativo', u: Array(9).fill(null) }; g.emp.push(o); const cinco = R.enEmpresa(g, e).slice(0, 5); cinco.forEach((q, i) => { q.emp = 901; q.oficio = 'admin' as never; q.hab = 30 + i * 10 })
+    const sueldos = cinco.map(q => q.sueldo), caja = g.co[0].caja; arreglar(g); expect(g.co[0].caja).toBe(caja); expect(cinco.map(q => q.oficio)).toEqual(['aux', 'aux', 'aux', 'recepcion', 'asistente']); expect(cinco.map(q => q.sueldo)).toEqual(sueldos)
+    const m: R.Puesto = 'ger:mantenimiento', hay = (x: string) => R.enEmpresa(g, o).filter(q => q.oficio === x).length; expect(R.auxDe(g, m)).toHaveLength(3); expect([hay('limpieza'), hay('seguridad'), R.necesita(g, o), R.huecos(g, o).length]).toEqual([3, 3, 8, 0]); expect(R.disponible(g, m)).toBe(true); expect(g.rh.cand[m]).toHaveLength(3)
+    const z = JSON.stringify(g.rh.gente); arreglar(g); expect(JSON.stringify(g.rh.gente)).toBe(z); expect(R.debajo('finanzas')).toContain(m); expect(R.cubierto(g, 'finanzas')).toBe(false)
+    const quien = (x: string) => C.delegados(g, { id: 0, tipo: 'retardo', emp: 901, a: R.enEmpresa(g, o).find(q => q.oficio === x)!.id, dia: 0, txt: '', justo: false }).map(j => j.nombre), jefe = (n: string) => ({ nombre: n, foto: -1, hab: 70, sueldo: 2e4, desde: 0, quejas: 0 })
+    g.rh.ej = { [m]: jefe('Mtto'), dg: jefe('Gral'), 'jef:rh': jefe('Per'), 'jef:operaciones': jefe('Ope') } as never; expect(quien('limpieza')).toEqual(['Mtto', 'Per']); expect(quien('seguridad')).toEqual(['Mtto', 'Per']); expect(quien('recepcion')).toEqual(['Gral', 'Per']); expect(quien('asistente')).toEqual(['Gral', 'Per'])
+    R.salir(g, R.enEmpresa(g, o).find(q => q.oficio === 'seguridad')!, 'renuncia'); R.publicar(g, o); const l = R.aspirantes(g, o); expect(l.every(x => x.ofi === 'seguridad')).toBe(true); expect(R.contratarAspirante(g, o, g.rh.aspira!.indexOf(l[1]))).toBe(true); expect(hay('seguridad')).toBe(3); expect(R.aspirantes(g, o)).toHaveLength(0)
+    for (const [piso, n] of [['direccion', 2], ['gerencias', 1]] as const) for (const x of ['barre', 'vigila']) expect(reparteOficina(g, piso).gente.filter(q => q.papel === x)).toHaveLength(n); correr(g, 65)
+  })
+  it('un corporativo nuevo llena cada puesto', () => {
+    const g = M.nuevaPartida('merida', 'X', 9), s = M.sitio(g, 'tienda')!; g.co[0].caja += 9e6; g.co[0].capital += 9e6; const e = M.construir(g, 0, 'tienda', s.x, s.y, ['pan'])!, o: M.Empresa = { ...JSON.parse(JSON.stringify(e)), id: 901, tipo: 'oficina', u: Array(9).fill(null) }; g.emp.push(o); R.publicar(g, o, 8)
+    expect(R.aspirantes(g, o)).toHaveLength(10); R.contratarVarios(g, o, 8); expect(R.huecos(g, o)).toEqual([])
   })
   it('nadie recibe foto sin que la elijas, y una dirección abre el corporativo', () => {
     const g = M.nuevaPartida('merida', 'X', 9); g.co[0].caja += 5e6; g.co[0].capital += 5e6; const t = M.sitio(g, 'tienda')!; M.construir(g, 0, 'tienda', t.x, t.y, ['pan'])

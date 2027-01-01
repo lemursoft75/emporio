@@ -22,10 +22,12 @@ export interface Presion { /** resuelve sin preguntarte */ solo?: boolean; /** 0
 export type ConDueno = 'si' | 'no' | 'fin'
 /** Aumentos o ascensos que se le dieron para insistirle, y cuándo fue el último. */
 export interface Favores { n: number; dia: number }
-export interface Ejecutivo extends Presion { nombre: string; dueno?: ConDueno; favores?: Favores; gen?: 'm' | 'h'; foto: number; hab: number; sueldo: number; desde: number; quejas: number }
+/** Una línea del registro de relaciones del dueño. Queda aunque la persona ya no trabaje aquí. */
+export interface Lazo { id: number; nombre: string; puesto: string; estado: ConDueno; /** cuándo respondió */ dia: number; /** cuándo terminó */ fin?: number; /** favores para insistirle */ n?: number }
+export interface Ejecutivo extends Presion { nombre: string; dueno?: ConDueno; lazo?: number; favores?: Favores; gen?: 'm' | 'h'; foto: number; hab: number; sueldo: number; desde: number; quejas: number }
 /** Antes de contratar, el jugador puede cambiar `nombre` y poner `img`. */
 export interface Candidato { nombre: string; /** cómo se dibuja, si no basta el nombre */ gen?: 'm' | 'h'; hab: number; pide: number; edu?: string; img?: string; /** retrato elegido, solo mandos */ foto?: number; /** empresa que publicó la vacante */ en?: number; /** puesto al que aspira, en el corporativo */ ofi?: Oficio }
-export interface Empleado extends Presion { id: number; dueno?: ConDueno; favores?: Favores; nombre: string; gen?: 'm' | 'h'; oficio: Oficio; emp: number; sueldo: number; hab: number; desde: number
+export interface Empleado extends Presion { id: number; dueno?: ConDueno; lazo?: number; favores?: Favores; nombre: string; gen?: 'm' | 'h'; oficio: Oficio; emp: number; sueldo: number; hab: number; desde: number
   /** días en que se le levantó un acta */ actas?: number[]; /** conflictos en los que ha participado */ inc?: number
   /** último día que no viene */ ausente?: number; /** hasta cuándo sigue de malas */ tenso?: number; /** día en que se irá sin avisar */ seVa?: number; /** faltantes por descontar de su sueldo */ debe?: number; /** día de su último cambio de puesto */ cambio?: number; /** ya aprovechó sus estudios al ascender */ prep?: boolean; /** nombre con el que entró, si se lo cambiaron */ orig?: string
   /** relación sin resolver y cuándo vuelve a dar problemas */ amor?: { b?: number; pu?: Puesto; nombre?: string; dia: number } }
@@ -46,6 +48,7 @@ export interface Equipo {
   ej: Partial<Record<Puesto, Ejecutivo>>; cand: Partial<Record<Puesto, Candidato[]>>
   politica: number; clima: number; auto: boolean; abiertos: Puesto[]
   gente: Empleado[]; bajas: Baja[]; aspira: Aspirante[] | null; sig: number
+  /** registro de las relaciones del dueño */ lazos?: Lazo[]
   /** tienda que atiende el dueño */ dueno: number
   /** cubrir renuncias sin preguntar */ reponer: boolean
   /** conflictos que esperan al dueño */ casos: Caso[]; resueltos: Resuelto[]; numCaso: number; ultimoCaso: number; /** último día difícil */ racha: number
@@ -325,7 +328,7 @@ export function promover(g: Estado, q: Empleado | Ejecutivo): Empleado | Ejecuti
   const a = ascensoDe(g, q); if (!a) return null
   if (a === 'encargado') { ascender(g, q as Empleado); return q }
   let e: Ejecutivo
-  if ('id' in q) { const i = g.rh.gente.indexOf(q); if (i >= 0) g.rh.gente.splice(i, 1); else sacarAux(g, q); e = { nombre: q.nombre, foto: -1, hab: q.hab, sueldo: q.sueldo, desde: q.desde, quejas: 0, estres: 30, hist: q.hist, edu: perfil(g, q).educacion, dueno: q.dueno, favores: q.favores, ...(q.gen ? { gen: q.gen } : {}), ...(q.img ? { img: q.img } : {}), ...(q.fijo ? { fijo: true } : {}) } }
+  if ('id' in q) { const i = g.rh.gente.indexOf(q); if (i >= 0) g.rh.gente.splice(i, 1); else sacarAux(g, q); e = { nombre: q.nombre, foto: -1, hab: q.hab, sueldo: q.sueldo, desde: q.desde, quejas: 0, estres: 30, hist: q.hist, edu: perfil(g, q).educacion, dueno: q.dueno, favores: q.favores, ...(q.lazo ? { lazo: q.lazo } : {}), ...(q.gen ? { gen: q.gen } : {}), ...(q.img ? { img: q.img } : {}), ...(q.fijo ? { fijo: true } : {}) } }
   else { e = q; const p = (Object.keys(g.rh.ej) as Puesto[]).find(x => g.rh.ej[x] === q)!; delete g.rh.ej[p]; buscar(g, p) }
   g.rh.ej[a] = e; delete g.rh.cand[a]; e.sueldo = Math.max(e.sueldo, sueldoMercado(g, a, e.hab)); return e
 }

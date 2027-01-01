@@ -28,6 +28,7 @@ export function Equipo({ ini, pestana = 0, ...c }: Ctx & { ini?: Puesto; pestana
     <h2>Recursos humanos</h2>
     <div className="cifras"><div><b>{R.plantillaTotal(g)}</b><span>personas</span></div><div><b>{corta(nomina)}</b><span>nómina al mes</span></div><div><b>{Math.round(r.clima)}</b><span>clima laboral{Math.abs(meta - r.clima) > 1.5 ? (meta > r.clima ? ', subiendo' : ', bajando') : ' de 100'}</span></div></div>
     <Contrapeso g={g} cambio={cambio} aviso={c.aviso} />
+    <MisRelaciones g={g} cambio={cambio} aviso={c.aviso} />
     <div className="seg">{['Organigrama', 'Nómina', `Problemas${r.casos.length ? ` (${r.casos.length})` : ''}`].map((t, i) => <button key={i} aria-pressed={tab === i} onClick={() => setTab(i)}>{t}</button>)}</div>
     {tab === 2 && <Conflictos {...c} />}
     {tab === 1 && <Nomina {...c} />}
@@ -106,6 +107,17 @@ function Contrapeso({ g, cambio, aviso }: Pick<Ctx, 'g' | 'cambio' | 'aviso'>) {
   return <div className="opina op-no"><b>Tus asuntos personales le quitan {total} puntos al clima laboral</b>
     <p>{l.length > 0 && `${l.length > 1 ? 'Tus relaciones' : 'Tu relación'} con ${enLista(l.map(q => q.nombre))}: ${R.pesoAmor(g)}. `}{f > 0 && `Favoritismo: ${f}. `}Mientras pese, Personal no puede mejorar el clima. Solo lo contrarresta subir la política de sueldos.</p>
     {mas.length ? <div className="fila">{mas.map(p => { const x = R.efectoPolitica(g, p.v); return <button key={p.v} onClick={() => { R.ponerPolitica(g, p.v); cambio(); aviso(`Sueldos en «${p.n}»: ${plata(x.costo)} más al mes.`) }}>{p.n}: +{Math.round(x.puntos)} puntos por {plata(x.costo)} al mes</button> })}</div> : <p>Ya pagas la política más alta.</p>}</div>
+}
+/** El registro de todas las relaciones del dueño, para llevar el control. */
+function MisRelaciones({ g, cambio, aviso }: Pick<Ctx, 'g' | 'cambio' | 'aviso'>) {
+  const [ve, setVe] = useState(false), [sel, setSel] = useState<string | null>(null), l = AM.registro(g); if (!l.length) return null
+  const de = (x: AM.Renglon['estado']) => l.filter(r => r.estado === x), si = de('si'), no = de('no'), fin = de('fin'), suma = si.reduce((a, r) => a + R.pesoDe(r.q!), 0), extra = R.pesoAmor(g) - suma, dia = (d: number) => (d < 0 ? 'sin fecha' : M.fecha(d))
+  const cuando = (r: AM.Renglon) => (r.estado === 'si' ? `Desde: ${dia(r.dia)}` : r.estado === 'no' ? `Te dijo que no: ${dia(r.dia)}` : `Inicio: ${dia(r.dia)}. Fin: ${dia(r.fin ?? -1)}`) + (r.n ? `. Le insististe ${r.n === 1 ? 'una vez' : `${r.n} veces`}` : '') + (r.q ? '' : '. Ya no trabaja aquí')
+  const fila = (r: AM.Renglon) => { const d = <><span className="fila izq"><Iniciales n={r.nombre} x={r.q} /><span>{r.nombre}<small className="bloque">{r.puesto}</small><small className="bloque">{cuando(r)}</small></span></span>{r.estado === 'si' && <b className="mal">−{R.pesoDe(r.q!)}</b>}</>, abre = r.q && r.estado !== 'fin'
+    return <div key={r.k}>{abre ? <button aria-expanded={sel === r.k} onClick={() => setSel(sel === r.k ? null : r.k)}>{d}</button> : <div className="reg">{d}</div>}{abre && sel === r.k && <div className="ficha"><Relacion g={g} q={r.q!} cambio={cambio} aviso={aviso} /></div>}</div> }
+  return <section className="lazos"><button className="ancho" aria-expanded={ve} onClick={() => setVe(!ve)}>{ve ? 'Ocultar tus relaciones' : `Ver tus relaciones: ${si.length} ${si.length === 1 ? 'activa' : 'activas'}`}</button>
+    {ve && <><div className="cifras"><div><b>{si.length}</b><span>{si.length === 1 ? 'activa' : 'activas'}</span></div><div><b>{fin.length}</b><span>{fin.length === 1 ? 'terminada' : 'terminadas'}</span></div><div><b>{no.length}</b><span>{no.length === 1 ? 'rechazo' : 'rechazos'}</span></div></div>
+      {([['Activas', si], ['Te dijeron que no', no], ['Terminadas', fin]] as const).map(([t, q]) => q.length > 0 && <Fragment key={t}><h4>{t}</h4><div className="lista">{q.map(fila)}</div>{t === 'Activas' && <dl>{extra > 0 && <><dt>Por tener varias a la vez</dt><dd className="mal">−{extra}</dd></>}<dt>Total que pierde el clima laboral</dt><dd className="mal">−{R.pesoAmor(g)}</dd></dl>}</Fragment>)}</>}</section>
 }
 /** La relación del dueño con alguien del personal: se avisa el riesgo, se confirma y se ve la respuesta. */
 function Relacion({ g, q, cambio, aviso }: Pick<Ctx, 'g' | 'cambio' | 'aviso'> & { q: AM.Persona }) {

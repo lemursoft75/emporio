@@ -18,8 +18,6 @@ export interface DatosPuesto { id: Puesto; nombre: string; corto: string; desde:
   /** también se abre al tener esto */ con?: 'cedis' | 'oficina' | 'planta'; /** vacante no cuesta nada: ayuda, pero no es indispensable */ opcional?: boolean; /** sin jefatura de área */ sinJef?: boolean }
 /** Lo que se lleva de estrés cada mando. */
 export interface Presion { /** resuelve sin preguntarte */ solo?: boolean; /** 0 a 100 */ estres?: number; /** último día en que pidió ayuda */ alerta?: number; /** último aumento */ subida?: number; /** meses seguidos al límite */ agotado?: number; /** reportes en su expediente */ hist?: Reporte[]; /** estudios con los que entró */ edu?: string; /** foto que subió el jugador */ img?: string; /** ya se eligieron su nombre y su foto: no se pueden cambiar */ fijo?: boolean }
-/** Ayuda a una gerencia desde su cubículo. */
-export interface Auxiliar { nombre: string }
 export interface Ejecutivo extends Presion { nombre: string; gen?: 'm' | 'h'; foto: number; hab: number; sueldo: number; desde: number; quejas: number }
 /** Antes de contratar, el jugador puede cambiar `nombre` y poner `img`. */
 export interface Candidato { nombre: string; /** cómo se dibuja, si no basta el nombre */ gen?: 'm' | 'h'; hab: number; pide: number; edu?: string; img?: string; /** retrato elegido, solo mandos */ foto?: number; /** empresa que publicó la vacante */ en?: number }
@@ -48,7 +46,7 @@ export interface Equipo {
   /** cubrir renuncias sin preguntar */ reponer: boolean
   /** conflictos que esperan al dueño */ casos: Caso[]; resueltos: Resuelto[]; numCaso: number; ultimoCaso: number; /** último día difícil */ racha: number
   /** demandas que están por llegar */ demandas: Demanda[]
-  /** auxiliares de cada gerencia */ aux?: Partial<Record<Puesto, Auxiliar[]>>
+  /** auxiliares de cada gerencia */ aux?: Partial<Record<Puesto, Empleado[]>>; /** quienes piden trabajo de auxiliar en cada gerencia */ candAux?: Partial<Record<Puesto, Aspirante[]>>
   /** puestos de apoyo creados */ creados: Puesto[]; /** ya eres presidente de la compañía */ presi: boolean; /** lo delegable se resuelve sin preguntar */ delega?: boolean; /** último tropiezo de tu equipo que se avisó */ ultimoFallo?: number
   /** días con el dueño al límite */ grave: number; /** mandos que piden una decisión */ alertas: ('dir' | Puesto)[]
   /** empresas con horas extra y hasta qué día */ extra: Record<number, number>; /** azar propio de los conflictos */ sem: number
@@ -112,7 +110,7 @@ export function unirComercial(g: Estado) {
   const plan: [string, Puesto[]][] = [['comercial', ['operaciones', ...(r.abiertos.includes('marketing') ? ['marketing' as const] : []), 'ger:operaciones', 'jef:operaciones']], ['ger:comercial', ['ger:operaciones', 'ger:marketing', 'jef:operaciones']], ['jef:comercial', ['jef:operaciones', 'ger:operaciones']]]
   for (const [de, a] of plan) { const e = quita<Ejecutivo>(r.ej, de), p = e && [...a, ...otros].find(q => !r.ej[q]); if (!e || !p) continue
     r.ej[p] = e; paso[de] = p; delete r.cand[p]; const l = nivel(p) ? r.creados : r.abiertos; if (!l.includes(p)) l.push(p); movidos.push(`${e.nombre} ocupa la ${datosPuesto(p).nombre}`) }
-  const aux = r.aux && quita<Auxiliar[]>(r.aux, 'ger:comercial'); if (aux?.length) { const p = nivel(paso['ger:comercial'] ?? 'dg') === 1 ? paso['ger:comercial'] : 'ger:operaciones'; r.aux![p] = [...auxDe(g, p), ...aux]; if (!disponible(g, p)) { r.creados.push(p); buscar(g, p) } }
+  const aux = r.aux && quita<Empleado[]>(r.aux, 'ger:comercial'); if (aux?.length) { const p = nivel(paso['ger:comercial'] ?? 'dg') === 1 ? paso['ger:comercial'] : 'ger:operaciones'; r.aux![p] = [...auxDe(g, p), ...aux]; if (!disponible(g, p)) { r.creados.push(p); buscar(g, p) } }
   for (const x of [...r.casos, ...r.gente.flatMap(q => q.amor ?? [])]) if (x.pu && son(x.pu)) x.pu = paso[x.pu]
   r.abiertos = r.abiertos.filter(p => !son(p)); r.creados = r.creados.filter(p => !son(p)); for (const p of Object.keys(r.cand)) if (son(p)) quita(r.cand, p)
   r.alertas = r.alertas.filter(q => q === 'dir' || r.ej[q])
@@ -136,7 +134,7 @@ export const miPlaza = (g: Estado) => g.emp.find(e => e.id === g.rh.dueno)?.ci ?
 /** Una ciudad sin ti y sin dirección regional se descuida. */
 export const descuidada = (g: Estado, ci: string) => miPlaza(g) !== ci && !cubierto(g, `reg:${ci}`)
 /** Habilidad con la que se dirige un departamento, de 0 a 1: cuenta quien más aporte y qué tan agotado esté. */
-export const alMando = (g: Estado, p: Puesto) => { const v = (q: Puesto, k: number) => { const e = g.rh.ej[q]; return e ? (e.hab / 100) * k * E.lucidez(e) : 0 }; return Math.max(v(p, 1), v(`ger:${p}`, (p === 'auditoria' ? 0.9 : 0.55) + 0.02 * auxDe(g, `ger:${p}`).length), v(`jef:${p}`, 0.35)) }
+export const alMando = (g: Estado, p: Puesto) => { const v = (q: Puesto, k: number) => { const e = g.rh.ej[q]; return e ? (e.hab / 100) * k * E.lucidez(e) : 0 }; return Math.max(v(p, 1), v(`ger:${p}`, (p === 'auditoria' ? 0.9 : 0.55) + 0.02 * ayuda(g, `ger:${p}`)), v(`jef:${p}`, 0.35)) }
 const regional = (g: Estado, ci: string) => (cubierto(g, `reg:${ci}`) ? 0.97 + 0.08 * alMando(g, `reg:${ci}`) : 0)
 const atencion = (g: Estado, ci: string) => (descuidada(g, ci) ? 0.88 : Math.max(miPlaza(g) === ci ? 1 : 0, regional(g, ci)))
 
@@ -238,8 +236,8 @@ export const nominaDireccion = (g: Estado) => sueldoDirector(g) + ejes(g).reduce
 export const gasto = (g: Estado, m: number) => { g.co[0].caja -= m; g.co[0].l.personal += m }
 export const costoVacante = (g: Estado) => Math.round(D.COSTO_VACANTE * g.pl)
 export const costoAlta = (g: Estado) => Math.round(D.COSTO_ALTA * g.pl)
-function aspirante(g: Estado, o: Oficio, ci: string): Aspirante {
-  const de = (a: string[]) => a[Math.floor(azar(g) * a.length)], hab = Math.round(Math.max(15, Math.min(85, 25 + azar(g) * 45 + (g.rh.politica - 1) * 80)))
+function aspirante(g: Estado, o: Oficio, ci: string, suerte: (g: Estado) => number = azar): Aspirante {
+  const de = (a: string[]) => a[Math.floor(suerte(g) * a.length)], hab = Math.round(Math.max(15, Math.min(85, 25 + suerte(g) * 45 + (g.rh.politica - 1) * 80)))
   const nombre = `${sinTocayo(PERSONAS, de(PERSONAS), ejes(g).map(e => e.nombre))} ${de(APELLIDOS)} ${de(APELLIDOS)}`, edu = estudios(`${nombre}·${hab}·${g.dia}`)
   return { nombre, hab, edu, pide: Math.round((sueldoOficio(g, o, ci) * g.rh.politica * (0.94 + hab / 800) * efecto(edu).pide) / 50) * 50 }
 }
@@ -250,9 +248,8 @@ export function publicar(g: Estado, e: Empresa, n = 1) {
   g.rh.aspira = [...Array.from({ length: n + 2 }, () => ({ ...aspirante(g, oficioDe(e), e.ci), en: e.id })), ...otros]; return true
 }
 export const aspirantes = (g: Estado, e: Empresa) => (g.rh.aspira ?? []).filter(a => a.en === e.id)
-function alta(g: Estado, e: Empresa, a: Aspirante, fijo = false) {
-  gasto(g, costoAlta(g)); g.rh.gente.push({ id: g.rh.sig++, nombre: a.nombre, oficio: oficioDe(e), emp: e.id, sueldo: a.pide, hab: a.hab, desde: g.dia, edu: a.edu, ...(a.gen ? { gen: a.gen } : {}), ...(a.img ? { img: a.img } : {}), ...(fijo ? { fijo } : {}) })
-}
+const persona = (g: Estado, a: Aspirante, oficio: Oficio, emp: number, fijo: boolean): Empleado => ({ id: g.rh.sig++, nombre: a.nombre, oficio, emp, sueldo: a.pide, hab: a.hab, desde: g.dia, edu: a.edu, ...(a.gen ? { gen: a.gen } : {}), ...(a.img ? { img: a.img } : {}), ...(fijo ? { fijo } : {}) })
+function alta(g: Estado, e: Empresa, a: Aspirante, fijo = false) { gasto(g, costoAlta(g)); g.rh.gente.push(persona(g, a, oficioDe(e), e.id, fijo)) }
 const altas = (g: Estado, k: number) => anotar(g, 'Personal', 'alta', k, (_, t) => `Contratación de ${t === 1 ? '1 persona' : `${t} personas`}`)
 export function contratarAspirante(g: Estado, e: Empresa, i: number) {
   const a = g.rh.aspira?.[i]; if (!a || g.co[0].caja < costoAlta(g)) return false
@@ -302,7 +299,7 @@ export const conCausa = (g: Estado, q: Empleado) => actas(g, q) >= ACTAS
 export const costoDespido = (g: Estado, q: Empleado) => (conCausa(g, q) ? finiquito(g, q) : indemnizacion(g, q))
 export function salir(g: Estado, q: Empleado, motivo: Baja['motivo']) {
   const pago = motivo === 'despido' ? indemnizacion(g, q) : finiquito(g, q)
-  gasto(g, pago); g.rh.gente.splice(g.rh.gente.indexOf(q), 1)
+  gasto(g, pago); const i = g.rh.gente.indexOf(q); if (i >= 0) g.rh.gente.splice(i, 1); else sacarAux(g, q)
   g.rh.bajas.unshift({ nombre: q.nombre, motivo, pago, dia: g.dia }); g.rh.bajas.length = Math.min(200, g.rh.bajas.length)
 }
 export function despedirEmpleado(g: Estado, q: Empleado) { const causa = conCausa(g, q); salir(g, q, causa ? 'causa' : 'despido'); g.rh.clima = Math.max(0, g.rh.clima - (causa ? 8 : 30) / (g.rh.gente.length + 3)); anotar(g, 'Personal', 'baja', 1, (_, t) => `Despido de ${t === 1 ? '1 persona' : `${t} personas`}`) }
@@ -322,12 +319,12 @@ export function cerrar(g: Estado, e: Empresa) {
 export function ponerPolitica(g: Estado, v: number) {
   if (v !== g.rh.politica) anotar(g, 'Personal', 'politica', 0, () => `Sueldos del personal al ${Math.round(v * 100)} % del mercado`)
   g.rh.politica = v
-  for (const q of g.rh.gente) q.sueldo = Math.max(q.sueldo, Math.round((sueldoOficio(g, q.oficio, ciDe(g, q)) * v) / 50) * 50)
+  for (const q of [...g.rh.gente, ...auxiliares(g)]) q.sueldo = Math.max(q.sueldo, Math.round((sueldoOficio(g, q.oficio, ciDe(g, q)) * v) / 50) * 50)
 }
 export const pagoRelativo = (g: Estado) => { const n = g.rh.gente; return n.length ? n.reduce((a, q) => a + q.sueldo / sueldoOficio(g, q.oficio, ciDe(g, q)), 0) / n.length : g.rh.politica }
 /** Probabilidad mensual de que una persona renuncie. */
 export const riesgo = (g: Estado, q: Empleado) => Math.min(0.35, 0.014 * ciudadId(ciDe(g, q)).rotacion * Math.exp((60 - g.rh.clima) / 22) * (q.sueldo < sueldoOficio(g, q.oficio, ciDe(g, q)) * 0.85 ? 1.5 : 1) * (q.oficio === 'encargado' && E.de(q) >= E.ALTO ? 1.8 : 1) * (1 - 0.4 * alMando(g, 'rh')))
-export const rotacion = (g: Estado) => g.rh.bajas.filter(b => b.dia > g.dia - 360).length / Math.max(1, g.rh.gente.length)
+export const rotacion = (g: Estado) => g.rh.bajas.filter(b => b.dia > g.dia - 360).length / Math.max(1, g.rh.gente.length + auxTotal(g))
 
 // ---------- Contratación ----------
 const NOMBRES = ['Andrés', 'Lucía', 'Rodrigo', 'Ximena', 'Gerardo', 'Paola', 'Joaquín', 'Carmen', 'Óscar', 'Daniela', 'Sergio', 'Karla']
@@ -426,6 +423,11 @@ export function cierre(g: Estado, inflacion: number) {
     if (nuevo && q.oficio === 'encargado') ascender(g, enEmpresa(g, e).sort((a, b) => b.hab - a.hab)[0])
     avisar(g, `${q.nombre} renunció en ${e.nombre}. Finiquito: ${Math.round(pago).toLocaleString('es-MX')} pesos.${nuevo ? ' Ya contrataste reemplazo.' : ''}`, 'mal')
   }
+  for (const p of Object.keys(r.aux ?? {}) as Puesto[]) for (const q of auxDe(g, p)) {
+    q.sueldo *= inflacion; q.hab = Math.min(90, q.hab + 0.35 * efecto(perfil(g, q).educacion).ritmo); if (dado(g) >= riesgo(g, q)) continue
+    const pago = finiquito(g, q); salir(g, q, 'renuncia'); const n = r.reponer ? contratarAux(g, p) : null
+    avisar(g, `${q.nombre}, auxiliar de la ${datosPuesto(p).nombre}, renunció. Finiquito: ${Math.round(pago).toLocaleString('es-MX')} pesos.${n ? ` ${n.nombre} toma su lugar.` : ''}`, 'mal')
+  }
   r.clima += (climaMeta(g) - r.clima) * 0.25
   for (const p of (Object.keys(r.ej) as Puesto[]).map(datosPuesto)) {
     const e = r.ej[p.id]; if (!e) continue
@@ -441,19 +443,37 @@ export function cierre(g: Estado, inflacion: number) {
 export const AUX_MAX = 5
 export const auxDe = (g: Estado, p: Puesto) => g.rh.aux?.[p] ?? []
 export const auxTotal = (g: Estado) => Object.values(g.rh.aux ?? {}).reduce((a, l) => a + (l?.length ?? 0), 0)
-/** Sueldo mensual de un auxiliar, ya con prestaciones. */
-export const costoAux = (g: Estado) => Math.round((D.SUELDO_AUX * g.pl * sede(g).salarios * (1 + D.CARGA)) / 50) * 50
-export const nominaAux = (g: Estado) => auxTotal(g) * costoAux(g)
+/** Costo mensual de un auxiliar promedio, ya con prestaciones. */
+export const costoAux = (g: Estado) => Math.round((sueldoOficio(g, 'aux', g.sede) * g.rh.politica * (1 + D.CARGA)) / 50) * 50
+export const auxiliares = (g: Estado) => Object.values(g.rh.aux ?? {}).flatMap(l => l ?? [])
+export const nominaAux = (g: Estado) => auxiliares(g).reduce((a, q) => a + q.sueldo, 0) * (1 + D.CARGA)
 export const altaAux = (g: Estado) => costoVacante(g) + costoAlta(g)
-export const bajaAux = (g: Estado) => costoAux(g) * 3
+/** Lo que ayudan hasta `n` de ellos, empezando por los más hábiles. Con 50 de habilidad cada uno cuenta como 1. */
+export const ayuda = (g: Estado, p: Puesto, n = AUX_MAX) => auxDe(g, p).map(q => 0.6 + 0.8 * (q.hab / 100)).sort((a, b) => b - a).slice(0, n).reduce((a, v) => a + v, 0)
 /** Solo las gerencias tienen auxiliares, de uno a cinco. */
-export function contratarAux(g: Estado, p: Puesto) {
-  const l = auxDe(g, p); if (nivel(p) !== 1 || !g.rh.ej[p] || l.length >= AUX_MAX || g.co[0].caja < altaAux(g)) return null
-  const de = (a: string[]) => a[Math.floor(dado(g) * a.length)], q: Auxiliar = { nombre: `${de(PERSONAS)} ${de(APELLIDOS)} ${de(APELLIDOS)}` }
-  gasto(g, altaAux(g)); (g.rh.aux ??= {})[p] = [...l, q]; anotar(g, 'Personal', `aux:${p}`, 1, (_, t) => `${t === 1 ? 'Un auxiliar' : `${t} auxiliares`} para la ${datosPuesto(p).nombre}`); return q
+export const cabeAux = (g: Estado, p: Puesto) => nivel(p) === 1 && !!g.rh.ej[p] && auxDe(g, p).length < AUX_MAX
+/** Publica la vacante: llegan tres candidatos para esa gerencia. */
+export function publicarAux(g: Estado, p: Puesto) {
+  const k = costoVacante(g); if (!cabeAux(g, p) || g.co[0].caja < k) return false
+  gasto(g, k); (g.rh.candAux ??= {})[p] = [0, 1, 2].map(() => aspirante(g, 'aux', g.sede, dado)); return true
 }
-/** Sale quien llegó al último. */
-export function quitarAux(g: Estado, p: Puesto) {
-  const l = auxDe(g, p), q = l.at(-1); if (!q || g.co[0].caja < bajaAux(g)) return null
-  gasto(g, bajaAux(g)); g.rh.aux![p] = l.slice(0, -1); g.rh.clima = Math.max(0, g.rh.clima - 2); anotar(g, 'Personal', `auxfuera:${p}`, 1, (_, t) => `${t === 1 ? 'Un auxiliar menos' : `${t} auxiliares menos`} en la ${datosPuesto(p).nombre}`); return q
+function entraAux(g: Estado, p: Puesto, a: Aspirante, fijo = false) {
+  const q = persona(g, a, 'aux', -1, fijo); gasto(g, costoAlta(g)); (g.rh.aux ??= {})[p] = [...auxDe(g, p), q]
+  anotar(g, 'Personal', `aux:${p}`, 1, (_, t) => `${t === 1 ? 'Un auxiliar' : `${t} auxiliares`} para la ${datosPuesto(p).nombre}`); return q
+}
+export function elegirAux(g: Estado, p: Puesto, i: number) {
+  const l = g.rh.candAux?.[p], a = l?.[i]; if (!a || !cabeAux(g, p) || g.co[0].caja < costoAlta(g)) return null
+  l.splice(i, 1); return entraAux(g, p, a, true)
+}
+/** Contrata sin entrevistar. */
+export function contratarAux(g: Estado, p: Puesto) {
+  if (!cabeAux(g, p) || g.co[0].caja < altaAux(g)) return null
+  gasto(g, costoVacante(g)); return entraAux(g, p, aspirante(g, 'aux', g.sede, dado))
+}
+export const gerenciaDe = (g: Estado, q: Empleado) => (Object.keys(g.rh.aux ?? {}) as Puesto[]).find(p => auxDe(g, p).includes(q))
+const sacarAux = (g: Estado, q: Empleado) => { const p = gerenciaDe(g, q); if (p) g.rh.aux![p] = auxDe(g, p).filter(x => x !== q) }
+export function moverAux(g: Estado, q: Empleado, p: Puesto) { if (!cabeAux(g, p)) return false; sacarAux(g, q); g.rh.aux![p] = [...auxDe(g, p), q]; return true }
+/** Partidas anteriores: los auxiliares solo tenían nombre. Su antigüedad cuenta desde hoy. */
+export function completarAux(g: Estado) {
+  for (const l of Object.values(g.rh.aux ?? {})) for (const q of l ?? []) if (q.id === undefined) Object.assign(q, { id: g.rh.sig++, oficio: 'aux', emp: -1, hab: 50, desde: g.dia, sueldo: Math.round(sueldoOficio(g, 'aux', g.sede) / 50) * 50, edu: estudios(`${q.nombre}·${g.rh.sig}`) })
 }

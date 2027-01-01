@@ -892,13 +892,21 @@ describe('la tienda por dentro', () => {
     }
     expect(reparteFabrica(l, true).gente.filter(p => p.img.includes('manto')).length).toBe(1); expect(reparteFabrica(l, false).gente.some(p => p.img.includes('manto'))).toBe(false)
   })
+  it('los auxiliares se eligen entre candidatos, cambian de gerencia, renuncian y se despiden por nombre', () => {
+    const g = M.nuevaPartida('merida', 'X', 5); g.co[0].caja += 5e6; g.co[0].capital += 5e6; for (let i = 0; i < 3; i++) abrir(g, 'tienda', ['pan', 'granos']); const p: R.Puesto = 'ger:operaciones', o: R.Puesto = 'ger:finanzas', jefe = () => ({ nombre: 'Lucía Uc', foto: -1, hab: 60, sueldo: 3e4, desde: 0, quejas: 0 })
+    expect(R.publicarAux(g, p)).toBe(false); g.rh.ej[p] = jefe(); g.rh.ej[o] = jefe(); g.rh.creados.push(p, o); expect(R.publicarAux(g, p)).toBe(true); expect(g.rh.candAux![p]).toHaveLength(3)
+    const c = g.rh.candAux![p]![1]; c.nombre = 'Ana Ku'; c.img = 'data:z'; c.hab = 90; const q = R.elegirAux(g, p, 1)!; expect(q).toMatchObject({ nombre: 'Ana Ku', img: 'data:z', fijo: true, oficio: 'aux', sueldo: c.pide }); expect(g.rh.candAux![p]).toHaveLength(2); const mas = R.ayuda(g, p); q.hab = 20; expect(R.ayuda(g, p)).toBeLessThan(mas)
+    const otro = R.contratarAux(g, p)!; expect(R.moverAux(g, q, o)).toBe(true); expect(R.gerenciaDe(g, q)).toBe(o); expect(R.auxTotal(g)).toBe(2); const n = g.rh.gente.length; R.despedirEmpleado(g, q); expect(g.rh.bajas[0]).toMatchObject({ nombre: 'Ana Ku', motivo: 'despido' }); expect(R.auxiliares(g)).toEqual([otro]); expect(g.rh.gente.length).toBe(n)
+    while (R.contratarAux(g, p)); g.rh.reponer = false; g.rh.clima = 5; for (let i = 0; i < 24 && R.auxTotal(g) === 5; i++) { g.rh.clima = 5; correr(g, 30) } expect(R.auxTotal(g)).toBeLessThan(5); cuadra(g)
+    g.rh.aux = { [p]: [{ nombre: 'Viejo Uc' }, { nombre: 'Nuevo Ku' }] } as never; arreglar(g); const [a, b] = R.auxDe(g, p); expect(a).toMatchObject({ nombre: 'Viejo Uc', hab: 50, oficio: 'aux' }); expect(a.id).not.toBe(b.id); expect(a.sueldo).toBeGreaterThan(5000); const z = JSON.stringify(g.rh.aux); arreglar(g); expect(JSON.stringify(g.rh.aux)).toBe(z)
+  })
   it('los auxiliares cuestan sueldo, bajan el estrés de su gerente y tienen límite', () => {
     const g = M.nuevaPartida('merida', 'X', 5); g.co[0].caja = 5e6; for (let i = 0; i < 12; i++) abrir(g, 'tienda', ['pan', 'granos'])
     expect(R.contratarAux(g, 'ger:personal' as R.Puesto)).toBeNull()
     const p = (Object.keys(R.PUESTOS).length ? 'ger:operaciones' : '') as R.Puesto; g.rh.ej[p] = { nombre: 'Lucía Uc', foto: -1, hab: 60, sueldo: 30000, desde: 0 } as R.Ejecutivo
     const antes = E.metaPuesto(g, p, g.rh.ej[p]!), ideal = E.auxIdeal(g, p), n = R.nominaDireccion(g), t = R.plantillaTotal(g); expect(ideal).toBeGreaterThanOrEqual(1); expect(ideal).toBeLessThanOrEqual(5)
-    const caja = g.co[0].caja; expect(R.contratarAux(g, p)).toBeTruthy(); expect(g.co[0].caja).toBeLessThan(caja); expect(R.nominaDireccion(g)).toBe(n + R.costoAux(g)); expect(R.plantillaTotal(g)).toBe(t + 1); expect(E.metaPuesto(g, p, g.rh.ej[p]!)).toBeLessThan(antes)
-    while (R.contratarAux(g, p)); expect(R.auxDe(g, p).length).toBe(5); expect(R.quitarAux(g, p)).toBeTruthy(); expect(R.auxDe(g, p).length).toBe(4)
+    const caja = g.co[0].caja; expect(R.contratarAux(g, p)).toBeTruthy(); expect(g.co[0].caja).toBeLessThan(caja); expect(R.nominaDireccion(g)).toBeCloseTo(n + R.auxDe(g, p)[0].sueldo * 1.25, 4); expect(R.plantillaTotal(g)).toBe(t + 1); expect(E.metaPuesto(g, p, g.rh.ej[p]!)).toBeLessThan(antes)
+    while (R.contratarAux(g, p)); expect(R.auxDe(g, p).length).toBe(5); R.despedirEmpleado(g, R.auxDe(g, p)[1]); expect(R.auxDe(g, p).length).toBe(4)
     expect(pisos(g)).toEqual(['gerencias']); const r = reparteOficina(g, 'gerencias'); expect(r.gente.length).toBe(5); expect(new Set(r.gente.map(x => x.id)).size).toBe(5); expect(r.gente.some(x => x.id === 'tu')).toBe(false)
   })
 })

@@ -48,7 +48,7 @@ export function auxIdeal(g: Estado, p: Puesto) {
 }
 export function metaPuesto(g: Estado, p: Puesto, e: Ejecutivo) {
   const pago = e.sueldo / Math.max(1, R.sueldoMercado(g, p, e.hab)), parte = [1, 1, 0.6, 0.42][niveles(g, p)]
-  return tope(18 + (trabajo(g, p) * (1 - OFICINA.carga * apoyo(g)) * parte * (1 - AUX * Math.min(auxIdeal(g, p), R.auxDe(g, p).length))) / aguante(e.hab) + Math.max(-12, Math.min(20, (1 - pago) * 60)))
+  return tope(18 + (trabajo(g, p) * (1 - OFICINA.carga * apoyo(g)) * parte * (1 - AUX * R.ayuda(g, p, auxIdeal(g, p)))) / aguante(e.hab) + Math.max(-12, Math.min(20, (1 - pago) * 60)))
 }
 export function metaSupervisor(g: Estado, e: Empresa, q: Empleado) {
   // En un supermercado se reparten el piso entre quienes supervisan.

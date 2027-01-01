@@ -24,6 +24,7 @@ import * as B from '../src/motor/bolsa'
 import * as COR from '../src/motor/corporativo'
 import * as Pf from '../src/motor/perfil'
 import * as C from '../src/motor/conflictos'
+import * as CT from '../src/motor/control'
 import * as EST from '../src/motor/estudio'
 import * as CA from '../src/motor/campana'
 import * as RG from '../src/motor/rangos'
@@ -255,12 +256,12 @@ describe('cuatro ciudades en una partida', () => {
   }, 60000)
 })
 describe('diez direcciones', () => {
-  it('siete centrales y tres regionales, sin repetir retratos, y todo cuadra', () => {
+  it('ocho centrales y tres regionales, sin repetir retratos, y todo cuadra', () => {
     const g = M.nuevaPartida('merida', 'X', 5), c = g.co[0]; const e = abrir(g, 'tienda', ['pan', 'granos']); c.caja += 5e7; c.capital += 5e7
     const costo = () => M.proveedores(g, e, 'pan').at(-1)!, a = costo(), m = R.merma(g, e)
     g.emp.push(...['cancun', 'campeche', 'villahermosa'].flatMap(ci => Array.from({ length: 8 }, (_, i) => ({ ...JSON.parse(JSON.stringify(e)), id: 900 + g.emp.length + i + ci.length * 10, ci }))))
-    const antes = g.emp; R.abrirPuestos(g); expect(g.rh.abiertos).toHaveLength(10); for (const p of [...g.rh.abiertos]) expect(R.contratar(g, p, 2)).toBe(true); g.emp = antes.filter(q => q.id < 900)
-    const fotos = [g.rh.dir, ...R.ejes(g)].map(q => q.foto); expect(fotos).toHaveLength(11); expect(new Set(fotos.filter(f => f >= 0)).size).toBe(R.RETRATOS); expect(fotos.filter(f => f < 0)).toHaveLength(11 - R.RETRATOS)
+    const antes = g.emp; R.abrirPuestos(g); expect(g.rh.abiertos).toHaveLength(11); for (const p of [...g.rh.abiertos]) expect(R.contratar(g, p, 2)).toBe(true); g.emp = antes.filter(q => q.id < 900)
+    const fotos = [g.rh.dir, ...R.ejes(g)].map(q => q.foto); expect(fotos).toHaveLength(12); expect(new Set(fotos.filter(f => f >= 0)).size).toBe(R.RETRATOS); expect(fotos.filter(f => f < 0)).toHaveLength(12 - R.RETRATOS)
     expect(costo().precio).toBeLessThan(a.precio * 0.99); expect(costo().flete).toBeLessThan(a.flete * 0.8); expect(R.merma(g, e)).toBeLessThan(m); correr(g, 60); cuadra(g)
   })
 })
@@ -384,6 +385,34 @@ describe('proveedores, equipo y clientes', () => {
     const h = con(); R.ascender(h.g, h.g.rh.gente[0]); const n = h.g.rh.resueltos.length; C.dificil(h.g, h.e); expect(h.g.rh.casos.length).toBeLessThanOrEqual(1); expect(h.g.rh.resueltos.length).toBeGreaterThan(n + 1); cuadra(h.g)
   })
   it('ignorar los problemas los da por perdidos al vencer el plazo', () => { const { g, e } = con(); const c = mete(g, e, 'proveedor', 'incompleto'); correr(g, C.PLAZO + 1); expect(g.rh.casos).not.toContain(c); cuadra(g) })
+})
+describe('contraloría: inventarios, mermas y arqueos', () => {
+  const con = (n = 4) => { const g = M.nuevaPartida('merida', 'X', 5), e = abrir(g, 'tienda', ['pan', 'granos']); g.co[0].caja += 2e6; g.co[0].capital += 2e6; R.contratarVarios(g, e, n - R.enEmpresa(g, e).length); R.ascender(g, R.enEmpresa(g, e)[0]); return { g, e, q: R.enEmpresa(g, e) } }
+  it('se cuenta un domingo al mes; el total del súper cada cuatro y el arqueo cada tres', () => {
+    for (let m = 0; m < 24; m++) { let n = 0; for (let d = m * 30; d < m * 30 + 30; d++) if (CT.tocaContar(d)) { n++; expect(CT.domingo(d)).toBe(true); expect(CT.tocaTotal(d)).toBe((m + 1) % 4 === 0); expect(CT.tocaArqueo(d)).toBe((m + 1) % 3 === 0) } expect(n).toBe(1) }
+  })
+  it('ayuda la mitad hasta 4 personas y el 20 % si son más, con 3 o 6 horas dobles', () => {
+    expect([1, 2, 3, 4, 5, 10, 11, 30].map(CT.ayudan)).toEqual([1, 1, 2, 2, 1, 2, 3, 6]); const { g, e, q } = con(4); for (const x of q) x.sueldo = 9000; expect(CT.costoExtra(g, e)).toBeCloseTo((9000 / 240) * 2 * 3 * 2); e.tipo = 'fabrica'; expect(CT.costoExtra(g, e)).toBeCloseTo((9000 / 240) * 2 * 6 * 2)
+  })
+  it('del excedente paga 30 % o 50 % quien supervisa y el resto se reparte; nadie debe más de un mes', () => {
+    const { g, e, q } = con(4), [r, ...o] = q; expect(CT.cobrar(g, e, 1000, 0.3)).toBeCloseTo(1000); expect(r.debe).toBeCloseTo(300); for (const x of o) expect(x.debe).toBeCloseTo(700 / 3)
+    for (const x of q) delete x.debe; CT.cobrar(g, e, 1000, 0.5); expect(r.debe).toBeCloseTo(500); CT.cobrar(g, e, 1e6, 0.5); for (const x of q) expect(x.debe).toBeCloseTo(x.sueldo); g.ctl = { absorbe: true }; expect(CT.cobrar(g, e, 1000, 0.3)).toBe(0)
+    for (const x of q) delete x.debe; r.oficio = 'ventas'; delete g.ctl; expect(CT.cobrar(g, e, 1000, 0.3)).toBeCloseTo(700)
+  })
+  it('el faltante sale del inventario al contar, se descuenta en la nómina y el balance cuadra', () => {
+    const { g, e, q } = con(4); correr(g, 20); const l = CT.libreta(e); l.falta = l.base * 0.05; const inv = M.balance(g, 0).inv, a = CT.contar(g, e, CT.contralor(g), true)!; expect(CT.mal(a)).toBe(true); expect(a.cobro).toBeGreaterThan(0); expect(inv - M.balance(g, 0).inv).toBeCloseTo(a.dif, 2); cuadra(g)
+    const d = q.reduce((t, x) => t + (x.debe ?? 0), 0); expect(d).toBeCloseTo(a.cobro); correr(g, 15); expect(g.rh.gente.reduce((t, x) => t + (x.debe ?? 0), 0)).toBeLessThan(d); cuadra(g); correr(g, 200); cuadra(g); expect(new Set(l.actas.map(x => x.tipo))).toEqual(new Set(['total', 'merma', 'arqueo']))
+  })
+  it('con peor clima salen peor inventarios, mermas y arqueos', () => {
+    const n = (clima: number) => { const t = { total: 0, merma: 0, arqueo: 0, rapido: 0 }, v = { ...t }; for (let s = 1; s <= 6; s++) { const { g, e } = con(4); g.rh.sem = s * 991; for (let d = 0; d < 360; d++) { g.rh.clima = clima; g.co[0].caja = Math.max(g.co[0].caja, 5e5); M.dia(g); C.atender(g); if (R.enEmpresa(g, e).length < 4) R.contratarVarios(g, e, 1); if (!CT.responsable(g, e)) R.ascender(g, R.enEmpresa(g, e)[0]); for (const a of e.ctl?.actas ?? []) if (a.dia === g.dia) { t[a.tipo] += a.pct; v[a.tipo]++ } } } return { total: t.total / v.total, merma: t.merma / v.merma, arqueo: t.arqueo / v.arqueo } }
+    const bien = n(80), mal = n(20); expect(mal.total).toBeGreaterThan(bien.total * 1.5); expect(mal.merma).toBeGreaterThan(bien.merma * 1.3); expect(mal.arqueo).toBeGreaterThan(bien.arqueo); expect(mal.total).toBeGreaterThan(CT.tolInventario(con().e))
+  })
+  it('sin Contraloría ni Auditoría le toca al dueño; con ellas, no', () => {
+    const { g } = con(); expect([CT.contralor(g).dueno, CT.auditor(g).dueno]).toEqual([true, true]); for (const p of ['jef:control', 'ger:auditoria'] as R.Puesto[]) g.rh.ej[p] = { nombre: p, foto: -1, hab: 70, sueldo: 9000, desde: 0, quejas: 0 }; expect([CT.contralor(g).nombre, CT.auditor(g).nombre]).toEqual(['jef:control', 'ger:auditoria']); correr(g, 100); cuadra(g)
+  })
+  it('el conteo rápido solo toca los productos de más valor', () => {
+    const { g, e } = con(); correr(g, 20); const us = e.u.filter(u => u?.p && u.s.q > 0), l = CT.libreta(e); l.falta = l.base * 0.02; const { ps, parte } = CT.claseA(e), antes = us.map(u => u!.s.q); expect(parte).toBeGreaterThanOrEqual(0.7); CT.contar(g, e, CT.contralor(g), false); us.forEach((u, i) => { if (ps.includes(u!.p!)) expect(u!.s.q).toBeLessThan(antes[i]); else expect(u!.s.q).toBe(antes[i]) }); cuadra(g)
+  })
 })
 describe('estrés y jerarquía', () => {
   const con = (n = 1) => { const g = M.nuevaPartida('merida', 'X', 5); g.co[0].caja += 2e7; g.co[0].capital += 2e7; for (let i = 0; i < n; i++) R.contratarVarios(g, abrir(g, 'tienda', ['pan', 'granos']), 2); return g }
@@ -914,7 +943,7 @@ it('en el taller se ven el dueño y su personal, haya o no clientes', () => {
 })
 it('la merma cuenta las piezas malas de un taller, sin cobrarlas dos veces', () => {
   const g = M.nuevaPartida('merida', 'X', 7), e = abrir(g, 'taller', ['pan']); correr(g, 90); const h = g.co[0].hist.at(-1)!, i = A.indicadores(g), x = IND.lectura(e, 1)!
-  expect(h.merma).toBe(0); expect(h.desecho).toBeGreaterThan(0); expect(i.merma).toBeCloseTo(h.desecho!); expect(i.mermaPct).toBeLessThan(0.1); expect(x.valor).toBeCloseTo(h.desecho!); cuadra(g); correr(g, 10); expect(A.indicadores(g).merma).toBeGreaterThan(0)
+  const falto = e.ctl!.actas.filter(a => a.tipo === 'total' && a.dia > g.dia - 30).reduce((t, a) => t + a.dif, 0); expect(h.merma).toBeCloseTo(falto); expect(h.desecho).toBeGreaterThan(0); expect(i.merma).toBeCloseTo(h.desecho! + falto); expect(i.mermaPct).toBeLessThan(0.1); expect(x.valor).toBeCloseTo(h.desecho!); cuadra(g); correr(g, 10); expect(A.indicadores(g).merma).toBeGreaterThan(0)
 })
 it('con supervisor te vas a la oficina; sin él atiendes la caja o el mostrador', () => {
   for (const p of ['tortilla', 'queso', 'salsa', 'camiseta', 'pan', 'botanas']) {

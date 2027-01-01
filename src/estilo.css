@@ -230,3 +230,5 @@ header{position:relative}header .logo{margin-left:-10px}
 .mejoras{list-style:none;padding:0;margin:8px 0}.mejoras li{border-bottom:1px solid var(--raya);padding:12px 0}.mejoras p{margin:5px 0}
 .cara .nombre{padding-left:7px;white-space:nowrap}
 .cara .nombre.chico{font-size:8px;padding:0 4px;line-height:1.5}
+
+.ancha{overflow-x:auto}.control{width:100%;border-collapse:collapse;font-size:14px}.control th,.control td{padding:8px 4px;text-align:right;border-bottom:1px solid var(--raya);white-space:nowrap}.control th:first-child,.control td:first-child{text-align:left;white-space:normal}.control th{font-weight:600;color:var(--gris)}

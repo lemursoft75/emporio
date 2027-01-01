@@ -39,7 +39,7 @@ export function gobernar(g: Estado, si: boolean) {
 export function revision(g: Estado): Requisito[] {
   const h = g.co[0].hist.slice(-3), v = h.reduce((a, m) => a + m.l.ventas, 0), k = v > 0 ? h.reduce((a, m) => a + (m.merma ?? 0), 0) / v : 0
   return [
-    { txt: 'Alguien a cargo de Finanzas o de Control Interno', ok: R.cubierto(g, 'finanzas') || R.cubierto(g, 'control') },
+    { txt: 'Alguien a cargo de Finanzas o de Contraloría', ok: R.cubierto(g, 'finanzas') || R.cubierto(g, 'control') },
     { txt: 'La caja no está en negativo', ok: g.co[0].caja >= 0 },
     { txt: `Merma menor a 3 % de la venta (hoy ${(k * 100).toFixed(1)} %)`, ok: k < 0.03 },
     { txt: 'Oficina corporativa abierta', ok: !!oficina(g) },

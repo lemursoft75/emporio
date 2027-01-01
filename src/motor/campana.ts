@@ -134,7 +134,7 @@ export const CAMPANA: Mision[] = [
     historia: 'Diez tiendas, una libreta y un contador que suspira. Un señor de corbata te dijo que podrías cotizar en Bolsa, si primero ordenas el cajón de los recibos.',
     meta: 'Cotiza en la Bolsa, cumple un año ahí y ten 4 reportes trimestrales limpios seguidos.',
     final: 'Tocaste la campana. Tu mamá preguntó si eso significa que ya eres rico, y le explicaste durante dos horas qué es una acción.',
-    pista: 'Todo está en Finanzas. Empieza por la oficina corporativa, el gobierno corporativo y alguien en Finanzas o Control Interno. La auditoría tarda un año, así que no la dejes para después.',
+    pista: 'Todo está en Finanzas. Empieza por la oficina corporativa, el gobierno corporativo y alguien en Finanzas o Contraloría. La auditoría tarda un año, así que no la dejes para después.',
     reto: 'Conserva al menos el 75 % de la compañía.', logrado: g => B.parteTuya(g) >= 0.75 - 1e-9,
     prepara: g => montar(g, { tiendas: Array.from({ length: 10 }, () => M.surtido(g)), gente: 2, caja: GRANDES.campana, mandos: true }),
     metas: g => { const b = g.bolsa, c = b?.cotiza, m = c ? Math.floor((g.dia - c.dia) / 30) : 0; return [

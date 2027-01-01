@@ -12,6 +12,7 @@ import * as CLA from './clase'
 import * as SOC from './socios'
 import * as COR from './corporativo'
 import * as BOL from './bolsa'
+import * as CTL from './control'
 import { anotar, nueva as bitacoraNueva, pesos, type Bitacora } from './bitacora'
 const { P } = D
 
@@ -31,6 +32,7 @@ export interface Empresa {
   id: number; co: number; tipo: Tipo; nombre: string; /** ciudad donde está */ ci: string; x: number; y: number
   u: (Unidad | null)[]; suelo: number; obra: number; dep: number
   /** local rentado: `suelo` guarda el depósito */ rentado: boolean
+  /** faltantes, merma e inventarios físicos */ ctl?: CTL.Libreta
   /** cámaras y control de inventario */ seguro?: boolean
   /** empaca granos y botanas en la trastienda */ empaca?: boolean
   /** venta diaria que se lograría con personal de sobra */ pot: number
@@ -71,7 +73,7 @@ export interface Estado {
   logo: Logo | null
   /** cada cuánto recibe consejos */ modo: Modo
   /** consejos omitidos y el día en que se omitieron */ omitidos: Record<string, number>
-  /** merma del mes en curso, en pesos */ merma: number; /** piezas malas del mes en curso, al costo */ desecho?: number
+  /** reglas de contraloría */ ctl?: CTL.Contraloria; /** merma del mes en curso, en pesos */ merma: number; /** piezas malas del mes en curso, al costo */ desecho?: number
   fin: null | 'quiebra'; gano: boolean
   /** rango más alto del juego libre */ rango?: number
   /** solo en actividades de clase */ clase?: CLA.EnClase
@@ -674,7 +676,7 @@ function mercado(g: Estado) {
     const q = q0 * Math.min(1, RH.atiende(g, e) / (pot.get(e) || 1)), c = g.co[e.co], d = demanda(g, p), s = (sumas[p] ??= { v: [0, 0], imp: 0, tot: 0 })
     c.caja += q * u.precio; c.l.ventas += q * u.precio; c.l.costo += q * u.s.c
     e.mes.rev += q * u.precio; e.mes.cogs += q * u.s.b
-    const pierde = q * u.precio * RH.merma(g, e); if (e.co === 0) g.merma += pierde
+    const pierde = e.co === 0 ? CTL.perder(g, e, q * u.precio) : q * u.precio * RH.merma(g, e); if (e.co === 0) g.merma += pierde
     gastar(g, e.co, 'operacion', pierde, e); salida(u, q); sacar(u.s, q); u.cuota = u.cuota * 0.8 + (q / d) * 0.2; s.v[e.co] += q; s.imp += q * u.precio; s.tot += q
   }
   for (const p of D.CONSUMO) {
@@ -758,6 +760,7 @@ export function dia(g: Estado) {
   for (const e of g.emp) for (const u of e.u) if (u) u.sal = u.sal * 0.8 + u.hoy * 0.2
   if (g.dia % 10 === 0) enTodas(g, () => gerentes(g))
   enTodas(g, () => { g.ev = g.ev.filter(e => e.fin > g.dia) })
+  CTL.dia(g)
   if (g.dia % 30 === 0) cierreMes(g)
   if (g.logo?.impulso && g.dia === g.logo.dia + D.CAMBIO_LOGO.dias) avisar(g, 'La gente ya reconoce tu logo nuevo y le gusta: durante un año tus tiendas atraen más clientes.', 'bien')
   misiones(g); RAN.revisar(g)

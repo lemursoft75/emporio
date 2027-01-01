@@ -179,7 +179,15 @@ export const COSTO_ALTA = 2500
 /** Cuánto suben las ventas de lo demás si la tienda tiene un producto gancho. */
 export const EFECTO_GANCHO = 1.18
 /** Bolsas, limpieza y merma inevitable, como parte de la venta. El descuido la sube: ver `merma` en rh. */
-export const MERMA = 0.013
+export const MERMA = 0.011
+/** Contraloría. `oculto`: parte de la pérdida que no se ve hasta contar. Tolerancias sobre la venta; `total` y `arqueo`, cada cuántos meses. */
+export const CONTROL = {
+  oculto: 0.35, planta: 0.002, disuade: 0.25, abc: 0.7, total: 4, arqueo: 3,
+  inventario: 0.006, merma: { tienda: 0.015, super: 0.015, taller: 0.035, fabrica: 0.02 }, tolArqueo: 0.01,
+  /** lo que paga del excedente quien responde por el negocio; el resto se reparte */ responsable: { inventario: 0.3, merma: 0.5 },
+  /** parte del sueldo que se descuenta al mes */ descuento: 0.1,
+  horas: { chico: 3, grande: 6 }, fondo: { tienda: 2000, taller: 2000, super: 10_000, fabrica: 15_000 },
+}
 /** Producir (insumos y proceso) cuesta esta parte del precio de mayorista; el personal y la planta van aparte. */
 export const COSTO_PRODUCIR = 0.54
 /** Un taller compra y produce en pequeño: cada pieza le cuesta más. */

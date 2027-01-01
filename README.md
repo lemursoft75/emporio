@@ -41,6 +41,10 @@ Una partida incluye las cuatro ciudades. `Estado.ciudad` es la que está en uso 
 
 `src/motor/conflictos.ts` reparte los casos (personal, proveedores, equipo y clientes) entre el dueño y sus gerentes; `src/motor/perfil.ts` arma el expediente de cada persona, `src/motor/romances.ts` define las relaciones entre empleados (con renuncia se paga el finiquito y pueden demandar; con liquidación completa, no) y `src/motor/incidentes.ts` los que no son del personal, sus efectos temporales y sus opciones. Las cifras son estimaciones adaptadas al juego.
 
+## Contraloría
+
+`src/motor/control.ts` separa la pérdida en merma visible y faltante oculto (`CONTROL.oculto`), que solo aparece al contar. El último domingo del mes se cuentan tiendas, talleres y fábricas; los supermercados hacen un conteo rápido de los productos de más valor (ABC) y uno total cada cuatro meses. Ayuda la mitad del personal si son hasta 4 personas y el 20 % si son más, con tiempo extra doble. Lo que rebasa la tolerancia se cobra: del faltante, 30 % a quien supervisa; de la merma, 50 %; el resto entre los demás, con tope de un mes de sueldo. Cada tres meses hay arqueo de caja chica. Lo hacen Contraloría y Auditoría o, si no existen, el dueño. Un mal clima empeora todo. Las tolerancias son estimaciones.
+
 ## Estrés y jerarquía
 
 `src/motor/estres.ts` calcula el estrés del dueño, la dirección, las gerencias, las jefaturas y los supervisores: de dónde viene, qué provoca arriba de 85 % y de 95 %, y qué salidas hay. Los puestos de apoyo son `ger:<departamento>` y `jef:<departamento>`; `dg` es la Dirección General, que se abre al llegar a la presidencia (10 tiendas o 3 fábricas).

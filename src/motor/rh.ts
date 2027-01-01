@@ -12,8 +12,8 @@ import { factor } from './incidentes'
 import * as E from './estres'
 import { anotar, pesos } from './bitacora'
 
-/** Siete direcciones centrales, una regional por ciudad (`reg:cancun`), la general (`dg`) y los apoyos que se crean: gerencia (`ger:rh`) y jefatura (`jef:rh`). */
-export type Puesto = 'operaciones' | 'comercial' | 'rh' | 'finanzas' | 'compras' | 'logistica' | 'control' | 'dg' | `reg:${string}` | `ger:${string}` | `jef:${string}`
+/** Ocho direcciones centrales, una regional por ciudad (`reg:cancun`), la general (`dg`) y los apoyos que se crean: gerencia (`ger:rh`) y jefatura (`jef:rh`). */
+export type Puesto = 'operaciones' | 'comercial' | 'rh' | 'finanzas' | 'compras' | 'logistica' | 'control' | 'auditoria' | 'dg' | `reg:${string}` | `ger:${string}` | `jef:${string}`
 export interface DatosPuesto { id: Puesto; nombre: string; corto: string; desde: number; base: number; texto: string }
 /** Lo que se lleva de estrés cada mando. */
 export interface Presion { /** resuelve sin preguntarte */ solo?: boolean; /** 0 a 100 */ estres?: number; /** último día en que pidió ayuda */ alerta?: number; /** último aumento */ subida?: number; /** meses seguidos al límite */ agotado?: number; /** reportes en su expediente */ hist?: Reporte[]; /** estudios con los que entró */ edu?: string; /** foto que subió el jugador */ img?: string; /** ya se eligieron su nombre y su foto: no se pueden cambiar */ fijo?: boolean }
@@ -24,7 +24,7 @@ export interface Ejecutivo extends Presion { nombre: string; gen?: 'm' | 'h'; fo
 export interface Candidato { nombre: string; /** cómo se dibuja, si no basta el nombre */ gen?: 'm' | 'h'; hab: number; pide: number; edu?: string; img?: string; /** retrato elegido, solo mandos */ foto?: number; /** empresa que publicó la vacante */ en?: number }
 export interface Empleado extends Presion { id: number; nombre: string; gen?: 'm' | 'h'; oficio: Oficio; emp: number; sueldo: number; hab: number; desde: number
   /** días en que se le levantó un acta */ actas?: number[]; /** conflictos en los que ha participado */ inc?: number
-  /** último día que no viene */ ausente?: number; /** hasta cuándo sigue de malas */ tenso?: number; /** día en que se irá sin avisar */ seVa?: number; /** ya aprovechó sus estudios al ascender */ prep?: boolean; /** nombre con el que entró, si se lo cambiaron */ orig?: string
+  /** último día que no viene */ ausente?: number; /** hasta cuándo sigue de malas */ tenso?: number; /** día en que se irá sin avisar */ seVa?: number; /** faltantes por descontar de su sueldo */ debe?: number; /** ya aprovechó sus estudios al ascender */ prep?: boolean; /** nombre con el que entró, si se lo cambiaron */ orig?: string
   /** relación sin resolver y cuándo vuelve a dar problemas */ amor?: { b?: number; pu?: Puesto; nombre?: string; dia: number } }
 export type Aspirante = Candidato
 export interface Baja { nombre: string; motivo: 'renuncia' | 'despido' | 'abandono' | 'causa' | 'interes'; pago: number; dia: number }
@@ -59,7 +59,8 @@ export const PUESTOS: DatosPuesto[] = [
   { id: 'finanzas', nombre: 'Dirección de Finanzas', corto: 'Finanzas', desde: 11, base: 15000, texto: 'Consigue crédito más barato y un límite más alto.' },
   { id: 'compras', nombre: 'Dirección de Compras', corto: 'Compras', desde: 14, base: 14000, texto: 'Negocia con los mayoristas: tu mercancía cuesta hasta 3 % menos.' },
   { id: 'logistica', nombre: 'Dirección de Logística', corto: 'Logística', desde: 18, base: 13000, texto: 'Organiza rutas y bodegas: bajan los fletes y el gasto central de reparto.' },
-  { id: 'control', nombre: 'Dirección de Control Interno', corto: 'Control', desde: 22, base: 13000, texto: 'Vigila inventarios y cajas: bajan la merma y el robo en todas tus tiendas.' },
+  { id: 'control', nombre: 'Dirección de Contraloría', corto: 'Contraloría', desde: 22, base: 13000, texto: 'Hace los inventarios físicos por ti y vigila la merma: bajan las pérdidas y el robo en todos tus negocios.' },
+  { id: 'auditoria', nombre: 'Dirección de Auditoría', corto: 'Auditoría', desde: 24, base: 13000, texto: 'Hace por ti los arqueos de caja chica. Saber que alguien revisa baja los faltantes.' },
 ]
 /** Departamento al que pertenece un puesto. */
 export const base = (p: Puesto) => (p.startsWith('ger:') || p.startsWith('jef:') ? p.slice(4) : p) as Puesto

@@ -1,5 +1,6 @@
 import { Analisis, Que } from './Estudio'
 import * as ES from '../motor/estudio'
+import { Control, ControlEmpresa } from './Control'
 import type { Termino } from '../motor/estudio'
 import { anotar } from '../motor/bitacora'
 import { PanelMision } from './Campana'
@@ -152,6 +153,7 @@ export function VistaEmpresa({ e, ...c }: Ctx & { e: Empresa }) {
     </div>}
     {i === null && esPlanta(e) && <Ingenieria {...c} e={e} />}
     {mia && i === null && <Personal {...c} e={e} />}
+    {mia && i === null && <ControlEmpresa g={g} e={e} />}
     {i === null && mia && !esApoyo(e) && <p className="nota">{e.sup ? 'Toca un pasillo para cambiar su precio, su proveedor o su producto.' : 'Toca una casilla para configurarla. Las casillas vecinas, también en diagonal, se pasan la mercancía solas.'}</p>}
     {i !== null && !u && mia && <><h3>Añadir departamento, {corta(M.costoDepto(g, e.tipo, !!e.sup))}</h3><div className="seg">{(e.sup ? ['venta', 'publicidad'] as const : D.TIPOS[e.tipo].deptos).map(t => <button key={t} disabled={g.co[0].caja < M.costoDepto(g, e.tipo, !!e.sup)} onClick={() => { M.ponerDepto(g, e, i, t); c.cambio() }}><Glifo n={t} /> {D.NOMBRE_DEPTO[t]}</button>)}</div></>}
     {i !== null && u && <Editor key={i} {...c} e={e} i={i} u={u} mia={mia} />}
@@ -167,7 +169,7 @@ function Personal({ g, cambio, aviso, e }: Ctx & { e: Empresa }) {
     {!esApoyo(e) && !RH.conMando(g, e) && q.length > 0 && <p className="nota">Sin ti y sin supervisor se atiende 12 % peor y sube la merma. Asciende a alguien en Equipo, Nómina.</p>}
     <Aspirantes g={g} cambio={cambio} aviso={aviso} e={e} />
     <div className="fila">{e.tipo === 'tienda' && !soy && <button onClick={() => { g.rh.dueno = e.id; cambio(); aviso(`Ahora atiendes ${e.nombre}.`) }}>Atender yo esta tienda</button>}{e.tipo === 'taller' && !soy && <button onClick={() => { g.rh.dueno = e.id; cambio(); aviso(`Ahora trabajas en ${e.nombre}: necesita una persona menos.`) }}>Trabajar yo en este taller</button>}</div>
-    {e.tipo === 'tienda' && <><h3>Seguridad</h3>{e.seguro ? <p>Con cámaras y control de inventario pierdes {pct(RH.merma(g, e))} de la venta en merma y robo.</p> : <><p>Hoy pierdes {pct(RH.merma(g, e))} de la venta en merma, robo y limpieza. Con cámaras, rejas y conteo bajaría a {pct(RH.merma(g, { ...e, seguro: true }))}, por {plata(D.SEGURIDAD.mes * g.pl)} al mes.</p><button disabled={caja < D.SEGURIDAD.costo * g.pl} onClick={() => { if (M.asegurar(g, e)) { cambio(); aviso('Seguridad instalada.') } }}>Instalar por {corta(D.SEGURIDAD.costo * g.pl)}</button></>}</>}
+    {e.tipo === 'tienda' && <><h3>Seguridad</h3>{e.seguro ? <p>Con cámaras y control de inventario pierdes {pct(RH.merma(g, e))} de la venta en merma y robo.</p> : <><p>Se estima que pierdes {pct(RH.merma(g, e))} de la venta en merma, robo y limpieza. Con cámaras, rejas y conteo bajaría a {pct(RH.merma(g, { ...e, seguro: true }))}, por {plata(D.SEGURIDAD.mes * g.pl)} al mes.</p><button disabled={caja < D.SEGURIDAD.costo * g.pl} onClick={() => { if (M.asegurar(g, e)) { cambio(); aviso('Seguridad instalada.') } }}>Instalar por {corta(D.SEGURIDAD.costo * g.pl)}</button></>}</>}
     {e.tipo === 'tienda' && <><h3>Trastienda</h3>{e.empaca ? <p>Empacas granos y botanas a granel: te cuestan {pct(D.EMPACAR.ahorro)} menos.</p> : <><p>Con selladora, báscula y bolsas empacas tú los granos y las botanas, y te cuestan {pct(D.EMPACAR.ahorro)} menos.</p>{e.u.some(u => u?.t === 'venta' && u.p && D.EMPACAR.productos.includes(u.p)) ? <button disabled={caja < D.EMPACAR.costo * g.pl} onClick={() => { if (M.empacar(g, e)) { cambio(); aviso('Ya empacas en la trastienda.') } }}>Equipar por {corta(D.EMPACAR.costo * g.pl)}</button> : <p className="nota">Esta tienda no vende ninguno de los dos.</p>}</>}</>}
     {e.rentado && <><h3>Local rentado</h3><p>Pagas {plata(M.rentaMes(g, e.x, e.y))} al mes. Comprarlo cuesta {corta(valor)} menos tu depósito.</p>{caja >= D.CAJA_COMPRAR ? <button disabled={caja < valor - e.suelo} onClick={() => { if (M.comprarLocal(g, e)) { cambio(); aviso('El local ya es tuyo: no pagas más renta.') } }}>Comprar por {corta(valor - e.suelo)}</button> : <p className="nota">Podrás comprar cuando tengas 1.5 millones de pesos en caja.</p>}</>}
   </section>
@@ -274,12 +276,13 @@ function Salud({ g }: Pick<Ctx, 'g'>) {
     <p className={neto <= 0 ? 'mal' : 'nota'}>{neto <= 0 ? antes > 0 ? `Tu negocio deja ${plata(antes)} al mes antes de tu sueldo, y estás cobrando más que eso.` : 'El negocio pierde dinero aun sin tu sueldo: revisa productos, precios y personal.' : 'Promedio de los últimos tres meses. Guarda al menos dos meses de gastos fijos para imprevistos.'}</p></>
 }
 export function Finanzas({ g, cambio, aviso, reporte }: Ctx & { reporte: () => void }) {
-  const c = g.co[0], b = M.balance(g, 0), lim = M.limiteCredito(g, 0), [t, setT] = useState(0), [r, setR] = useState(0), [ana, setAna] = useState(false)
+  const c = g.co[0], b = M.balance(g, 0), lim = M.limiteCredito(g, 0), [t, setT] = useState(0), [r, setR] = useState(0), [ana, setAna] = useState(0)
   const mes = r === 0 ? [] : r === 1 ? c.hist.slice(-1) : c.hist.slice(-12)
   const l: Libro = r === 0 ? c.l : mes.reduce((a, h) => { for (const k in a) a[k as keyof Libro] += h.l[k as keyof Libro]; return a }, { ventas: 0, costo: 0, nomina: 0, renta: 0, operacion: 0, ejecutivos: 0, personal: 0, central: 0, publicidad: 0, depreciacion: 0, interes: 0, impuesto: 0, otros: 0 })
   const s = (k: 'dInv' | 'capex' | 'dDeuda' | 'dCaja' | 'dSocio') => r === 0 ? { dInv: b.inv - c.invIni, capex: c.capexMes, dDeuda: c.deudaMes, dCaja: c.caja - c.cajaIni, dSocio: c.socioMes }[k] : mes.reduce((a, h) => a + h[k], 0)
   const monto = Math.max(50_000, Math.round(Math.max(lim, c.deuda) / 5 / 50_000) * 50_000)
-  const pestanas = <><h2>Finanzas</h2><div className="seg">{['Cuentas', 'Análisis'].map((x, i) => <button key={x} aria-pressed={ana === !!i} onClick={() => setAna(!!i)}>{x}</button>)}</div></>
+  const pestanas = <><h2>Finanzas</h2><div className="seg">{['Cuentas', 'Análisis', 'Control'].map((x, i) => <button key={x} aria-pressed={ana === i} onClick={() => setAna(i)}>{x}</button>)}</div></>
+  if (ana === 2) return <>{pestanas}<Control g={g} cambio={cambio} /></>
   if (ana) return <>{pestanas}<button className="principal" onClick={reporte}>Hacer reporte en PDF</button><Analisis g={g} /></>
   return <>{pestanas}
     <Linea v={c.hist.map(h => h.patrimonio)} />

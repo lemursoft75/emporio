@@ -253,8 +253,8 @@ describe('cuatro ciudades en una partida', () => {
     const { g, lejana } = red(); const t = abrir(g, 'taller', ['pan']), o = M.proveedores(g, lejana, 'pan').find(q => q.e === t)!; expect(o).toBeTruthy(); expect(o.flete).toBeGreaterThan(M.proveedores(g, g.emp[0], 'pan').find(q => q.e === t)!.flete)
     correr(g, 90); expect(lejana.u[1]!.s.c).toBeLessThan(M.en(g, 'cancun', () => M.precioImportacion(g, 'pan'))); cuadra(g); t.co = 1; expect(M.proveedores(g, lejana, 'pan').some(q => q.e === t)).toBe(false); t.co = 0
   })
-  it('la red cuadra durante 12 años desde cualquier ciudad y llega a las cuatro', () => {
-    for (const c of CIUDADES) { const g = M.nuevaPartida(c.id, 'X', 77); for (let m = 0; m < 288 && !g.fin; m++) { administrarRed(g); correr(g, 15); if (m % 8 === 0) cuadra(g) } expect(g.fin).toBeFalsy(); expect(g.abiertas.length).toBeGreaterThanOrEqual(c.id === 'campeche' ? 2 : 4); cuadra(g) }
+  for (const c of CIUDADES) it(`la red cuadra durante 12 años desde ${c.nombre} y llega a las cuatro`, () => {
+    const g = M.nuevaPartida(c.id, 'X', 77); for (let m = 0; m < 288 && !g.fin; m++) { administrarRed(g); correr(g, 15); if (m % 8 === 0) cuadra(g) } expect(g.fin).toBeFalsy(); expect(g.abiertas.length).toBeGreaterThanOrEqual(c.id === 'campeche' ? 2 : 4); cuadra(g)
   }, 60000)
 })
 describe('diez direcciones', () => {
@@ -512,7 +512,7 @@ describe('relaciones entre empleados', () => {
   const ej = (g: M.Estado, p: R.Puesto) => { g.rh.ej[p] = { nombre: 'Jefe ' + p, foto: -1, hab: 60, sueldo: 20000, desde: 100, quejas: 0 } }
   it('sin evidencia solo se habla; si no funciona, vuelve con evidencia', () => {
     const { g, q } = con(); let volvio = false, sirvio = false
-    for (let s = 1; s < 30 && !(volvio && sirvio); s++) { g.rh.sem = s * 77; delete q[0].amor; const c = caso(g, { b: q[1].id, evid: false }); expect(C.opciones(g, c).map(o => o.id)).toEqual(['hablar']); expect(C.decidir(g, c, 'ambos')).toBeNull(); expect(C.decidir(g, c, 'hablar')).toBeTruthy(); expect(g.rh.casos).not.toContain(c); if (q[0].amor) { const x = L.pendiente(g, q[0])!; expect(x.evid).toBe(true); expect(x.b).toBe(q[1].id); volvio = true } else sirvio = true }
+    for (let s = 1; s < 30 && !(volvio && sirvio); s++) { g.rh.sem = s * 77; delete q[0].amor; const c = caso(g, { b: q[1].id, evid: false }); expect(C.opciones(g, c).map(o => o.id)).toEqual(['hablar']); expect(C.decidir(g, c, 'ambos')).toBeNull(); expect(C.decidir(g, c, 'hablar')).toBeTruthy(); expect(g.rh.casos).not.toContain(c); if (q[0].amor) { const x = L.pendiente(g, q[0], g.emp.find(x => x.id === q[0].emp)!)!; expect(x.evid).toBe(true); expect(x.b).toBe(q[1].id); volvio = true } else sirvio = true }
     expect(volvio && sirvio).toBe(true); const c = caso(g, { b: q[1].id, evid: false }); correr(g, C.PLAZO); expect(g.rh.casos).not.toContain(c)
   })
   it('separar exige un puesto disponible en otra sucursal', () => {
@@ -899,6 +899,19 @@ describe('la tienda por dentro', () => {
     const otro = R.contratarAux(g, p)!; expect(R.moverAux(g, q, o)).toBe(true); expect(R.gerenciaDe(g, q)).toBe(o); expect(R.auxTotal(g)).toBe(2); const n = g.rh.gente.length; R.despedirEmpleado(g, q); expect(g.rh.bajas[0]).toMatchObject({ nombre: 'Ana Ku', motivo: 'despido' }); expect(R.auxiliares(g)).toEqual([otro]); expect(g.rh.gente.length).toBe(n)
     while (R.contratarAux(g, p)); g.rh.reponer = false; g.rh.clima = 5; for (let i = 0; i < 24 && R.auxTotal(g) === 5; i++) { g.rh.clima = 5; correr(g, 30) } expect(R.auxTotal(g)).toBeLessThan(5); cuadra(g)
     g.rh.aux = { [p]: [{ nombre: 'Viejo Uc' }, { nombre: 'Nuevo Ku' }] } as never; arreglar(g); const [a, b] = R.auxDe(g, p); expect(a).toMatchObject({ nombre: 'Viejo Uc', hab: 50, oficio: 'aux' }); expect(a.id).not.toBe(b.id); expect(a.sueldo).toBeGreaterThan(5000); const z = JSON.stringify(g.rh.aux); arreglar(g); expect(JSON.stringify(g.rh.aux)).toBe(z)
+  })
+  it('los conflictos entre auxiliares los ve su gerente, con actas, cambio de gerencia y reemplazo', () => {
+    const p: R.Puesto = 'ger:operaciones', o: R.Puesto = 'ger:finanzas', jefe = (n: string) => ({ nombre: n, foto: -1, hab: 70, sueldo: 3e4, desde: 0, quejas: 0 })
+    const con = () => { const g = M.nuevaPartida('merida', 'X', 5); g.co[0].caja += 5e6; g.co[0].capital += 5e6; abrir(g, 'tienda', ['pan']); g.rh.ej = { [p]: jefe('Gerente Uno'), [o]: jefe('Gerente Dos') } as never; g.rh.creados.push(p, o); const a = R.contratarAux(g, p)!, b = R.contratarAux(g, p)!; return { g, a, b } }
+    const mete = (g: M.Estado, x: object) => { const c = { id: ++g.rh.numCaso, dia: g.dia, emp: -1, ger: p, justo: false, txt: '', ...x } as C.Caso; g.rh.casos = [c]; return c }
+    { const { g, a, b } = con(), c = mete(g, { tipo: 'pleito', a: a.id, b: b.id }); expect(C.empresaDe(g, c)!.nombre).toBe('Gerencia de Operaciones'); expect(C.delegados(g, c).map(j => j.nombre)).toEqual(['Gerente Uno']); C.decidir(g, c, 'separar'); expect(R.gerenciaDe(g, b)).toBe(o); expect(R.auxTotal(g)).toBe(2); cuadra(g) }
+    { const { g, a } = con(); for (let i = 0; i < 3; i++) expect(C.decidir(g, mete(g, { tipo: 'insubordinacion', a: a.id }), 'acta')).toBeTruthy(); expect(R.actas(g, a)).toBe(3); expect(a.hist).toHaveLength(3); expect(R.costoDespido(g, a)).toBe(R.finiquito(g, a)); C.decidir(g, mete(g, { tipo: 'retardo', a: a.id }), 'despedir'); expect(R.auxTotal(g)).toBe(1); expect(g.rh.bajas[0].motivo).toBe('causa'); cuadra(g) }
+    { const { g, a } = con(), antes = R.ayuda(g, p); a.ausente = g.dia + 1; expect(R.ayuda(g, p)).toBeLessThan(antes); a.ausente = undefined; a.seVa = g.dia + 1; g.rh.reponer = false; for (let i = 0; i < 2; i++) M.dia(g); const c = g.rh.casos.find(x => x.tipo === 'abandono'); expect(R.alguien(g, a.id)).toBeUndefined(); if (c) { expect(c.ger).toBe(p); expect(C.opciones(g, c).map(x => x.id)).toEqual(['candidatos', 'reemplazar', 'dejar']); C.decidir(g, c, 'reemplazar'); expect(R.auxTotal(g)).toBe(2) } cuadra(g) }
+    { const { g, a, b } = con(), c = mete(g, { tipo: 'romance', a: a.id, b: b.id, evid: true }); expect(L.opciones(g, c).find(x => x.id === 'separar')!.no).toBeUndefined(); C.decidir(g, c, 'separar'); expect(R.gerenciaDe(g, a)).not.toBe(R.gerenciaDe(g, b)); const d = mete(g, { tipo: 'romance', a: a.id, pu: p, nombre: 'Gerente Uno', evid: true }); expect(C.delegados(g, d)).toEqual([]) }
+    // En el juego normal aparecen y nadie se pierde.
+    const { g } = con(); while (R.contratarAux(g, p)); while (R.contratarAux(g, o)); g.rh.clima = 40; const vistos = new Set<string>()
+    for (let i = 0; i < 1100; i++) { M.dia(g); for (const c of g.rh.casos) if (c.ger) vistos.add(c.tipo); for (const r of g.rh.resueltos) if (r.quien.startsWith('Gerente')) vistos.add('gerente'); if (i % 7 === 0) C.atender(g); g.co[0].caja = Math.max(g.co[0].caja, 1e5) }
+    expect(vistos.has('gerente')).toBe(true); expect(vistos.size).toBeGreaterThan(2); expect(new Set(R.auxiliares(g).map(q => q.id)).size).toBe(R.auxTotal(g))
   })
   it('los auxiliares cuestan sueldo, bajan el estrés de su gerente y tienen límite', () => {
     const g = M.nuevaPartida('merida', 'X', 5); g.co[0].caja = 5e6; for (let i = 0; i < 12; i++) abrir(g, 'tienda', ['pan', 'granos'])

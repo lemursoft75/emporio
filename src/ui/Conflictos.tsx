@@ -9,14 +9,14 @@ import { pct } from './util'
 
 const VECES = (p: number) => `Funciona ${Math.round(p * 10)} de cada 10 veces.`
 function Persona({ g, id }: { g: Estado; id?: number }) {
-  const q = g.rh.gente.find(x => x.id === id); if (!q) return null
+  const q = R.alguien(g, id); if (!q) return null
   const n = R.actas(g, q), m = Math.floor((g.dia - q.desde) / 30)
   return <li><b>{q.nombre}</b><span>Habilidad {Math.round(q.hab)}, {m < 12 ? `${m} ${m === 1 ? 'mes' : 'meses'}` : `${Math.floor(m / 12)} ${m < 24 ? 'año' : 'años'}`} contigo{(q.inc ?? 0) > 1 && `, ${q.inc} incidentes`}{n > 0 && `, ${n} ${n === 1 ? 'acta' : 'actas'}`}</span></li>
 }
 /** Con quién puedes dejar el asunto y qué tan arriesgado es. */
 function Delegar({ g, c, hecho }: { g: Estado; c: Caso; hecho: (t: string, j?: Jefe) => void }) {
   const l = C.delegados(g, c).slice(0, 2), alta = C.estrategico(g, c)
-  if (!l.length) return <p className="nota">{alta ? 'Es un tema estratégico: lo puedes delegar cuando tengas una gerencia o dirección de esa área.' : `Aquí no hay a quién delegarle: ${g.emp.find(e => e.id === c.emp)?.tipo === 'oficina' ? '' : 'asciende a un supervisor en Nómina o '}crea una jefatura en Organigrama.${R.ejes(g).length ? ' Las gerencias y direcciones solo ven temas estratégicos.' : ''}`}</p>
+  if (!l.length) return <p className="nota">{alta ? 'Es un tema estratégico: lo puedes delegar cuando tengas una gerencia o dirección de esa área.' : c.ger ? 'Aquí no hay a quién delegarle: contrata a alguien para esa gerencia o crea una jefatura en Organigrama.' : `Aquí no hay a quién delegarle: ${g.emp.find(e => e.id === c.emp)?.tipo === 'oficina' ? '' : 'asciende a un supervisor en Nómina o '}crea una jefatura en Organigrama.${R.ejes(g).length ? ' Las gerencias y direcciones solo ven temas estratégicos.' : ''}`}</p>
   return <><h4>Delegarlo</h4><div className="opciones">{l.map(j => { const p = C.acierto(g, c, j), s = Math.round(j.quien.estres ?? 25)
     return <button key={j.cargo + j.nombre} className="delega" onClick={() => { const r = C.delegar(g, c, j); hecho(`${j.nombre} ${r.bien ? 'lo resolvió' : 'no lo manejó bien'}. ${r.t}`, j) }}><b>Delegar a {j.nombre}</b><small>{j.cargo[0].toUpperCase() + j.cargo.slice(1)}, habilidad {Math.round(j.hab)}{s >= 85 ? `, con ${s} % de estrés` : ''}. <b>Riesgo {C.riesgo(p)}</b>: le sale bien {Math.round(p * 10)} de cada 10 veces. Si no, {C.siFalla(c)}.</small></button> })}</div><h4>Resolverlo tú</h4></>
 }
@@ -42,14 +42,14 @@ export function Buzon({ n, abrir }: { n: number; abrir: () => void }) {
   return <button className={'buzon' + (n ? ' lleno' : '')} aria-label={n ? `Buzón: ${n === 1 ? '1 problema' : `${n} problemas`} sin resolver` : 'Buzón sin problemas'} onClick={abrir}><Glifo n="buzon" s={24} />{n > 0 && <i>{n}</i>}</button>
 }
 export function Conflictos({ g, cambio, aviso }: { g: Estado; cambio: () => void; aviso: (t: string) => void }) {
-  const r = g.rh, ano = r.resueltos.filter(x => x.dia > g.dia - 360), bien = ano.filter(x => x.ok).length, tensos = r.gente.filter(q => (q.tenso ?? 0) > g.dia).length, faltan = r.gente.filter(q => R.ausente(g, q))
+  const r = g.rh, ano = r.resueltos.filter(x => x.dia > g.dia - 360), bien = ano.filter(x => x.ok).length, todos = [...r.gente, ...R.auxiliares(g)], tensos = todos.filter(q => (q.tenso ?? 0) > g.dia).length, faltan = todos.filter(q => R.ausente(g, q))
   const mias = g.emp.filter(e => e.co === 0), tuyos = (tipo: C.TipoCaso) => mias.filter(e => (tipo === 'cliente' ? e.tipo === 'tienda' : tipo !== 'retardo' || R.enEmpresa(g, e).length > 0) && !C.responsable(g, { id: 0, tipo, emp: e.id, a: -1, dia: 0, txt: '', justo: false }))
   const areas = ([['Personal', 'retardo'], ['Proveedores', 'proveedor'], ['Equipo descompuesto', 'equipo'], ['Quejas de clientes', 'cliente']] as const).map(([n, t]) => [n, tuyos(t)] as const)
   const confia = [...r.gente, ...R.ejes(g)].filter(x => x.solo)
   return <>
     {r.casos.length > 0 ? r.casos.map(c => <section className="editor" key={c.id}><VerCaso g={g} c={c} hecho={t => { cambio(); aviso(t) }} /></section>) : <p>No tienes problemas por atender.</p>}
     <dl><dt>Casos en 12 meses</dt><dd>{ano.length}</dd>{ano.length > 0 && <><dt>Terminaron bien</dt><dd>{pct(bien / ano.length)}</dd></>}<dt>Personas molestas, rinden 10 % menos</dt><dd className={tensos ? 'mal' : ''}>{tensos}</dd><dt>No vinieron hoy</dt><dd className={faltan.length ? 'mal' : ''}>{faltan.length}</dd></dl>
-    <h3>A quién delegar</h3><p className="nota">Lo operativo lo puedes delegar a quien supervise el local o a la jefatura del área. Gerencias y direcciones solo ven lo estratégico: demandas laborales, reparaciones muy caras y relaciones que involucran a un directivo. Delegar tiene riesgo: entre más habilidad y menos estrés tenga esa persona, mejor le sale. Cada caso le suma estrés.</p>
+    <h3>A quién delegar</h3><p className="nota">Lo operativo lo puedes delegar a quien supervise el local o a la jefatura del área. Cada gerencia atiende además los problemas de sus propios auxiliares. Fuera de eso, gerencias y direcciones solo ven lo estratégico: demandas laborales, reparaciones muy caras y relaciones que involucran a un directivo. Delegar tiene riesgo: entre más habilidad y menos estrés tenga esa persona, mejor le sale. Cada caso le suma estrés.</p>
     <label className="op"><input type="checkbox" checked={!!r.delega} onChange={e => { r.delega = e.target.checked || undefined; cambio() }} /> Delegar siempre, sin preguntarme</label>
     {!r.delega && confia.length > 0 && <div className="lista">{confia.map(x => <div className="reg" key={x.nombre}><span className="g1">{x.nombre}<small className="bloque">Resuelve sin preguntarte</small></span><button onClick={() => { delete x.solo; cambio() }}>Volver a preguntarme</button></div>)}</div>}
     <dl>{areas.map(([n, l]) => <Fragment key={n}><dt>{n}</dt><dd>{!mias.length ? 'Sin empresas' : !l.length ? 'Lo puedes delegar' : l.length === mias.length ? 'Tú' : `Tú, en ${l.length} de ${mias.length}`}</dd></Fragment>)}</dl>

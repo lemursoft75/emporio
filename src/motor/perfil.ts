@@ -43,7 +43,7 @@ export function registrar(g: Estado, c: Caso, tit: string, res: string, quien: s
   if (c.tipo === 'romance' && !c.evid) return
   const susp = id === 'suspender', x: Reporte = { dia: g.dia, tit, txt: c.txt, res, quien, ...(susp || id === 'acta' ? { acta: true } : {}), ...(susp ? { susp } : {}) }
   const j = c.pu && g.rh.ej[c.pu]
-  for (const q of [...g.rh.gente.filter(q => q.id === c.a || q.id === c.b), ...(j && j.nombre === c.nombre ? [j] : [])]) q.hist = [x, ...(q.hist ?? [])].slice(0, TOPE)
+  for (const q of [...[...g.rh.gente, ...Object.values(g.rh.aux ?? {}).flatMap(l => l ?? [])].filter(q => q.id === c.a || q.id === c.b), ...(j && j.nombre === c.nombre ? [j] : [])]) q.hist = [x, ...(q.hist ?? [])].slice(0, TOPE)
 }
 /** Reportes de la persona, del más nuevo al más viejo. Incluye las actas anteriores a que existiera el expediente. */
 export function historial(q: Empleado | Ejecutivo): Reporte[] {

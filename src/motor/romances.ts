@@ -1,15 +1,22 @@
 // Relaciones sentimentales en el trabajo. Las reglas son las mismas para cualquier pareja:
 // lo que importa es si hay evidencia y si una persona manda sobre la otra.
 import type { Empresa, Estado } from './motor'
-import type { Caso, Jefe, Opcion } from './conflictos'
+import type { Caso, Jefe, Opcion, Sitio } from './conflictos'
 import * as R from './rh'
 import type { Ejecutivo, Empleado, Puesto } from './rh'
 import { sumar } from './estres'
 
 const RUMOR = ['Siempre llegan y se van al mismo tiempo', 'En el grupo de WhatsApp ya circulan bromas', 'Siempre piden el mismo turno y el mismo descanso', 'Alguien del equipo lo comentó, pero nadie ha visto nada']
 const PRUEBA = ['Un cliente vio que se besaban en la bodega en horas de trabajo', 'Lo confirmaron: son pareja y se cubren los turnos', 'Dejaron la caja sola para verse atrás, y quedó grabado en la cámara', 'Subieron una foto de pareja con el uniforme puesto']
+/** En oficina, entre auxiliares. */
+const PRUEBA_OFI = ['Los vieron besarse en la sala de juntas en horas de trabajo', 'Lo confirmaron: son pareja y se cubren los retrasos', 'Mandaron por error un mensaje muy personal al grupo de la oficina', 'Subieron una foto de pareja desde la oficina']
 const pesos = (v: number) => '$' + Math.round(v).toLocaleString('es-MX')
-const gente = (g: Estado, id?: number) => g.rh.gente.find(q => q.id === id)
+const gente = R.alguien
+/** Otra gerencia con gerente y con lugar para un auxiliar más; primero la que menos tiene. */
+export function otraGerencia(g: Estado, ger: Puesto) {
+  const p = (Object.keys(g.rh.ej) as Puesto[]).filter(x => x !== ger && R.cabeAux(g, x)).sort((x, y) => R.auxDe(g, x).length - R.auxDe(g, y).length)[0]
+  return p && { nombre: `la ${R.datosPuesto(p).nombre}`, mover: (q: Empleado) => { R.moverAux(g, q, p) } }
+}
 type Alguien = { x: Empleado | Ejecutivo; q?: Empleado; pu?: Puesto }
 export const pareja = (g: Estado, c: Pick<Caso, 'a' | 'b' | 'pu' | 'nombre'>): [Alguien, Alguien] | null => {
   const a = gente(g, c.a), b = gente(g, c.b), j = c.pu && g.rh.ej[c.pu]; if (!a) return null
@@ -21,27 +28,29 @@ export const jerarquia = (p: [Alguien, Alguien]) => !!p[1].pu || (p[0].q!.oficio
 
 // ---------- Aparición ----------
 /** Arma el caso con quien se relaciona `a`, o null si no hay con quién. */
-export function crear(g: Estado, e: Empresa, a: Empleado, evid = R.dado(g) < 0.45): Omit<Caso, 'id' | 'dia'> | null {
-  const libre = (q: Empleado) => q !== a && !q.amor && !g.rh.casos.some(c => c.a === q.id || c.b === q.id), cerca = R.enEmpresa(g, e).filter(libre)
-  const mandos = ([...R.areas(e).flatMap(a => [`jef:${a}`, `ger:${a}`, a]), `reg:${e.ci}`] as Puesto[]).filter(p => g.rh.ej[p])
+export function crear(g: Estado, e: Sitio, a: Empleado, evid = R.dado(g) < 0.45): Omit<Caso, 'id' | 'dia'> | null {
+  const libre = (q: Empleado) => q !== a && !q.amor && !g.rh.casos.some(c => c.a === q.id || c.b === q.id), cerca = (e.ger ? R.auxDe(g, e.ger) : R.enEmpresa(g, e)).filter(libre)
+  const mandos = (e.ger ? [e.ger, `jef:${R.base(e.ger)}`, R.base(e.ger)] as Puesto[] : [...R.areas(e).flatMap(a => [`jef:${a}`, `ger:${a}`, a]), `reg:${e.ci}`] as Puesto[]).filter(p => g.rh.ej[p])
   if (mandos.length && (!cerca.length || R.dado(g) < 0.2)) { const pu = mandos[Math.floor(R.dado(g) * mandos.length)]; return armar(g, e, { a: a.id, pu, nombre: g.rh.ej[pu]!.nombre }, evid) }
   return cerca.length ? armar(g, e, { a: a.id, b: cerca[Math.floor(R.dado(g) * cerca.length)].id }, evid) : null
 }
-function armar(g: Estado, e: Empresa, con: Pick<Caso, 'a' | 'b' | 'pu' | 'nombre'>, evid: boolean): Omit<Caso, 'id' | 'dia'> | null {
+function armar(g: Estado, e: Sitio, con: Pick<Caso, 'a' | 'b' | 'pu' | 'nombre'>, evid: boolean): Omit<Caso, 'id' | 'dia'> | null {
   const p = pareja(g, con); if (!p) return null
-  const l = evid ? PRUEBA : RUMOR, [m, n] = [p[0].x.nombre, p[1].x.nombre], jefa = p[1].pu ? `${n} ocupa la ${R.datosPuesto(p[1].pu).nombre}` : jerarquia(p) ? `${p[0].q!.oficio === 'encargado' ? m : n} supervisa el local` : ''
-  return { tipo: 'romance', emp: e.id, justo: false, evid, ...con, txt: `${evid ? 'Hay evidencia de una relación' : 'Se rumora una relación'} entre ${m} y ${n}, de ${e.nombre}. ${l[Math.floor(R.dado(g) * l.length)]}.${jefa && ` ${jefa}: el equipo teme favoritismos.`}` }
+  const l = evid ? (e.ger ? PRUEBA_OFI : PRUEBA) : RUMOR, [m, n] = [p[0].x.nombre, p[1].x.nombre], jefa = p[1].pu ? `${n} ocupa la ${R.datosPuesto(p[1].pu).nombre}` : jerarquia(p) ? `${p[0].q!.oficio === 'encargado' ? m : n} supervisa el local` : ''
+  return { tipo: 'romance', emp: e.id, ...(e.ger ? { ger: e.ger } : {}), justo: false, evid, ...con, txt: `${evid ? 'Hay evidencia de una relación' : 'Se rumora una relación'} entre ${m} y ${n}, de ${e.ger ? 'la ' : ''}${e.nombre}. ${l[Math.floor(R.dado(g) * l.length)]}.${jefa && ` ${jefa}: el equipo teme favoritismos.`}` }
 }
 /** Lo que no se resolvió vuelve a salir, ya con evidencia. */
-export function pendiente(g: Estado, q: Empleado): Omit<Caso, 'id' | 'dia'> | null {
-  const m = q.amor!, e = g.emp.find(x => x.id === q.emp)!, x = armar(g, e, { a: q.id, b: m.b, pu: m.pu, nombre: m.nombre }, true); delete q.amor; return x
+export function pendiente(g: Estado, q: Empleado, e: Sitio): Omit<Caso, 'id' | 'dia'> | null {
+  const m = q.amor!, x = armar(g, e, { a: q.id, b: m.b, pu: m.pu, nombre: m.nombre }, true); delete q.amor; return x
 }
 
 // ---------- Opciones ----------
 /** Otra sucursal de la misma ciudad que tenga un puesto disponible. */
-function lugar(g: Estado, c: Caso) {
+function lugar(g: Estado, c: Caso): ReturnType<typeof otraGerencia> {
+  if (c.ger) { const a = gente(g, c.a); return otraGerencia(g, (a && R.gerenciaDe(g, a)) || c.ger) }
   const e = g.emp.find(x => x.id === c.emp)!, falta = (f: Empresa) => R.necesita(g, f) - R.enEmpresa(g, f).length
-  return g.emp.filter(f => f.co === 0 && f !== e && f.ci === e.ci && R.oficioDe(f) === R.oficioDe(e) && falta(f) > 0).sort((x, y) => falta(y) - falta(x))[0]
+  const d = g.emp.filter(f => f.co === 0 && f !== e && f.ci === e.ci && R.oficioDe(f) === R.oficioDe(e) && falta(f) > 0).sort((x, y) => falta(y) - falta(x))[0]
+  return d && { nombre: d.nombre, mover: q => { q.emp = d.id } }
 }
 const mueve = (p: [Alguien, Alguien]) => [p[1].q, p[0].q].find(q => q && q.oficio !== 'encargado')
 const reciente = (p: [Alguien, Alguien]) => (p[0].x.desde >= p[1].x.desde ? 0 : 1)
@@ -55,9 +64,9 @@ export function opciones(g: Estado, c: Caso): Opcion[] {
   const sale = (i: number, por: string): Opcion => ({ id: `sale${i}`, nombre: `Desvincular a ${p[i].x.nombre}`, efecto: `${por}. Firma su renuncia por conflicto de intereses: pagas ${pesos(k[i])} de finiquito, sin liquidación. Puede demandarte (riesgo de ${Math.round(riesgoDemanda(g, p[i].x) * 100)} %).`, peligro: true, no: no(k[i]), grupo: RENUNCIA })
   const t = [0, 1].map(i => R.indemnizacion(g, p[i].x)), noL = (v: number) => (caja < v ? 'No te alcanza para la liquidación.' : undefined)
   const liquida = (i: number, por: string): Opcion => ({ id: `liq${i}`, nombre: `Liquidar a ${p[i].x.nombre}`, efecto: `${por}. Pagas ${pesos(t[i])} de liquidación completa y no puede demandarte.`, peligro: true, no: noL(t[i]), grupo: LIQUIDA })
-  const MENOS = 'Es quien tiene menos antigüedad', FLOJO = 'Es quien menos produce', DOS = 'Es quien tiene menos antigüedad y también quien menos produce'
+  const donde = c.ger ? 'gerencia' : 'sucursal', MENOS = 'Es quien tiene menos antigüedad', FLOJO = 'Es quien menos produce', DOS = 'Es quien tiene menos antigüedad y también quien menos produce'
   return [
-    { id: 'separar', nombre: 'Separar a la pareja de sucursal', efecto: d && m ? `${m.nombre} pasa a ${d.nombre}, donde hay un puesto disponible.` : 'Una de las dos personas pasa a otra sucursal.', no: !m ? 'Ninguna de las dos puede cambiar de sucursal.' : !d ? 'No hay un puesto disponible en otra sucursal de esta ciudad.' : undefined },
+    { id: 'separar', nombre: `Separar a la pareja de ${donde}`, efecto: d && m ? `${m.nombre} pasa a ${d.nombre}, donde hay un puesto disponible.` : `Una de las dos personas pasa a otra ${donde}.`, no: !m ? `Ninguna de las dos puede cambiar de ${donde}.` : !d ? c.ger ? 'No hay otra gerencia con lugar.' : 'No hay un puesto disponible en otra sucursal de esta ciudad.' : undefined },
     ...(r === f ? [sale(r, DOS)] : [sale(r, MENOS), sale(f, FLOJO)]),
     { id: 'ambos', nombre: 'Desvincular a ambas personas', efecto: `Dos renuncias por conflicto de intereses: pagas ${pesos(k[0] + k[1])} de finiquitos y quedan dos vacantes. Cada persona puede demandarte.`, peligro: true, no: no(k[0] + k[1]), grupo: RENUNCIA },
     ...(r === f ? [liquida(r, DOS)] : [liquida(r, MENOS), liquida(f, FLOJO)]),
@@ -80,7 +89,7 @@ export function decidir(g: Estado, c: Caso, id: string, jefe?: Jefe): { t: strin
   const a = p[0].q!, dos = `${p[0].x.nombre} y ${p[1].x.nombre}`, otra = (desde: number, mas: number) => { a.amor = { b: c.b, pu: c.pu, nombre: c.nombre, dia: g.dia + desde + Math.floor(R.dado(g) * mas) } }, peso = jerarquia(p) ? 1.4 : 1
   if (id === 'hablar') { const ok = jefe?.bien ?? R.dado(g) < exito(g, c, jefe); if (!ok) otra(12, 25); return { t: ok ? `${dos} entendieron las reglas y el rumor se apagó.` : `${dos} lo negaron, pero el rumor sigue.`, ok, animo: ok ? 1 : -1 } }
   if (id === 'dejar') { if (c.evid) otra(60, 60); else otra(12, 25); return { t: c.evid ? `Nadie hizo nada con ${dos}. El equipo habla de favoritismos y el ambiente empeora.` : `Nadie habló con ${dos} y el rumor creció.`, ok: false, animo: (c.evid ? -7 : -2) * peso } }
-  if (id === 'separar') { const m = mueve(p), d = lugar(g, c); if (!m || !d) return null; m.emp = d.id; return { t: `${m.nombre} pasó a ${d.nombre}. Siguen trabajando para ti, sin mezclar las cosas.`, ok: true, animo: 1 } }
+  if (id === 'separar') { const m = mueve(p), d = lugar(g, c); if (!m || !d) return null; d.mover(m); return { t: `${m.nombre} pasó a ${d.nombre}. Siguen trabajando para ti, sin mezclar las cosas.`, ok: true, animo: 1 } }
   if (id === 'ambos') { const k = sale(g, p[0], c.emp) + sale(g, p[1], c.emp); return { t: `${dos} firmaron su renuncia por conflicto de intereses. Pagaste ${pesos(k)} de finiquitos.`, ok: true, animo: -4 } }
   if (id === 'liqambos') { const k = sale(g, p[0], c.emp, true) + sale(g, p[1], c.emp, true); return { t: `Liquidaste a ${dos} conforme a la ley. Pagaste ${pesos(k)} y no pueden demandarte.`, ok: true, animo: -4 } }
   const liq = id.startsWith('liq'), i = id.endsWith('1') ? 1 : 0, va = p[i], queda = p[1 - i], k = sale(g, va, c.emp, liq); let mas = ''

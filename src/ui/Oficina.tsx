@@ -27,7 +27,7 @@ export function reparteOficina(g: Estado, piso: 'direccion' | 'gerencias') {
   } else {
     const l = ps.filter(p => R.nivel(p)).sort((a, b) => R.nivel(a) - R.nivel(b)), papeles = ['quieto', 'g2', 'g3', 'g4']
     l.forEach((p, i) => { if (i >= papeles.length + 3) return void fuera++; const { s, nombre } = mando(p); gente.push({ id: p, papel: papeles[i] ?? 'pasea', mira: 1, en: i ? undefined : GERENTE1, img: `${s}gerente${(i % 2) + 1}`, nombre }) })
-    const aux = (Object.keys(g.rh.aux ?? {}) as Puesto[]).flatMap(p => R.auxDe(g, p).map((q, i) => ({ q, p, id: `x${p}${i}` }))).sort((a, b) => a.id.slice(-1).localeCompare(b.id.slice(-1)))
+    const aux = (Object.keys(g.rh.aux ?? {}) as Puesto[]).flatMap(p => R.auxDe(g, p).map((q, i) => ({ q, p, id: `x${p}${i}` }))).filter(x => !R.ausente(g, x.q)).sort((a, b) => a.id.slice(-1).localeCompare(b.id.slice(-1)))
     aux.forEach(({ q, p, id }, i) => { const s = sexo(q), k = i - SILLAS.length; if (k >= PASEAN) return void fuera++; const nombre = di(id, q.nombre, `Auxiliar de la ${R.datosPuesto(p).nombre}. Habilidad ${Math.round(q.hab)} de 100.`)
       gente.push(k < 0 ? { id, papel: 'quieto', mira: 1, en: SILLAS[(i * 3) % SILLAS.length], img: s + 'auxs', sentado: true, nombre } : { id, papel: 'pasea', mira: 1, img: `${s}aux${(k % 2) + 1}`, nombre }) })
     if (estas && !pisos(g).includes('direccion')) gente.push(tu(g, DUENO_GER))

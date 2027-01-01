@@ -424,7 +424,8 @@ export function cierre(g: Estado, inflacion: number) {
     avisar(g, `${q.nombre} renunció en ${e.nombre}. Finiquito: ${Math.round(pago).toLocaleString('es-MX')} pesos.${nuevo ? ' Ya contrataste reemplazo.' : ''}`, 'mal')
   }
   for (const p of Object.keys(r.aux ?? {}) as Puesto[]) for (const q of auxDe(g, p)) {
-    q.sueldo *= inflacion; q.hab = Math.min(90, q.hab + 0.35 * efecto(perfil(g, q).educacion).ritmo); if (dado(g) >= riesgo(g, q)) continue
+    q.sueldo *= inflacion; q.hab = Math.min(90, q.hab + 0.35 * efecto(perfil(g, q).educacion).ritmo); if (dado(g) >= riesgo(g, q) || q.seVa) continue
+    if (dado(g) < 0.3) { q.seVa = g.dia + 1 + Math.floor(dado(g) * 28); continue }
     const pago = finiquito(g, q); salir(g, q, 'renuncia'); const n = r.reponer ? contratarAux(g, p) : null
     avisar(g, `${q.nombre}, auxiliar de la ${datosPuesto(p).nombre}, renunció. Finiquito: ${Math.round(pago).toLocaleString('es-MX')} pesos.${n ? ` ${n.nombre} toma su lugar.` : ''}`, 'mal')
   }
@@ -446,10 +447,12 @@ export const auxTotal = (g: Estado) => Object.values(g.rh.aux ?? {}).reduce((a, 
 /** Costo mensual de un auxiliar promedio, ya con prestaciones. */
 export const costoAux = (g: Estado) => Math.round((sueldoOficio(g, 'aux', g.sede) * g.rh.politica * (1 + D.CARGA)) / 50) * 50
 export const auxiliares = (g: Estado) => Object.values(g.rh.aux ?? {}).flatMap(l => l ?? [])
+/** Cualquier empleado, de un local o auxiliar de una gerencia. */
+export const alguien = (g: Estado, id?: number) => (id === undefined ? undefined : g.rh.gente.find(q => q.id === id) ?? auxiliares(g).find(q => q.id === id))
 export const nominaAux = (g: Estado) => auxiliares(g).reduce((a, q) => a + q.sueldo, 0) * (1 + D.CARGA)
 export const altaAux = (g: Estado) => costoVacante(g) + costoAlta(g)
 /** Lo que ayudan hasta `n` de ellos, empezando por los más hábiles. Con 50 de habilidad cada uno cuenta como 1. */
-export const ayuda = (g: Estado, p: Puesto, n = AUX_MAX) => auxDe(g, p).map(q => 0.6 + 0.8 * (q.hab / 100)).sort((a, b) => b - a).slice(0, n).reduce((a, v) => a + v, 0)
+export const ayuda = (g: Estado, p: Puesto, n = AUX_MAX) => auxDe(g, p).map(q => (ausente(g, q) ? 0 : (0.6 + 0.8 * (q.hab / 100)) * ((q.tenso ?? 0) > g.dia ? 0.9 : 1))).sort((a, b) => b - a).slice(0, n).reduce((a, v) => a + v, 0)
 /** Solo las gerencias tienen auxiliares, de uno a cinco. */
 export const cabeAux = (g: Estado, p: Puesto) => nivel(p) === 1 && !!g.rh.ej[p] && auxDe(g, p).length < AUX_MAX
 /** Publica la vacante: llegan tres candidatos para esa gerencia. */

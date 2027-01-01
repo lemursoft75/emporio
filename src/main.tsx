@@ -132,17 +132,19 @@ function Juego({ g, salir, cerrar, otra }: { g: Estado; salir: () => void; cerra
   useEffect(() => { if (!msg) return; const t = setTimeout(() => setMsg(null), Math.max(3800, msg.length * 60)); return () => clearTimeout(t) }, [msg])
   useEffect(() => {
     if (!vel || g.fin || g.mision?.fin || g.clase?.fin) return
+    // El reloj se detiene aquí mismo: si esperara a que se redibuje, podría pasar otro día y abrir dos ventanas.
+    const alto = () => { clearInterval(t); setVel(0) }
     const t = setInterval(() => {
       const a0 = g.avisos[0], gano = g.gano; M.dia(g); if (g.dia % 10 === 0 && !g.mision?.fin && !guardar(g) && !avisado.current) { avisado.current = true; M.avisar(g, 'No se está guardando tu partida: este dispositivo ya no tiene espacio. Expórtala desde Metas y elimina otra en el menú.', 'mal') }
       if (g.avisos[0] !== a0) setMsg(g.avisos[0].txt)
       if (g.clase?.fin) guardar(g)
-      if (g.fin || g.mision?.fin || g.clase?.fin || (g.gano && !gano)) setVel(0)
-      else if (resultado(g).length) { previo.current = vel; setVel(0); setMsg(null); setConteo(true) }
-      else if (sinPosada(g)) { previo.current = vel; setVel(0); setMsg(null); setFiesta(true) }
-      else if (g.rh.casos.some(c => !c.visto)) { for (const c of g.rh.casos) c.visto = true; previo.current = vel; setVel(0); setMsg(null); setConf(true) }
-      else if (g.rh.alertas.length) { previo.current = vel; setVel(0); setMsg(null); setTenso(true) }
-      else if (tocaConsejo(g)) { previo.current = vel; aconseja() }
-      else if (g.dia % 30 === 15 || g.dia % 30 === 22) { const k = GU.aviso(g); if (k) { GU.visto(g, k); previo.current = vel; setVel(0); setMsg(null); setGusto(k) } }
+      if (g.fin || g.mision?.fin || g.clase?.fin || (g.gano && !gano)) alto()
+      else if (resultado(g).length) { previo.current = vel; alto(); setMsg(null); setConteo(true) }
+      else if (sinPosada(g)) { previo.current = vel; alto(); setMsg(null); setFiesta(true) }
+      else if (g.rh.casos.some(c => !c.visto)) { for (const c of g.rh.casos) c.visto = true; previo.current = vel; alto(); setMsg(null); setConf(true) }
+      else if (g.rh.alertas.length) { previo.current = vel; alto(); setMsg(null); setTenso(true) }
+      else if (tocaConsejo(g)) { previo.current = vel; alto(); aconseja() }
+      else if (g.dia % 30 === 15 || g.dia % 30 === 22) { const k = GU.aviso(g); if (k) { GU.visto(g, k); previo.current = vel; alto(); setMsg(null); setGusto(k) } }
       cambio()
     }, RITMO[vel]); return () => clearInterval(t)
   }, [vel, g, cambio, aconseja])

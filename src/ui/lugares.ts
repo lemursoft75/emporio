@@ -212,40 +212,31 @@ export const SUPERMERCADO: Lugar = {
 export const COBRAN = CUATRO.map(i => corre([491, 1134], i)), PAN: Punto[] = [[330, 985], [475, 925]], CARNE: Punto[] = [[655, 850], [785, 780]], EN_SUPER: Punto[] = [[985, 800], [1105, 742]], RECLAMO: Punto = [600, 1060]
 
 // ---------- Talleres ----------
-/** Panadería y botanas: el mismo cuarto, sin oficina; cambian la mesa y la máquina. */
-const MESA: Record<string, [mesa: Punto[], maquina: Punto[]]> = {
-  pan: [[[718, 1064], [880, 965], [905, 945], [925, 938], [1057, 995], [1057, 1010], [1043, 1020], [1043, 1105], [1030, 1108], [843, 1215], [843, 1227], [820, 1227], [820, 1210], [733, 1180], [730, 1090], [718, 1078]],
-    [[1000, 945], [1015, 935], [1015, 880], [1030, 855], [1030, 818], [1060, 802], [1112, 798], [1130, 825], [1122, 870], [1138, 932], [1153, 943], [1150, 1040], [1073, 1085], [1060, 1078], [1057, 995], [1003, 975]]],
-  botanas: [[[718, 1062], [743, 1043], [743, 1022], [760, 1005], [825, 985], [835, 1010], [876, 990], [876, 965], [893, 930], [964, 900], [984, 925], [984, 942], [1055, 995], [1057, 1008], [1040, 1020], [1040, 1108], [843, 1215], [843, 1230], [822, 1230], [822, 1205], [738, 1180], [738, 1085], [718, 1078]],
-    [[997, 948], [1005, 905], [1030, 885], [1030, 838], [1055, 826], [1078, 838], [1130, 862], [1135, 930], [1155, 943], [1150, 1042], [1075, 1087], [1062, 1080], [1057, 995], [1003, 965]]],
-}
-const taller = (n: string): Lugar => ({
-  caja: [99, 248, 1734, 1443], alto: 250, cajas: ['caja'],
-  nodos: {
-    horno1: [625, 1050], horno2: [760, 945], rack: [930, 890], sacos: [960, 830], medio: [955, 930], estante: [1190, 905], claro: [1250, 985], refri: [1345, 1020], paso: [1370, 1115], detras: [1315, 1175], entrega: [1268, 1268],
-    izq: [665, 1140], atras: [715, 1070], caja: [595, 1265], centro: [820, 1330], frente: [760, 1480], mesa: [935, 1238], mesa2: [1055, 1160], maquina: [1150, 1100], vitrina: [940, 1375], gente: [1060, 1480], puerta: [900, 1560], fila: [650, 1360],
-  },
-  lineas: ['izq horno1', 'izq atras', 'horno1 atras', 'atras horno2', 'horno1 horno2', 'horno2 rack', 'rack sacos', 'rack medio', 'sacos medio', 'medio estante', 'estante claro', 'claro refri', 'refri paso', 'claro paso', 'paso detras', 'detras entrega', 'claro maquina', 'maquina mesa2', 'mesa2 mesa', 'mesa centro', 'izq caja', 'caja centro', 'caja fila', 'fila centro', 'fila frente', 'centro frente', 'centro vitrina', 'vitrina gente', 'frente gente', 'frente puerta', 'gente puerta'],
-  muebles: [
-    { z: 1055, p: MESA[n][1] }, ...tramos(MESA[n][0], [700, 880, 1070], [1172, 1098]),
-    { z: 1080, p: [[1587, 870], [1640, 835], [1780, 905], [1780, 1125], [1708, 1165], [1590, 1100]] },
-    { z: 1195, p: [[1090, 1190], [1090, 1165], [1140, 1125], [1140, 1090], [1165, 1068], [1190, 1062], [1238, 1085], [1238, 1115], [1255, 1125], [1250, 1215], [1180, 1255]] },
-    { z: 1200, p: [[343, 1147], [383, 1122], [383, 1100], [412, 1088], [478, 1088], [508, 1070], [508, 1052], [518, 1046], [548, 1052], [548, 1068], [587, 1090], [582, 1185], [417, 1283], [353, 1248]] },
-    { z: 1200, p: [[1440, 1010], [1500, 966], [1612, 1025], [1613, 1220], [1548, 1260], [1440, 1200]] },
-    { z: 1340, p: [[980, 1223], [992, 1205], [992, 1185], [1040, 1160], [1105, 1190], [1105, 1230], [1127, 1222], [1172, 1245], [1172, 1275], [1210, 1255], [1237, 1268], [1237, 1245], [1280, 1222], [1315, 1235], [1315, 1190], [1355, 1163], [1420, 1185], [1420, 1213], [1441, 1223], [1438, 1333], [1213, 1473], [987, 1333]] },
-  ],
-  metas: {
-    cliente: [['vitrina', 1], ['gente', 1], ['frente', 1], ['fila', 1]],
-    hornea: [['horno1', -1], ['horno2', -1], ['rack', -1], ['izq', 1], ['claro', 1]],
-    carga: [['sacos', 1], ['estante', 1], ['refri', 1], ['mesa2', -1], ['detras', 1], ['horno1', -1]],
-    manda: [['fila', -1], ['mesa', -1], ['claro', 1], ['atras', 1], ['refri', 1]],
-  },
-})
 const COBRO: Mueble = { z: 1200, p: [[343, 1147], [383, 1122], [383, 1100], [412, 1088], [478, 1088], [508, 1070], [508, 1052], [518, 1046], [548, 1052], [548, 1068], [587, 1090], [582, 1185], [417, 1283], [353, 1248]] }
 const REPISA: Mueble = { z: 1195, p: [[1075, 1195], [1075, 1140], [1130, 1118], [1140, 1085], [1165, 1068], [1190, 1062], [1232, 1078], [1238, 1115], [1255, 1125], [1250, 1215], [1180, 1255]] }
 const MOSTRADOR: Mueble = { z: 1340, p: [[980, 1223], [992, 1205], [1005, 1185], [1040, 1172], [1095, 1190], [1105, 1230], [1127, 1222], [1172, 1245], [1172, 1275], [1210, 1262], [1237, 1268], [1237, 1245], [1280, 1222], [1312, 1225], [1315, 1185], [1355, 1160], [1420, 1185], [1422, 1213], [1441, 1223], [1438, 1333], [1213, 1473], [987, 1333]] }
 const cuarto = (x: Omit<Lugar, 'caja' | 'alto' | 'cajas'>): Lugar => ({ caja: [99, 248, 1734, 1443], alto: 250, cajas: ['caja'], ...x })
-// Estos cuatro tienen oficina y bodega, y cada uno su propio plano.
+// Todos tienen oficina y bodega, y cada uno su propio plano.
+const PANADERIA = cuarto({
+  nodos: { horno1: [615, 1062], horno2: [795, 925], fondo: [895, 880], sacos: [965, 825], estante: [1070, 850], atras: [715, 1070], izq: [665, 1140], caja: [595, 1265], fila: [650, 1360], centro: [820, 1330], frente: [760, 1480], vitrina: [930, 1375], gente: [1050, 1480], puerta: [900, 1560], mesa: [920, 1250] },
+  lineas: ['izq horno1', 'izq atras', 'horno1 atras', 'atras horno2', 'horno2 fondo', 'fondo sacos', 'fondo estante', 'sacos estante', 'izq caja', 'caja centro', 'caja fila', 'fila centro', 'fila frente', 'centro frente', 'centro vitrina', 'vitrina gente', 'frente gente', 'frente puerta', 'gente puerta', 'centro mesa', 'mesa vitrina'],
+  muebles: [
+    { z: 1020, p: [[1000, 950], [1015, 940], [1015, 880], [1030, 870], [1030, 835], [1050, 808], [1095, 797], [1128, 805], [1130, 830], [1118, 870], [1122, 915], [1057, 950], [1057, 1060], [1043, 1050], [1043, 1000], [1000, 975]] },
+    ...tramos([[718, 1064], [880, 965], [905, 945], [925, 938], [1057, 995], [1057, 1010], [1043, 1020], [1043, 1105], [1030, 1108], [843, 1215], [843, 1227], [820, 1227], [820, 1210], [733, 1180], [730, 1090], [718, 1078]], [700, 880, 1070], [1172, 1098]), COBRO,
+    { z: 1340, p: [[980, 1225], [985, 1210], [1008, 1200], [1010, 1185], [1035, 1178], [1058, 1185], [1090, 1205], [1100, 1225], [1130, 1222], [1172, 1240], [1172, 1270], [1185, 1275], [1215, 1268], [1255, 1285], [1258, 1300], [1290, 1318], [1290, 1430], [1222, 1475], [982, 1330]] },
+  ],
+  metas: { cliente: [['vitrina', 1], ['gente', 1], ['frente', 1], ['fila', 1]], hornea: [['horno1', -1], ['horno2', -1], ['izq', -1], ['fondo', -1]], carga: [['sacos', 1], ['estante', 1], ['mesa', -1], ['horno1', -1]], manda: [['fila', -1], ['mesa', -1], ['horno1', 1], ['horno2', -1], ['fondo', 1]] },
+})
+const BOTANAS = cuarto({
+  nodos: { horno1: [625, 1050], horno2: [765, 955], fondo: [940, 890], estante: [1140, 885], atras: [715, 1070], izq: [665, 1140], caja: [595, 1265], fila: [645, 1335], centro: [690, 1275], frente: [685, 1390], puerta: [620, 1365] },
+  lineas: ['izq horno1', 'izq atras', 'horno1 atras', 'atras horno2', 'horno1 horno2', 'horno2 fondo', 'fondo estante', 'izq caja', 'izq centro', 'caja centro', 'caja fila', 'centro fila', 'fila frente', 'fila puerta', 'frente puerta'],
+  muebles: [
+    { z: 1055, p: [[1000, 950], [1015, 945], [1010, 905], [1020, 890], [1035, 830], [1075, 830], [1080, 850], [1128, 870], [1130, 930], [1152, 948], [1150, 1040], [1072, 1087], [1060, 1075], [1055, 1000], [1003, 965]] },
+    ...tramos([[718, 1062], [745, 1040], [748, 1020], [800, 985], [825, 990], [830, 1010], [880, 985], [880, 960], [905, 920], [950, 897], [972, 905], [978, 945], [1025, 975], [1055, 995], [1055, 1010], [1043, 1020], [1043, 1105], [1030, 1108], [835, 1215], [835, 1230], [820, 1230], [820, 1205], [738, 1180], [735, 1085], [718, 1078]], [700, 880, 1070], [1172, 1098]), COBRO,
+    { z: 1400, p: [[763, 1380], [785, 1350], [815, 1340], [850, 1335], [860, 1310], [900, 1300], [905, 1280], [935, 1268], [992, 1285], [995, 1310], [1007, 1325], [1003, 1432], [840, 1527], [765, 1485]] },
+  ],
+  metas: { cliente: [['centro', 1], ['frente', 1], ['fila', -1]], hornea: [['horno1', -1], ['horno2', -1], ['izq', -1]], carga: [['estante', 1], ['fondo', 1], ['fondo', -1], ['horno2', -1]], manda: [['izq', 1], ['horno2', -1], ['fondo', 1], ['centro', 1]] },
+})
 const MASA = cuarto({
   nodos: { horno1: [625, 1050], horno2: [770, 975], fondo: [890, 935], atras: [715, 1070], izq: [665, 1140], caja: [595, 1265], fila: [650, 1360], centro: [820, 1330], frente: [760, 1480], vitrina: [940, 1375], gente: [1060, 1480], puerta: [900, 1560], mesa: [935, 1238], mesa2: [1070, 1150], bodega: [1225, 1078], detras: [1305, 1185] },
   lineas: ['izq horno1', 'izq atras', 'horno1 atras', 'atras horno2', 'horno1 horno2', 'horno2 fondo', 'izq caja', 'caja centro', 'caja fila', 'fila centro', 'fila frente', 'centro frente', 'centro vitrina', 'vitrina gente', 'frente gente', 'frente puerta', 'gente puerta', 'centro mesa', 'mesa mesa2', 'mesa2 bodega', 'bodega detras'],
@@ -276,12 +267,13 @@ const ROPA = cuarto({
   ],
   metas: { cliente: [['vitrina', 1], ['frente', 1], ['fila', -1], ['centro', 1]], hornea: [['horno2', -1], ['mesa2', -1], ['fondo', 1]], carga: [['fondo', 1], ['mesa', -1], ['horno2', -1], ['esquina', -1]], manda: [['mesa', -1], ['centro', -1], ['horno2', -1], ['esquina', -1]] },
 })
-export const TALLER: Record<string, Lugar> = { pan: taller('pan'), botanas: taller('botanas'), masa: MASA, lacteos: LACTEOS, salsas: SALSAS, ropa: ROPA }
-/** Lugares fijos: dos personas tras la mesa, quien opera la máquina, quien cobra, quien entrega y, si hay oficina, el dueño. */
-interface Puestos { amasa: Punto[]; maquina: Punto; cobra: Punto; entrega: Punto; oficina?: Punto }
-const BASE: Puestos = { amasa: [[785, 1112], [925, 1040]], maquina: [1160, 1112], cobra: [425, 1118], entrega: [1268, 1272] }
+export const TALLER: Record<string, Lugar> = { pan: PANADERIA, botanas: BOTANAS, masa: MASA, lacteos: LACTEOS, salsas: SALSAS, ropa: ROPA }
+/** Lugares fijos: dos personas tras la mesa, quien opera la máquina, quien cobra, quien entrega y el dueño en su oficina. */
+interface Puestos { amasa: Punto[]; maquina: Punto; cobra: Punto; entrega: Punto; oficina: Punto }
+const BASE: Omit<Puestos, 'oficina'> = { amasa: [[785, 1112], [925, 1040]], maquina: [1160, 1112], cobra: [425, 1118], entrega: [1268, 1272] }
 export const PUESTOS: Record<string, Puestos> = {
-  pan: BASE, botanas: BASE, masa: { ...BASE, maquina: [545, 1035], oficina: [978, 892] }, lacteos: { ...BASE, maquina: [655, 985], entrega: [1100, 1385], oficina: [885, 1585] },
+  pan: { ...BASE, maquina: [700, 965], entrega: [1015, 1195], oficina: [1390, 1385] }, botanas: { ...BASE, maquina: [1178, 1025], entrega: [815, 1330], oficina: [1335, 1355] },
+  masa: { ...BASE, maquina: [545, 1035], oficina: [978, 892] }, lacteos: { ...BASE, maquina: [655, 985], entrega: [1100, 1385], oficina: [885, 1585] },
   salsas: { ...BASE, maquina: [1180, 1085], oficina: [985, 1550] }, ropa: { ...BASE, amasa: [[715, 1064], [855, 992]], maquina: [565, 1030], entrega: [960, 1385], oficina: [1345, 1378] },
 }
 

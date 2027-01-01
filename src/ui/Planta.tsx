@@ -55,7 +55,7 @@ export function reparteTaller(l: Empleado[], cuarto: string, falla: boolean): Re
 }
 export function tuLugar(cuarto: string, hoy: Empleado[]): { en: Punto; lado: 1 | -1; oficina: boolean } {
   const { m, resto } = mandos(hoy), p = PUESTOS[cuarto]
-  return m && p.oficina ? { en: p.oficina, lado: 1, oficina: true } : resto.length > 1 ? { en: p.entrega, lado: -1, oficina: false } : { en: p.cobra, lado: 1, oficina: false }
+  return m ? { en: p.oficina, lado: 1, oficina: true } : resto.length > 1 ? { en: p.entrega, lado: -1, oficina: false } : { en: p.cobra, lado: 1, oficina: false }
 }
 export function reparteGranja(l: Empleado[]): Reparto {
   const { m, resto } = mandos(l), LUGARES = 10

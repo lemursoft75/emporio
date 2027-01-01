@@ -886,11 +886,11 @@ it('la merma cuenta las piezas malas de un taller, sin cobrarlas dos veces', () 
   expect(h.merma).toBe(0); expect(h.desecho).toBeGreaterThan(0); expect(i.merma).toBeCloseTo(h.desecho!); expect(i.mermaPct).toBeLessThan(0.1); expect(x.valor).toBeCloseTo(h.desecho!); cuadra(g); correr(g, 10); expect(A.indicadores(g).merma).toBeGreaterThan(0)
 })
 it('con supervisor te vas a la oficina; sin él atiendes la caja o el mostrador', () => {
-  for (const p of ['tortilla', 'queso', 'salsa', 'camiseta', 'pan']) {
+  for (const p of ['tortilla', 'queso', 'salsa', 'camiseta', 'pan', 'botanas']) {
     const g = M.nuevaPartida('merida', 'X', 7); g.co[0].caja = 5e6; const e = abrir(g, 'taller', [p]); g.rh.dueno = e.id; const giro = marcha(g, e).giro, en = LU.PUESTOS[giro], ver = () => renderToStaticMarkup(createElement(Planta, { g, e }))
     const l = R.enEmpresa
     R.contratarVarios(g, e, 2); expect(tuLugar(giro, l(g, e).slice(0, 1)).en).toBe(en.cobra); expect(tuLugar(giro, l(g, e)).en).toBe(en.entrega)
-    l(g, e)[0].oficio = 'encargado'; expect(tuLugar(giro, l(g, e)).en).toBe(en.oficina ?? en.entrega)
-    expect(!!en.oficina).toBe(p !== 'pan'); expect(ver()).toContain('Tú'); if (en.oficina) { const [x, y] = en.oficina; expect(y).toBeLessThan(1691 - Math.abs(x - 966) * 0.56) }
+    l(g, e)[0].oficio = 'encargado'; expect(tuLugar(giro, l(g, e)).en).toBe(en.oficina)
+    expect(ver()).toContain('Tú'); { const [x, y] = en.oficina; expect(y).toBeLessThan(1691 - Math.abs(x - 966) * 0.56) }
   }
 })

@@ -35,3 +35,5 @@ export function dia(g: Estado) {
 }
 /** Lo que haría una persona sensata; para simulaciones. */
 export function sensata(g: Estado) { if (pendiente(g)) festejar(g, (['posada', 'bono'] as const).find(f => g.co[0].caja > costo(g, f) * 4) ?? 'nada') }
+/** Con menos de 10 empleados, un brindis en el patio; desde 10, la fiesta en el salón. */
+export const video = (n: number) => (n < 10 ? { archivo: './posada-chica.mp4', texto: 'Cuatro empleados brindan con el dueño en un patio con luces de Navidad' } : { archivo: './posada-grande.mp4', texto: 'Muchos empleados brindan con el dueño en un salón con árbol de Navidad' })

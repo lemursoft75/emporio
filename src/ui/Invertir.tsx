@@ -2,7 +2,6 @@ import { useState } from 'react'
 import * as GU from '../motor/gustos'
 import * as M from '../motor/motor'
 import type { Estado } from '../motor/motor'
-import * as P from '../motor/posada'
 import * as RE from '../motor/reinversion'
 import { corta, plata } from './util'
 
@@ -31,16 +30,6 @@ export function Invertir({ g, cambio, aviso }: { g: Estado; cambio: () => void; 
           : t > 0 ? <p className="nota">Ya te lo diste. Podrás repetirlo en {tiempo(t)}.</p> : <button disabled={!si} onClick={() => setVe(k)}>{si ? 'Ver cuánto cuesta de verdad' : 'Todavía no te alcanza'}, {corta(GU.precio(g, k))}</button>}</section> })}</div>
     {bienes.length > 0 && <><h3>Tus bienes</h3><p className="nota">Mantenerlos te cuesta {plata(GU.mantener(g))} al mes de tus ahorros.</p><div className="inversiones">{bienes.map(b => <section key={`${b.k}${b.dia}`}><h4>{GU.GUSTOS[b.k].nombre}</h4><p>Te costó {plata(b.costo)} y hoy vale {plata(b.valor)}.</p><button onClick={() => { const v = GU.vender(g, b); cambio(); aviso(`Lo vendiste. Entraron ${plata(v)} a tus ahorros.`) }}>Vender por {plata(GU.alVender(b))}</button></section>)}</div></>}
   </>
-}
-
-export function AvisoPosada({ g, cambio, seguir }: { g: Estado; cambio: () => void; seguir: () => void }) {
-  const [res, setRes] = useState(''), n = P.invitados(g), caja = g.co[0].caja
-  const op: [P.Festejo, string, string][] = [['posada', 'Hacer posada y rifar regalos', 'Cena, música y un regalo por persona. Es lo que más mejora el clima laboral.'], ['bono', 'Dar un bono extra', 'Tres días de sueldo, aparte del aguinaldo. Mejora el clima, pero menos.'], ['nada', 'No hacer nada', 'No gastas, pero el clima laboral baja.']]
-  return <div className="velo"><div className="consejos" role="dialog" aria-modal="true" aria-labelledby="t-posada"><h2 id="t-posada">Llegó diciembre</h2><p className="nota">{M.fecha(g.dia)}. El juego está en pausa.</p>
-    <section>{res ? <p role="status">{res}</p> : <><p>Tus {n} empleados preguntan si habrá festejo. El aguinaldo ya está cubierto; esto es aparte. Tienes {corta(caja)} en caja.</p>
-      {P.cambioClima(g, 'posada') === 0 && <p className="mal">Tu gente sigue molesta por tus relaciones en la empresa: el festejo evita que el clima baje más, pero no lo mejora.</p>}
-      <div className="opciones">{op.map(([f, t, d]) => { const k = P.costo(g, f); return <button key={f} disabled={k > 0 && caja < k} onClick={() => { setRes(P.festejar(g, f) ?? 'Ya no se pudo: cambió la situación.'); cambio() }}><b>{t}{k ? `, ${plata(k)}` : ''}</b><small>{k > 0 && caja < k ? 'No te alcanza en caja.' : d}</small></button> })}</div></>}</section>
-    {res && <button className="principal" autoFocus onClick={seguir}>Seguir jugando</button>}</div></div>
 }
 
 export function AvisoGusto({ g, k, cambio, invertir, seguir }: { g: Estado; k: GU.Gusto; cambio: () => void; invertir: () => void; seguir: () => void }) {

@@ -50,12 +50,11 @@ const abrir = (g: M.Estado, t: any, ps: string[]) => {
 const correr = (g: M.Estado, n: number) => { for (let i = 0; i < n; i++) M.dia(g) }
 
 describe('contabilidad', () => {
-  it('el balance cuadra durante 10 años en todas las ciudades, con ambos jugando', () => {
-    for (const c of CIUDADES) {
-      const g = M.nuevaPartida(c.id, 'X', 7)
-      for (let m = 0; m < 120; m++) { correr(g, 30); cuadra(g); administrar(g, true); cuadra(g) }
-      for (const e of g.emp) for (const u of e.u) if (u) { expect(Number.isFinite(u.precio + u.s.q + u.s.c)).toBe(true); expect(u.s.q).toBeGreaterThanOrEqual(0) }
-    }
+  // Una por ciudad: juntas rozaban el límite de tiempo.
+  it.each(CIUDADES)('el balance cuadra durante 10 años en $nombre, con ambos jugando', c => {
+    const g = M.nuevaPartida(c.id, 'X', 7)
+    for (let m = 0; m < 120; m++) { correr(g, 30); cuadra(g); administrar(g, true); cuadra(g) }
+    for (const e of g.emp) for (const u of e.u) if (u) { expect(Number.isFinite(u.precio + u.s.q + u.s.c)).toBe(true); expect(u.s.q).toBeGreaterThanOrEqual(0) }
   }, 30000)
   it('el flujo de caja explica el cambio en caja', () => {
     const g = M.nuevaPartida('merida', 'X', 3); abrir(g, 'tienda', ['pan', 'jeans']); M.prestamo(g, 0, 200000); g.co[0].cajaIni = g.co[0].caja + g.co[0].l.personal; g.co[0].capexMes = 0; g.co[0].invIni = 0; correr(g, 90)

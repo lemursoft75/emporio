@@ -25,6 +25,7 @@ describe('fin de año', () => {
     g.co[0].caja = 1e6; g.rh.gente[0].lazo = { dia: g.dia } as never; if (R.pesoDueno(g) > 0) { const c = g.rh.clima; P.festejar(g, 'posada'); expect(g.rh.clima).toBe(c) }
   })
 })
+it('el video de la posada depende de cuántos son', () => { expect([2, 9, 10, 50].map(n => P.video(n).archivo.slice(9, 14))).toEqual(['chica', 'chica', 'grand', 'grand']) })
 describe('reinversión', () => {
   it('cada mejora cambia lo que promete, vence y las cuentas cuadran', () => {
     for (const k of RE.TODAS) {

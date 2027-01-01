@@ -26,7 +26,7 @@ export type ConDueno = 'si' | 'no' | 'fin'
 export interface Favores { n: number; dia: number }
 /** Una línea del registro de relaciones del dueño. Queda aunque la persona ya no trabaje aquí. */
 export interface Lazo { id: number; nombre: string; puesto: string; estado: ConDueno; /** cuándo respondió */ dia: number; /** cuándo terminó */ fin?: number; /** favores para insistirle */ n?: number }
-export interface Ejecutivo extends Presion { nombre: string; dueno?: ConDueno; lazo?: number; favores?: Favores; gen?: 'm' | 'h'; foto: number; hab: number; sueldo: number; desde: number; quejas: number }
+export interface Ejecutivo extends Presion { nombre: string; /** día de su último ascenso */ sube?: number; dueno?: ConDueno; lazo?: number; favores?: Favores; gen?: 'm' | 'h'; foto: number; hab: number; sueldo: number; desde: number; quejas: number }
 /** Antes de contratar, el jugador puede cambiar `nombre` y poner `img`. */
 export interface Candidato { nombre: string; /** cómo se dibuja, si no basta el nombre */ gen?: 'm' | 'h'; hab: number; pide: number; edu?: string; img?: string; /** retrato elegido, solo mandos */ foto?: number; /** empresa que publicó la vacante */ en?: number; /** puesto al que aspira, en el corporativo */ ofi?: Oficio }
 export interface Empleado extends Presion { id: number; dueno?: ConDueno; lazo?: number; favores?: Favores; nombre: string; gen?: 'm' | 'h'; oficio: Oficio; emp: number; sueldo: number; hab: number; desde: number
@@ -328,13 +328,13 @@ export function ascensoDe(g: Estado, q: Empleado | Ejecutivo): Puesto | 'encarga
   return libre(areas(e).flatMap(a => [`jef:${a}`, `ger:${a}`] as Puesto[]))
 }
 /** Sube a la persona a ese puesto y devuelve su ficha nueva. Conserva antigüedad, expediente y, al menos, su sueldo. */
-export function promover(g: Estado, q: Empleado | Ejecutivo): Empleado | Ejecutivo | null {
-  const a = ascensoDe(g, q); if (!a) return null
+export function promover(g: Estado, q: Empleado | Ejecutivo, a: Puesto | 'encargado' | null = ascensoDe(g, q)): Empleado | Ejecutivo | null {
+  if (!a) return null
   if (a === 'encargado') { ascender(g, q as Empleado); return q }
   let e: Ejecutivo
   if ('id' in q) { const i = g.rh.gente.indexOf(q); if (i >= 0) g.rh.gente.splice(i, 1); else sacarAux(g, q); e = { nombre: q.nombre, foto: -1, hab: q.hab, sueldo: q.sueldo, desde: q.desde, quejas: 0, estres: 30, hist: q.hist, edu: perfil(g, q).educacion, dueno: q.dueno, favores: q.favores, ...(q.lazo ? { lazo: q.lazo } : {}), ...(q.gen ? { gen: q.gen } : {}), ...(q.img ? { img: q.img } : {}), ...(q.fijo ? { fijo: true } : {}) } }
   else { e = q; const p = (Object.keys(g.rh.ej) as Puesto[]).find(x => g.rh.ej[x] === q)!; delete g.rh.ej[p]; buscar(g, p) }
-  g.rh.ej[a] = e; delete g.rh.cand[a]; e.sueldo = Math.max(e.sueldo, sueldoMercado(g, a, e.hab)); return e
+  g.rh.ej[a] = e; delete g.rh.cand[a]; e.sueldo = Math.max(e.sueldo, sueldoMercado(g, a, e.hab)); e.sube = g.dia; return e
 }
 const anos = (g: Estado, q: { desde: number }) => (g.dia - q.desde) / 360
 /** Aguinaldo y vacaciones proporcionales: lo que se paga si la persona renuncia. */
@@ -401,9 +401,10 @@ export function buscar(g: Estado, p: Puesto) {
 }
 export const disponible = (g: Estado, p: Puesto) => g.rh.abiertos.includes(p) || g.rh.creados.includes(p)
 /** Crea un puesto de apoyo. Los de dirección se abren al crecer. */
+export const puedeCrear = (g: Estado, p: Puesto) => !(!nivel(p) || !mias(g).length || (base(p) === 'produccion' && !tiene(g, 'planta')) || (p !== 'ger:auditoria' && !apoyos(p).includes(p)) || (plaza(p) && !g.rh.abiertos.includes(base(p))))
 export function crearPuesto(g: Estado, p: Puesto) {
   if (disponible(g, p)) return true
-  if (!nivel(p) || !mias(g).length || (base(p) === 'produccion' && !tiene(g, 'planta')) || (p !== 'ger:auditoria' && !apoyos(p).includes(p)) || (plaza(p) && !g.rh.abiertos.includes(base(p)))) return false
+  if (!puedeCrear(g, p)) return false
   g.rh.creados.push(p); buscar(g, p); return true
 }
 export const quitarPuesto = (g: Estado, p: Puesto) => { if (nivel(p) && !g.rh.ej[p] && !auxDe(g, p).length) { g.rh.creados = g.rh.creados.filter(q => q !== p); delete g.rh.cand[p] } }

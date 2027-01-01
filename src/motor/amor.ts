@@ -14,7 +14,7 @@ const baja = (g: Estado, v: number) => { g.rh.clima = Math.max(0, g.rh.clima - v
 const esEmpleado = (q: Persona): q is Empleado => 'id' in q
 const puestoDe = (g: Estado, q: Persona) => (Object.keys(g.rh.ej) as Puesto[]).find(p => g.rh.ej[p] === q)
 export const golpe = (g: Estado) => AMOR.golpe * (1 + AMOR.otra * R.conDueno(g).length)
-const libre = (g: Estado, q: Persona) => { const p = puestoDe(g, q); return !(esEmpleado(q) && q.amor) && !g.rh.casos.some(c => (esEmpleado(q) && (c.a === q.id || c.b === q.id)) || (!!p && c.pu === p && c.nombre === q.nombre)) }
+export const libre = (g: Estado, q: Persona) => { const p = puestoDe(g, q); return !(esEmpleado(q) && q.amor) && !g.rh.casos.some(c => (esEmpleado(q) && (c.a === q.id || c.b === q.id)) || (!!p && c.pu === p && c.nombre === q.nombre)) }
 export const puede = (g: Estado, q: Persona) => !q.dueno && libre(g, q)
 export const puedeInsistir = (g: Estado, q: Persona) => q.dueno === 'no' && libre(g, q)
 /** Probabilidad de que acepte si se le da un favor más. */

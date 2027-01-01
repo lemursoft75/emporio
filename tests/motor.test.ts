@@ -16,6 +16,7 @@ import { aCodigo, aTexto, deTexto, nombreArchivo } from '../src/ui/formato'
 import { describe, expect, it } from 'vitest'
 import * as M from '../src/motor/motor'
 import * as AM from '../src/motor/amor'
+import * as AS from '../src/motor/ascensos'
 import { Ficha } from '../src/ui/Equipo'
 import * as CP from '../src/motor/cambios'
 import * as R from '../src/motor/rh'
@@ -1135,6 +1136,12 @@ describe('relaciones del dueño', () => {
     g.rh.abiertos.push('finanzas'); g.rh.creados.push('ger:finanzas', 'jef:finanzas'); g.rh.ej['ger:finanzas'] = jefe('Ger'); const a = R.contratarAux(g, 'ger:finanzas')!, x = R.auxDe(g, 'ger:finanzas')[0], n = R.plantillaTotal(g), s = x.sueldo; expect(a).toBeTruthy(); x.dueno = 'no'; expect(R.ascensoDe(g, x)).toBe('jef:finanzas')
     const e = R.promover(g, x)!; expect(g.rh.ej['jef:finanzas']).toBe(e); expect(e).toMatchObject({ nombre: x.nombre, dueno: 'no', desde: x.desde }); expect(e.sueldo).toBeGreaterThanOrEqual(s); expect(R.auxDe(g, 'ger:finanzas')).toHaveLength(0); expect(R.plantillaTotal(g)).toBe(n)
     const ger = g.rh.ej['ger:finanzas']!; expect(R.ascensoDe(g, ger)).toBe('finanzas'); R.promover(g, ger); expect(g.rh.ej.finanzas).toBe(ger); expect(g.rh.ej['ger:finanzas']).toBeUndefined(); expect(R.ascensoDe(g, e)).toBe('ger:finanzas'); arreglar(g); for (let d = 0; d < 60; d++) M.dia(g); expect(o.id).toBe(901)
+  })
+  it('un jefe asciende a la gerencia vacante, sin relación de por medio', () => {
+    const { g } = base(3), c = g.rh.clima = 50; g.rh.creados.push('jef:operaciones'); const j = g.rh.ej['jef:operaciones'] = { ...jefe('Jefa'), desde: 3 }; expect(AS.paraPersona(g, j).map(o => [o.p, o.crea])).toEqual([['ger:operaciones', true]])
+    R.crearPuesto(g, 'ger:operaciones'); const l = AS.paraPuesto(g, 'ger:operaciones'); expect(l[0].q).toBe(j); expect(AS.puede(g, j, 'ger:finanzas')).toBe(false); expect(AS.puede(g, j, 'dg')).toBe(false)
+    const e = AS.subir(g, j, 'ger:operaciones')!; expect(g.rh.ej['ger:operaciones']).toBe(e); expect(e.sueldo).toBe(l[0].sueldo); expect(e).toMatchObject({ nombre: 'Jefa', desde: 3, sube: g.dia }); expect(g.rh.ej['jef:operaciones']).toBeUndefined(); expect(g.rh.cand['jef:operaciones']).toHaveLength(3); expect(g.rh.cand['ger:operaciones']).toBeUndefined(); expect(g.rh.clima).toBeGreaterThan(c)
+    const v = g.rh.gente.find(x => x.oficio === 'ventas')!, n = g.rh.gente.length; expect(AS.paraPersona(g, v)).toHaveLength(0); R.ascender(g, v); expect(AS.paraPuesto(g, 'jef:operaciones').map(o => o.q)).toContain(v); expect(AS.subir(g, v, 'jef:operaciones')).toBeTruthy(); expect(g.rh.gente).toHaveLength(n - 1); arreglar(g); for (let d = 0; d < 40; d++) M.dia(g); expect(AS.subir(g, e, 'ger:operaciones')).toBeNull()
   })
   it('solo la política de sueldos contrarresta el daño, y cuesta', () => {
     const { g, q } = base(0); const sin = R.climaMeta(g); g.rh.ej.rh = jefe('Per'); expect(R.climaMeta(g)).toBeGreaterThan(sin); q.dueno = 'si'; expect(R.climaMeta(g)).toBeCloseTo(sin - 24); const v = R.POLITICAS.at(-1)!.v, x = R.efectoPolitica(g, v), m = R.climaMeta(g), s = g.rh.gente.reduce((a, y) => a + y.sueldo, 0)

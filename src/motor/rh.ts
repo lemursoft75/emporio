@@ -18,12 +18,14 @@ export interface DatosPuesto { id: Puesto; nombre: string; corto: string; desde:
   /** también se abre al tener esto */ con?: 'cedis' | 'oficina' | 'planta'; /** vacante no cuesta nada: ayuda, pero no es indispensable */ opcional?: boolean; /** sin jefatura de área */ sinJef?: boolean }
 /** Lo que se lleva de estrés cada mando. */
 export interface Presion { /** resuelve sin preguntarte */ solo?: boolean; /** 0 a 100 */ estres?: number; /** último día en que pidió ayuda */ alerta?: number; /** último aumento */ subida?: number; /** meses seguidos al límite */ agotado?: number; /** reportes en su expediente */ hist?: Reporte[]; /** estudios con los que entró */ edu?: string; /** foto que subió el jugador */ img?: string; /** ya se eligieron su nombre y su foto: no se pueden cambiar */ fijo?: boolean }
-export interface Ejecutivo extends Presion { nombre: string; gen?: 'm' | 'h'; foto: number; hab: number; sueldo: number; desde: number; quejas: number }
+/** Relación con el dueño: la tienen, dijo que no o ya terminó. */
+export type ConDueno = 'si' | 'no' | 'fin'
+export interface Ejecutivo extends Presion { nombre: string; dueno?: ConDueno; gen?: 'm' | 'h'; foto: number; hab: number; sueldo: number; desde: number; quejas: number }
 /** Antes de contratar, el jugador puede cambiar `nombre` y poner `img`. */
 export interface Candidato { nombre: string; /** cómo se dibuja, si no basta el nombre */ gen?: 'm' | 'h'; hab: number; pide: number; edu?: string; img?: string; /** retrato elegido, solo mandos */ foto?: number; /** empresa que publicó la vacante */ en?: number; /** puesto al que aspira, en el corporativo */ ofi?: Oficio }
-export interface Empleado extends Presion { id: number; nombre: string; gen?: 'm' | 'h'; oficio: Oficio; emp: number; sueldo: number; hab: number; desde: number
+export interface Empleado extends Presion { id: number; dueno?: ConDueno; nombre: string; gen?: 'm' | 'h'; oficio: Oficio; emp: number; sueldo: number; hab: number; desde: number
   /** días en que se le levantó un acta */ actas?: number[]; /** conflictos en los que ha participado */ inc?: number
-  /** último día que no viene */ ausente?: number; /** hasta cuándo sigue de malas */ tenso?: number; /** día en que se irá sin avisar */ seVa?: number; /** faltantes por descontar de su sueldo */ debe?: number; /** rechazó al dueño, o ya terminaron */ dueno?: 'no' | 'fin'; /** día de su último cambio de puesto */ cambio?: number; /** ya aprovechó sus estudios al ascender */ prep?: boolean; /** nombre con el que entró, si se lo cambiaron */ orig?: string
+  /** último día que no viene */ ausente?: number; /** hasta cuándo sigue de malas */ tenso?: number; /** día en que se irá sin avisar */ seVa?: number; /** faltantes por descontar de su sueldo */ debe?: number; /** día de su último cambio de puesto */ cambio?: number; /** ya aprovechó sus estudios al ascender */ prep?: boolean; /** nombre con el que entró, si se lo cambiaron */ orig?: string
   /** relación sin resolver y cuándo vuelve a dar problemas */ amor?: { b?: number; pu?: Puesto; nombre?: string; dia: number } }
 export type Aspirante = Candidato
 export interface Baja { nombre: string; motivo: 'renuncia' | 'despido' | 'abandono' | 'causa' | 'interes'; pago: number; dia: number }
@@ -45,7 +47,7 @@ export interface Equipo {
   /** tienda que atiende el dueño */ dueno: number
   /** cubrir renuncias sin preguntar */ reponer: boolean
   /** conflictos que esperan al dueño */ casos: Caso[]; resueltos: Resuelto[]; numCaso: number; ultimoCaso: number; /** último día difícil */ racha: number
-  /** relación del dueño con alguien del personal */ amor?: { id: number; desde: number }
+  /** versión anterior: una sola relación del dueño */ amor?: { id: number; desde: number }
   /** demandas que están por llegar */ demandas: Demanda[]
   /** auxiliares de cada gerencia */ aux?: Partial<Record<Puesto, Empleado[]>>; /** quienes piden trabajo de auxiliar en cada gerencia */ candAux?: Partial<Record<Puesto, Aspirante[]>>
   /** puestos de apoyo creados */ creados: Puesto[]; /** ya eres presidente de la compañía */ presi: boolean; /** lo delegable se resuelve sin preguntar */ delega?: boolean; /** último tropiezo de tu equipo que se avisó */ ultimoFallo?: number
@@ -410,10 +412,14 @@ export function despedir(g: Estado, p: Puesto) {
   anotar(g, 'Personal', `fuera:${p}`, 0, () => `Despido de ${e.nombre}, de ${datosPuesto(p).nombre}`)
   pagar(g, liquidacion(e)); delete g.rh.ej[p]; g.rh.clima = Math.max(0, g.rh.clima - 4); buscar(g, p)
 }
-/** Con quién tiene una relación el dueño, mientras trabaje aquí. */
-export const conDueno = (g: Estado) => (g.rh.amor ? alguien(g, g.rh.amor.id) : undefined)
-/** Lo que esa relación le quita al clima: la mitad si la persona ya no es su asistente. */
-export const pesoAmor = (g: Estado) => { const q = conDueno(g); return q ? (q.oficio === 'asistente' ? 24 : 12) : 0 }
+/** Con quiénes tiene una relación el dueño, mientras trabajen aquí. */
+export const conDueno = (g: Estado): (Empleado | Ejecutivo)[] => [...ejes(g), ...g.rh.gente, ...auxiliares(g)].filter(q => q.dueno === 'si')
+/** Cuánto daña según qué tan cerca trabaja de ti: mandos y asistente, supervisión y el resto. */
+export const pesoDe = (q: Empleado | Ejecutivo) => (!('id' in q) || q.oficio === 'asistente' ? 24 : q.oficio === 'encargado' ? 18 : 12)
+/** Lo que tus relaciones le quitan al clima. Cada una a la vez agrava las demás. */
+export const pesoAmor = (g: Estado) => { const l = conDueno(g); return Math.round(l.reduce((a, q) => a + pesoDe(q), 0) * (1 + 0.25 * Math.max(0, l.length - 1))) }
+/** Antes solo podía haber una, guardada aparte. */
+export function ordenarAmor(g: Estado) { const a = g.rh.amor; if (!a) return; delete g.rh.amor; const q = alguien(g, a.id); if (q) q.dueno = 'si' }
 export const climaMeta = (g: Estado) => Math.max(5, Math.min(100, 60 + (pagoRelativo(g) - 1) * 130 + 20 * alMando(g, 'rh') - E.malHumor(g) - pesoAmor(g) - 4 * vacantes(g).length - 14 * sobrecarga(g)))
 /** Parte de tus empresas donde falta personal. */
 export const sobrecarga = (g: Estado) => { const m = mias(g); return m.length ? m.filter(e => enEmpresa(g, e).length < necesita(g, e)).length / m.length : 0 }

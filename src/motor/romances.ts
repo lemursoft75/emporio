@@ -29,9 +29,9 @@ export const jerarquia = (p: [Alguien, Alguien]) => !!p[1].pu || (p[0].q!.oficio
 // ---------- Aparición ----------
 /** Arma el caso con quien se relaciona `a`, o null si no hay con quién. */
 export function crear(g: Estado, e: Sitio, a: Empleado, evid = R.dado(g) < 0.45): Omit<Caso, 'id' | 'dia'> | null {
-  const mio = R.conDueno(g); if (a === mio) return null
-  const libre = (q: Empleado) => q !== a && q !== mio && !q.amor && !g.rh.casos.some(c => c.a === q.id || c.b === q.id), cerca = (e.ger ? R.auxDe(g, e.ger) : R.enEmpresa(g, e)).filter(libre)
-  const mandos = (e.ger ? [e.ger, `jef:${R.base(e.ger)}`, R.base(e.ger)] as Puesto[] : [...R.areas(e).flatMap(a => [`jef:${a}`, `ger:${a}`, a]), `reg:${e.ci}`] as Puesto[]).filter(p => g.rh.ej[p])
+  if (a.dueno === 'si') return null
+  const libre = (q: Empleado) => q !== a && q.dueno !== 'si' && !q.amor && !g.rh.casos.some(c => c.a === q.id || c.b === q.id), cerca = (e.ger ? R.auxDe(g, e.ger) : R.enEmpresa(g, e)).filter(libre)
+  const mandos = (e.ger ? [e.ger, `jef:${R.base(e.ger)}`, R.base(e.ger)] as Puesto[] : [...R.areas(e).flatMap(a => [`jef:${a}`, `ger:${a}`, a]), `reg:${e.ci}`] as Puesto[]).filter(p => g.rh.ej[p] && g.rh.ej[p]!.dueno !== 'si')
   if (mandos.length && (!cerca.length || R.dado(g) < 0.2)) { const pu = mandos[Math.floor(R.dado(g) * mandos.length)]; return armar(g, e, { a: a.id, pu, nombre: g.rh.ej[pu]!.nombre }, evid) }
   return cerca.length ? armar(g, e, { a: a.id, b: cerca[Math.floor(R.dado(g) * cerca.length)].id }, evid) : null
 }

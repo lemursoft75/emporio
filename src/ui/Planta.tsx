@@ -6,7 +6,7 @@ import type { Empleado } from '../motor/rh'
 import { Escenario, type Persona } from './Escenario'
 import { Icono } from './iconos'
 import { compradores, sexo, tu } from './Interior'
-import { AMASA, CEDIS, COBRA_TALLER, COSE, EMPACA, ENTREGA, FABRICA, GRANJA, MAQUINA, OPERA, RECIBE, SIN_ENTRADA, TALLER, TRAMOS, type Lugar } from './lugares'
+import { CEDIS, EMPACA, FABRICA, GRANJA, OPERA, PUESTOS, RECIBE, SIN_ENTRADA, TALLER, TRAMOS, type Lugar, type Punto } from './lugares'
 
 const GIRO: Record<string, string> = { pan: 'pan', galletas: 'pan', botanas: 'botanas', tortilla: 'masa', queso: 'lacteos', helado: 'lacteos', salsa: 'salsas', camiseta: 'ropa', jeans: 'ropa' }
 /** Qué hace la fábrica: su producto, si ayer usó materia prima y si tiene una máquina descompuesta. */
@@ -42,16 +42,20 @@ export function reparteCedis(l: Empleado[]): Reparto {
 
 /** En el taller, primero quien prepara; luego caja, horno o freidora, máquina, acarreo y entrega. Con una avería, alguien revisa la máquina. */
 export function reparteTaller(l: Empleado[], cuarto: string, falla: boolean): Reparto {
-  const { m, resto } = mandos(l), gente: Persona[] = [], hace = (q: Empleado) => sexo(q) + (cuarto === 'pan' ? 'span' : cuarto === 'botanas' ? 'scarne' : 'caja')
+  const { m, resto } = mandos(l), gente: Persona[] = [], en = PUESTOS[cuarto], hace = (q: Empleado) => sexo(q) + (cuarto === 'pan' ? 'span' : cuarto === 'botanas' ? 'scarne' : 'caja')
   const pon = (q: Empleado, x: Omit<Persona, 'id' | 'nombre'>) => gente.push({ id: `t${q.id}`, nombre: q.nombre, ...x })
   if (m) pon(m, { papel: 'manda', mira: -1, img: sexo(m) + 'manda' })
-  const maquina = (q: Empleado) => pon(q, { papel: 'quieto', mira: 1, lado: -1, en: cuarto === 'ropa' ? COSE : MAQUINA, img: `${sexo(q)}f${falla ? 'manto' : 'opera'}b` })
-  const prepara = (n: number) => (q: Empleado) => pon(q, { papel: 'quieto', mira: -1, lado: 1, en: AMASA[n], img: hace(q) })
+  const maquina = (q: Empleado) => pon(q, { papel: 'quieto', mira: 1, lado: -1, en: en.maquina, img: `${sexo(q)}f${falla ? 'manto' : 'opera'}b` })
+  const prepara = (n: number) => (q: Empleado) => pon(q, { papel: 'quieto', mira: -1, lado: 1, en: en.amasa[n], img: hace(q) })
   const puestos: ((q: Empleado) => void)[] = [
-    falla ? maquina : prepara(0), q => pon(q, { papel: 'quieto', mira: 1, en: COBRA_TALLER, img: sexo(q) + 'caja' }), q => pon(q, { papel: 'hornea', mira: -1, img: hace(q) }), falla ? prepara(0) : maquina,
-    q => pon(q, { papel: 'carga', mira: -1, img: sexo(q) + 'fcarga', atras: sexo(q) + 'fcargab' }), prepara(1), q => pon(q, { papel: 'quieto', mira: 1, lado: -1, en: ENTREGA, img: sexo(q) + 'caja' }),
+    falla ? maquina : prepara(0), q => pon(q, { papel: 'quieto', mira: 1, en: en.cobra, img: sexo(q) + 'caja' }), q => pon(q, { papel: 'hornea', mira: -1, img: hace(q) }), falla ? prepara(0) : maquina,
+    q => pon(q, { papel: 'carga', mira: -1, img: sexo(q) + 'fcarga', atras: sexo(q) + 'fcargab' }), prepara(1), q => pon(q, { papel: 'quieto', mira: 1, lado: -1, en: en.entrega, img: sexo(q) + 'caja' }),
   ]
   resto.slice(0, puestos.length).forEach((q, i) => puestos[i](q)); return { gente, fuera: Math.max(0, resto.length - puestos.length) }
+}
+export function tuLugar(cuarto: string, hoy: Empleado[]): { en: Punto; lado: 1 | -1; oficina: boolean } {
+  const { m, resto } = mandos(hoy), p = PUESTOS[cuarto]
+  return m && p.oficina ? { en: p.oficina, lado: 1, oficina: true } : resto.length > 1 ? { en: p.entrega, lado: -1, oficina: false } : { en: p.cobra, lado: 1, oficina: false }
 }
 export function reparteGranja(l: Empleado[]): Reparto {
   const { m, resto } = mandos(l), LUGARES = 10
@@ -70,8 +74,10 @@ export function Planta({ g, e }: { g: Estado; e: Empresa }) {
   const m = marcha(g, e), tal = e.tipo === 'taller', gra = e.tipo === 'granja', cuarto = TALLER[m.giro] ? m.giro : 'botanas'
   const { gente: equipo, fuera } = fab ? reparteFabrica(hoy, m.falla) : tal ? reparteTaller(hoy, cuarto, m.falla) : gra ? reparteGranja(hoy) : reparteCedis(hoy), l = fab ? FABRICA[m.giro] : tal ? TALLER[cuarto] : gra ? GRANJA : CEDIS
   // En el taller cada quien lleva su nombre: son pocos y la mesa los tapa a medias.
-  if (tal) for (const p of equipo) p.cara = <b className="nombre">{p.nombre!.split(' ')[0]}</b>
-  if (soy) equipo.push(tu(g, ENTREGA, -1))
+  if (tal) for (const p of equipo) p.cara = <b className={equipo.length > 4 ? 'nombre chico' : 'nombre'}>{p.nombre!.split(' ')[0]}</b>
+  // Con alguien que supervise, te vas a la oficina; si no, atiendes el mostrador, o la caja si nadie cobra.
+  const { m: jefe } = mandos(hoy), yo = tuLugar(cuarto, hoy), oficina = soy && yo.oficina
+  if (soy) equipo.push(tu(g, yo.en, yo.lado))
   // Los abarrotes vecinos vienen a comprar si el taller les vende.
   const vende = tal && (soy || hoy.length > 0) && e.u.some(u => u?.t === 'venta' && u.p && !u.interno && u.hoy > 0), gente = vende ? [...compradores(e, 16).filter(p => p.papel === 'cliente' && p.talla === 1).slice(0, 3), ...equipo] : equipo, q = todos.find(p => `t${p.id}` === ver), anda = m.anda && hoy.length > 0
   const estado = gra ? (!hoy.length ? 'La granja está sola: nadie siembra ni cosecha.' : !m.p ? 'Falta elegir qué cultivar.' : m.falla ? 'Hay un equipo descompuesto: se cosecha menos hasta que lo resuelvas.' : `Producción de la granja: ${D.P[m.p].nombre.toLowerCase()}.`)
@@ -81,7 +87,7 @@ export function Planta({ g, e }: { g: Estado; e: Empresa }) {
     <Escenario key={m.giro} lugar={l} fondo={fab ? 'f-' + m.giro : tal ? 't-' + cuarto : gra ? 'granja' : 'cedis'} gente={gente} ver={ver} tocar={id => setVer(ver === id ? null : id)} alt={`Interior de ${e.nombre}: ${hoy.length} ${hoy.length === 1 ? 'persona trabajando' : 'personas trabajando'}.`}>
       {fab && m.p && <Banda l={l} p={m.p} insumo={m.insumo} sola={SIN_ENTRADA.includes(m.giro)} paso={!anda ? 'parada' : m.falla ? 'lenta' : 'anda'} />}
     </Escenario>
-    <p aria-live="polite">{ver === 'tu' && soy ? <>Aquí trabajas tú: ahorras un sueldo.</> : q ? <><b>{q.nombre}</b>, {D.OFICIOS[q.oficio].nombre.toLowerCase()}. Habilidad {Math.round(q.hab)} de 100{(q.tenso ?? 0) > g.dia ? '. Sigue de malas' : ''}.</> : <>{estado}{hoy.length > 0 && ' Toca a alguien de tu personal para ver quién es.'}
+    <p aria-live="polite">{ver === 'tu' && soy ? oficina ? <>Estás en tu oficina: {jefe!.nombre.split(' ')[0]} supervisa el taller.</> : <>Aquí trabajas tú: ahorras un sueldo.</> : q ? <><b>{q.nombre}</b>, {D.OFICIOS[q.oficio].nombre.toLowerCase()}. Habilidad {Math.round(q.hab)} de 100{(q.tenso ?? 0) > g.dia ? '. Sigue de malas' : ''}.</> : <>{estado}{hoy.length > 0 && ' Toca a alguien de tu personal para ver quién es.'}
       {fuera > 0 && ` Hay ${fuera} más que no se ven aquí.`}{faltan.length > 0 && ` No vino hoy: ${faltan.map(p => p.nombre.split(' ')[0]).join(', ')}.`}</>}</p>
   </div>
 }

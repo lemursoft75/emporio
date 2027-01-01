@@ -4,7 +4,7 @@ import { pisos, reparteOficina } from '../src/ui/Oficina'
 import { compradores, reparte, reparteSuper } from '../src/ui/Interior'
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
-import { marcha, Planta, reparteCedis, reparteFabrica, reparteGranja, reparteTaller } from '../src/ui/Planta'
+import { marcha, Planta, reparteCedis, reparteFabrica, reparteGranja, reparteTaller, tuLugar } from '../src/ui/Planta'
 import { guia } from '../src/ui/guia'
 import * as IND from '../src/motor/industrial'
 import * as CL from '../src/motor/clase'
@@ -884,4 +884,13 @@ it('en el taller se ven el dueño y su personal, haya o no clientes', () => {
 it('la merma cuenta las piezas malas de un taller, sin cobrarlas dos veces', () => {
   const g = M.nuevaPartida('merida', 'X', 7), e = abrir(g, 'taller', ['pan']); correr(g, 90); const h = g.co[0].hist.at(-1)!, i = A.indicadores(g), x = IND.lectura(e, 1)!
   expect(h.merma).toBe(0); expect(h.desecho).toBeGreaterThan(0); expect(i.merma).toBeCloseTo(h.desecho!); expect(i.mermaPct).toBeLessThan(0.1); expect(x.valor).toBeCloseTo(h.desecho!); cuadra(g); correr(g, 10); expect(A.indicadores(g).merma).toBeGreaterThan(0)
+})
+it('con supervisor te vas a la oficina; sin él atiendes la caja o el mostrador', () => {
+  for (const p of ['tortilla', 'queso', 'salsa', 'camiseta', 'pan']) {
+    const g = M.nuevaPartida('merida', 'X', 7); g.co[0].caja = 5e6; const e = abrir(g, 'taller', [p]); g.rh.dueno = e.id; const giro = marcha(g, e).giro, en = LU.PUESTOS[giro], ver = () => renderToStaticMarkup(createElement(Planta, { g, e }))
+    const l = R.enEmpresa
+    R.contratarVarios(g, e, 2); expect(tuLugar(giro, l(g, e).slice(0, 1)).en).toBe(en.cobra); expect(tuLugar(giro, l(g, e)).en).toBe(en.entrega)
+    l(g, e)[0].oficio = 'encargado'; expect(tuLugar(giro, l(g, e)).en).toBe(en.oficina ?? en.entrega)
+    expect(!!en.oficina).toBe(p !== 'pan'); expect(ver()).toContain('Tú'); if (en.oficina) { const [x, y] = en.oficina; expect(y).toBeLessThan(1691 - Math.abs(x - 966) * 0.56) }
+  }
 })

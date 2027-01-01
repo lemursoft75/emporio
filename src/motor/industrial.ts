@@ -9,7 +9,7 @@ import type { Razon, Termino } from './estudio'
 /** Lo que dejó de producirse, por causa. */
 export type Causa = 'demanda' | 'maquina' | 'gente' | 'materia' | 'caja'
 /** Producción de un periodo, en pesos de referencia para sumar productos distintos. */
-export interface Planta { dias: number; /** capacidad instalada */ cap: number; /** piezas buenas */ q: number; /** piezas malas */ malas: number; horas: number; perdida: Record<Causa, number> }
+export interface Planta { dias: number; /** capacidad instalada */ cap: number; /** piezas buenas */ q: number; /** piezas malas */ malas: number; /** lo que costaron, en pesos */ valor?: number; horas: number; perdida: Record<Causa, number> }
 /** Un mes cerrado: producción, cuentas y existencias al costo. */
 export interface MesPlanta extends Planta { mes: number; rev: number; cogs: number; ops: number; mp: number; pt: number }
 export type Mejora = keyof typeof D.MEJORAS
@@ -52,7 +52,7 @@ export interface Lectura extends Planta { meses: number; producto: string; ref: 
 function leer(e: Empresa, l: MesPlanta[]): Lectura | null {
   const u = e.u.find(v => v?.t === 'produccion' && v.p); if (!u || !l.length) return null
   const s = { ...planta0(), rev: 0, cogs: 0, ops: 0 }
-  for (const m of l) { for (const k of ['dias', 'cap', 'q', 'malas', 'horas', 'rev', 'cogs', 'ops'] as const) s[k] += m[k]; for (const c of CAUSAS) s.perdida[c] += m.perdida[c] }
+  for (const m of l) { for (const k of ['dias', 'cap', 'q', 'malas', 'horas', 'rev', 'cogs', 'ops'] as const) s[k] += m[k]; s.valor = (s.valor ?? 0) + (m.valor ?? 0); for (const c of CAUSAS) s.perdida[c] += m.perdida[c] }
   if (s.cap <= 0) return null
   const plan = s.cap - s.perdida.demanda, corre = plan - s.perdida.maquina - s.perdida.materia - s.perdida.caja, disp = plan > 0 ? corre / plan : 0, rend = corre > 0 ? s.q / corre : 0, cal = s.q > 0 ? s.q / (s.q + s.malas) : 0
   const mayor = [...CAUSAS].sort((a, b) => s.perdida[b] - s.perdida[a])[0], f = l[l.length - 1]
@@ -79,7 +79,7 @@ export function indicadores(e: Empresa, meses = 3): Razon[] {
     pon('takt', takt, `${tiempo(takt)} por unidad`, ciclo <= takt * 0.95, true, [`Tu ciclo es de ${tiempo(ciclo)}: vas más rápido de lo que pide el mercado.`, `Tu ciclo es de ${tiempo(ciclo)}: trabajas casi al límite. Si crece la demanda, no alcanzas.`, ''], 'Tiempo disponible ÷ unidades que salen. El ciclo usa la capacidad instalada', `Turno de ${TURNO} min: takt ${TURNO} ÷ ${nu(dia, 0)}, ciclo ${TURNO} ÷ ${nu(cap, 0)}`)
   }
   if (x.horas > 0) { const v = pz / x.horas, ideal = cap * x.dias / x.horas; pon('productividad', v, `${nu(v)} unidades por hora-hombre`, v >= ideal * 0.75, v >= ideal * 0.5, ['Tu gente produce cerca de lo que permite el equipo.', 'Con el mismo personal podría salir más.', 'Hay mucho personal para lo que se produce.'], 'Unidades producidas ÷ horas trabajadas', `${nu(pz, 0)} ÷ ${nu(x.horas, 0)} horas`) }
-  if (fab && x.q > 0) { const d = 1 - x.cal; pon('defectos', d, pc(d), d <= 0.025, d <= 0.05, ['Pocas piezas malas: el proceso está bajo control.', 'Es lo normal en un taller, pero cuesta dinero.', 'Demasiadas piezas malas. Capacita, mejora el clima o controla la calidad.'], 'Piezas malas ÷ piezas producidas', `${nu(x.malas / x.ref, 0)} ÷ ${nu(pz + x.malas / x.ref, 0)}`) }
+  if (fab && x.q > 0) { const d = 1 - x.cal; pon('defectos', d, pc(d), d <= 0.025, d <= 0.05, ['Pocas piezas malas: el proceso está bajo control.', 'Es lo normal en un taller, pero cuesta dinero.', 'Demasiadas piezas malas. Capacita, mejora el clima o controla la calidad.'], 'Piezas malas ÷ piezas producidas', `${nu(x.malas / x.ref, 0)} ÷ ${nu(pz + x.malas / x.ref, 0)}${x.valor ? `. Esas piezas costaron ${pesos(x.valor / x.meses)} al mes` : ''}`) }
   if (x.cogs > 0) { const t = x.cogs / x.dias, v = (x.mp + x.pt) / t; pon('flujoPlanta', v, `${nu(v)} días`, v <= 12, v <= 20, ['El dinero pasa rápido por la planta.', 'La mercancía espera más de lo que se trabaja.', 'Hay mucho dinero detenido en almacén.'], 'Inventario ÷ salida diaria, los dos al costo', `(${pesos(x.mp)} de materia prima + ${pesos(x.pt)} de producto) ÷ ${pesos(t)}`) }
   const c = equilibrio(x); if (c) { const v = x.rev / x.meses, k = v / c.ventas; pon('equilibrio', c.ventas, `${pesos(c.ventas)} al mes`, k >= 1.15, k >= 1, [`Esta planta vende ${pesos(v)}: cubre sus costos con holgura.`, `Esta planta vende ${pesos(v)}: apenas cubre sus costos.`, `Esta planta vende ${pesos(v)}: no cubre sus costos.`], 'Gastos fijos de la planta ÷ margen de contribución', `${pesos(c.fijo)} ÷ ${pc(1 - c.variable)}`) }
   return r

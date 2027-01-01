@@ -881,3 +881,7 @@ it('en el taller se ven el dueño y su personal, haya o no clientes', () => {
   const g = M.nuevaPartida('merida', 'X', 7); M.empezarTaller(g); const s = M.sitio(g, 'taller')!, e = M.construir(g, 0, 'taller', s.x, s.y, ['pan'])!; g.rh.dueno = e.id; R.contratarVarios(g, e, 1); const v = e.u.find(u => u?.t === 'venta')!, q = R.enEmpresa(g, e)[0]
   for (const hoy of [0, 50]) { v.hoy = hoy; const h = renderToStaticMarkup(createElement(Planta, { g, e })); expect(h).toContain('data-id="tu"'); expect(h).toContain(`data-id="t${q.id}"`); expect(h).toContain(`>${q.nombre.split(' ')[0]}</b>`) }
 })
+it('la merma cuenta las piezas malas de un taller, sin cobrarlas dos veces', () => {
+  const g = M.nuevaPartida('merida', 'X', 7), e = abrir(g, 'taller', ['pan']); correr(g, 90); const h = g.co[0].hist.at(-1)!, i = A.indicadores(g), x = IND.lectura(e, 1)!
+  expect(h.merma).toBe(0); expect(h.desecho).toBeGreaterThan(0); expect(i.merma).toBeCloseTo(h.desecho!); expect(i.mermaPct).toBeLessThan(0.1); expect(x.valor).toBeCloseTo(h.desecho!); cuadra(g); correr(g, 10); expect(A.indicadores(g).merma).toBeGreaterThan(0)
+})

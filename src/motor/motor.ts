@@ -39,7 +39,7 @@ export interface Empresa {
   /** lo que hoy la ayuda o la estorba */ mal?: INC.Efecto[]; /** día en que estrenó equipo */ nuevo?: number
 }
 export interface Libro { ventas: number; costo: number; nomina: number; renta: number; operacion: number; central: number; ejecutivos: number; personal: number; publicidad: number; depreciacion: number; interes: number; impuesto: number; otros: number }
-export interface Mes { mes: number; l: Libro; neta: number; caja: number; inv: number; fijo: number; deuda: number; patrimonio: number; dCaja: number; dInv: number; capex: number; dDeuda: number; dSocio: number; merma?: number }
+export interface Mes { mes: number; l: Libro; neta: number; caja: number; inv: number; fijo: number; deuda: number; patrimonio: number; dCaja: number; dInv: number; capex: number; dDeuda: number; dSocio: number; merma?: number; /** costo de las piezas malas de tus plantas; ya va dentro del costo del producto */ desecho?: number }
 export interface Compania {
   id: number; nombre: string; color: string; caja: number; deuda: number; capital: number; retenidas: number
   l: Libro; hist: Mes[]; marca: Record<string, number>; perdidas: number; rojo: number
@@ -71,7 +71,7 @@ export interface Estado {
   logo: Logo | null
   /** cada cuánto recibe consejos */ modo: Modo
   /** consejos omitidos y el día en que se omitieron */ omitidos: Record<string, number>
-  /** merma del mes en curso, en pesos */ merma: number
+  /** merma del mes en curso, en pesos */ merma: number; /** piezas malas del mes en curso, al costo */ desecho?: number
   fin: null | 'quiebra'; gano: boolean
   /** rango más alto del juego libre */ rango?: number
   /** solo en actividades de clase */ clase?: CLA.EnClase
@@ -619,7 +619,7 @@ function producir(g: Estado, e: Empresa, i: number) {
       salida(v, t); sacar(v.s, t); r -= t
     }
   })
-  c.caja -= q * k
+  c.caja -= q * k; if (mia) { const v = (cc + q * k) * d; g.desecho = (g.desecho ?? 0) + v; e.ind!.valor = (e.ind!.valor ?? 0) + v }
   meter(u.s, q, cc / q + k, bb / q + k, 0.5 * (ql / peso) + 0.5 * (40 + 10 * u.nv) + RH.efectos(g, e.co).calidad + (e.mej?.calidad !== undefined ? 3 : 0))
 }
 function surtir(e: Empresa, i: number) {
@@ -833,11 +833,11 @@ function cierreMes(g: Estado) {
     if (base > 0) { const usa = Math.min(base, c.perdidas); c.perdidas -= usa; base -= usa; const t = impuesto(g, base); c.caja -= t; c.l.impuesto += t }
     else c.perdidas -= base
     const b = balance(g, c.id), n = neta(c.l)
-    c.hist.push({ mes: g.dia / 30, l: c.l, neta: n, caja: b.caja, inv: b.inv, fijo: b.suelo + b.obra, deuda: b.deuda, patrimonio: b.patrimonio, dCaja: b.caja - c.cajaIni, dInv: b.inv - c.invIni, capex: c.capexMes, dDeuda: c.deudaMes, dSocio: c.socioMes, ...(c.id === 0 ? { merma: g.merma } : {}) })
+    c.hist.push({ mes: g.dia / 30, l: c.l, neta: n, caja: b.caja, inv: b.inv, fijo: b.suelo + b.obra, deuda: b.deuda, patrimonio: b.patrimonio, dCaja: b.caja - c.cajaIni, dInv: b.inv - c.invIni, capex: c.capexMes, dDeuda: c.deudaMes, dSocio: c.socioMes, ...(c.id === 0 ? { merma: g.merma, desecho: g.desecho ?? 0 } : {}) })
     if (c.hist.length > 240) c.hist.shift()
     c.retenidas += n; c.l = libro0(); c.capexMes = c.deudaMes = c.socioMes = 0; c.cajaIni = b.caja; c.invIni = b.inv
   }
-  g.merma = 0
+  g.merma = 0; g.desecho = 0
   const f = Math.max(0.998, 1 + (ci.inflacion / 12) * (0.5 + CLA.comun(g, 0, () => azar(g)))); g.pl *= f
   for (const e of g.emp) for (const u of e.u) if (u) {
     if (u.t === 'venta' && u.modo === 'inflacion') u.precio *= f

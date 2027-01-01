@@ -173,7 +173,7 @@ export function indicadores(g: Estado): Indicadores {
   const c = g.co[0], dias = g.dia % 30, m = Math.floor(g.dia / 30), ult = c.hist.at(-1), cerrado = dias === 0 && !!ult
   const est = (i: number) => M.en(g, g.sede, () => M.temporada(g, ((i % 12) + 12) % 12)), base = ult && ult.l.ventas > 0 ? (ult.l.ventas * est(m)) / est(m - 1) : 0
   const ventas = cerrado ? ult.l.ventas : c.l.ventas, ritmo = dias ? c.l.ventas / dias : 0, peso = base ? Math.min(1, dias / 10) : 1
-  const merma = cerrado ? ult.merma ?? 0 : g.merma, gente = g.rh.gente.length + R.ejes(g).length + R.auxTotal(g)
+  const merma = cerrado ? (ult.merma ?? 0) + (ult.desecho ?? 0) : g.merma + (g.desecho ?? 0), gente = g.rh.gente.length + R.ejes(g).length + R.auxTotal(g)
   const vac = mias(g).reduce((a, e) => a + falta(g, e), 0) + g.rh.abiertos.filter(p => !R.cubierto(g, p)).length
   return { mes: M.MESES[(cerrado ? m + 11 : m) % 12], ventas, mesProyeccion: M.MESES[m % 12], proyeccion: c.l.ventas + (30 - dias) * (ritmo * peso + (base / 30) * (1 - peso)), empleados: gente, vacantes: vac, plantilla: gente + vac, merma, mermaPct: ventas > 0 ? merma / ventas : 0, neta: cerrado ? ult.neta : M.netaEstimada(g) }
 }

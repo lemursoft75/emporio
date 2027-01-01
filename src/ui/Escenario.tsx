@@ -30,11 +30,13 @@ export function Escenario({ lugar: l, fondo, alt, gente, ver, tocar, children }:
     id = requestAnimationFrame(paso); return () => cancelAnimationFrame(id)
   }, [])
   const { nivel, acerca, aleja } = useZoom(lupa, local)
+  // Cada quien lleva su nombre: en letra chica si son muchos, y normal al acercarse o al tocar a alguien.
+  const muchos = gente.filter(p => p.nombre).length > 4 && nivel < 1.5, letrero = (p: Persona) => p.cara ?? (p.nombre && <b className={muchos && ver !== p.id ? 'nombre chico' : 'nombre'}>{p.nombre.split(' ')[0]}</b>)
   const alto = (s?: boolean, t = 1) => ({ height: u(l.alto * t * (s ? 0.913 : 1)) })
   return <div className="marco"><div className={nivel > 1 ? 'lupa cerca' : 'lupa'} ref={lupa}><div className={llego === fondo ? 'local' : 'local espera'} ref={local} style={{ aspectRatio: `${w}/${h}` }}><img key={mal ? 'mal' : vez} className="piso" src={DIBUJOS[fondo]} alt={alt} draggable={false} onLoad={() => setLlego(fondo)} onError={() => setMal(fondo)} />{llego !== fondo && <p className="llega" role="status">{mal === fondo ? 'Este dibujo todavía no se descarga. Aparecerá cuando tengas internet; el juego sigue funcionando.' : 'Cargando el local…'}</p>}
     {l.muebles.map((m, i) => <img key={fondo + i} className="mueble" src={DIBUJOS[fondo]} alt="" draggable={false} style={{ zIndex: m.z, clipPath: recorte(m.p) }} />)}
     {children}
-    {gente.map(p => { const cuerpo = <><span className="cuerpo"><img className="frente" style={alto(p.sentado, p.talla)} src={DIBUJOS[p.img]} alt="" draggable={false} />{p.atras && <img className="atras" style={alto()} src={DIBUJOS[p.atras]} alt="" draggable={false} />}{p.silla && <img className="silla" style={alto(true)} src={DIBUJOS[p.silla]} alt="" draggable={false} />}</span>{p.cara && <span className="cara">{p.cara}</span>}</>
+    {gente.map(p => { const cuerpo = <><span className="cuerpo"><img className="frente" style={alto(p.sentado, p.talla)} src={DIBUJOS[p.img]} alt="" draggable={false} />{p.atras && <img className="atras" style={alto()} src={DIBUJOS[p.atras]} alt="" draggable={false} />}{p.silla && <img className="silla" style={alto(true)} src={DIBUJOS[p.silla]} alt="" draggable={false} />}</span>{letrero(p) && <span className="cara">{letrero(p)}</span>}</>
       return p.nombre && tocar ? <button key={p.id} data-id={p.id} className="gente" aria-pressed={ver === p.id} aria-label={`Ver a ${p.nombre}`} onClick={() => tocar(p.id)}>{cuerpo}</button> : <span key={p.id} data-id={p.id} className="gente">{cuerpo}</span> })}
   </div></div>
     {llego === fondo && <div className="zoom"><button aria-label="Alejar" disabled={nivel <= 1} onClick={aleja}>−</button><button aria-label="Acercar" disabled={nivel >= MAX} onClick={acerca}>+</button></div>}

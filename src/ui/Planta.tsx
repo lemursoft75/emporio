@@ -73,8 +73,6 @@ export function Planta({ g, e }: { g: Estado; e: Empresa }) {
   const [ver, setVer] = useState<string | null>(null), todos = R.enEmpresa(g, e), hoy = todos.filter(q => !R.ausente(g, q)), faltan = todos.filter(q => R.ausente(g, q)), fab = e.tipo === 'fabrica', soy = e.tipo === 'taller' && g.rh.dueno === e.id
   const m = marcha(g, e), tal = e.tipo === 'taller', gra = e.tipo === 'granja', cuarto = TALLER[m.giro] ? m.giro : 'botanas'
   const { gente: equipo, fuera } = fab ? reparteFabrica(hoy, m.falla) : tal ? reparteTaller(hoy, cuarto, m.falla) : gra ? reparteGranja(hoy) : reparteCedis(hoy), l = fab ? FABRICA[m.giro] : tal ? TALLER[cuarto] : gra ? GRANJA : CEDIS
-  // En el taller cada quien lleva su nombre: son pocos y la mesa los tapa a medias.
-  if (tal) for (const p of equipo) p.cara = <b className={equipo.length > 4 ? 'nombre chico' : 'nombre'}>{p.nombre!.split(' ')[0]}</b>
   // Con alguien que supervise, te vas a la oficina; si no, atiendes el mostrador, o la caja si nadie cobra.
   const { m: jefe } = mandos(hoy), yo = tuLugar(cuarto, hoy), oficina = soy && yo.oficina
   if (soy) equipo.push(tu(g, yo.en, yo.lado))

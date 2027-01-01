@@ -87,6 +87,7 @@ aside{grid-column:1;width:auto;border:0;grid-row:3;z-index:2;align-self:end;max-
 .retrato{display:block;border-radius:50%;object-fit:cover;object-position:50% 12%}
 .yo-foto .retrato{width:100%;height:100%}
 .retratos{margin:12px 0}.retratos>div{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}.retratos label{position:relative;cursor:pointer}.retratos input{position:absolute;opacity:0}
+.retratos .sin{display:grid;place-items:center;aspect-ratio:4/5;border-radius:10px;border:3px solid transparent;background:var(--raya);font-weight:750}.retratos input:checked+.sin{border-color:var(--rosa)}.retratos input:focus-visible+.sin{outline:3px solid var(--rosa);outline-offset:3px}
 .retratos legend,.et{display:block;font-weight:650;font-size:15px;margin-bottom:6px}
 .retratos img{display:block;width:100%;aspect-ratio:4/5;object-fit:cover;border-radius:10px;border:3px solid transparent}.retratos input:checked+img{border-color:var(--rosa);box-shadow:0 0 0 2px #fff}.retratos input:focus-visible+img{outline:3px solid var(--rosa);outline-offset:3px}
 .campo.borde{border:1.5px solid var(--azul)}

@@ -12,8 +12,8 @@ const Lista = ({ r }: { r: B.Requisito[] }) => <ul className="reqs">{r.map(q => 
 const parte = (v: number) => Math.round(v * 100) + ' %'
 
 export function Bolsa({ g, cambio, aviso, Linea }: P & { Linea: (p: { v: number[]; que?: string; ver?: (n: number) => string }) => React.ReactNode }) {
-  const b = g.bolsa, c = b?.cotiza, caja = g.co[0].caja, tam = M.requisitos(g, 0, 'oficina', true)[0], [pc, setPc] = useState(0.15), [ask, setAsk] = useState(false), [ve, setVe] = useState(false)
-  if (!tam.ok && !COR.oficina(g) && !b?.gobierno && !b?.ruta && !c) return <><h3>Cotizar en Bolsa</h3><p>Para abrir tu oficina corporativa, preparar la compañía y vender acciones, primero necesitas tamaño:</p><Lista r={[tam]} /><p className="nota">También puedes combinar: por ejemplo, 5 tiendas y 2 supermercados. Después tendrás que cumplir todos los requisitos de ley.</p></>
+  const b = g.bolsa, c = b?.cotiza, caja = g.co[0].caja, z = M.tamano(g, 0, false), tam = { ...z, ok: z.ok || M.cuantas(g, 0) >= D.GRANDE }, [pc, setPc] = useState(0.15), [ask, setAsk] = useState(false), [ve, setVe] = useState(false)
+  if (!tam.ok && !COR.oficina(g) && !b?.gobierno && !b?.ruta && !c) return <><h3>Cotizar en Bolsa</h3><p>Para preparar la compañía y vender acciones, primero necesitas tamaño:</p><Lista r={[tam]} /><p className="nota">También puedes combinar: por ejemplo, 5 tiendas y 2 supermercados. Después tendrás que cumplir todos los requisitos de ley.</p></>
   const ruta = b?.ruta ?? null, x = ruta && B.RUTAS[ruta], para = B.paraOfrecer(g), listo = para.every(q => q.ok), o = ruta ? B.oferta(g, pc) : null, gob = B.costoGobierno(g)
   const Figura = ({ r }: { r: B.Ruta }) => { const f = B.RUTAS[r], k = B.costoTransformar(g, r), no = B.paraTransformar(g).some(q => !q.ok)
     return <section className="via"><h4>{f.nombre}</h4><p>{r === 'simple' ? `Menos trámites y costos. Le vendes solo a grandes inversionistas y el público puede tener hasta ${parte(f.tope)}.` : `Le vendes a todo el público, hasta ${parte(f.tope)}, y pagan más por tu compañía. Pide capital contable de 20 millones de UDIS (hoy ${corta(f.udis * B.udi(g))}) y vender al menos ${parte(f.minimo)}.`}</p>

@@ -16,8 +16,8 @@ const DESC = ['con lentes y sonrisa', 'con barba y cabello ondulado', 'de cabell
 export const Retrato = ({ n, de, s = 64, img }: { n: number; de: string; s?: number; img?: string }) => !FOTOS[n] && !img ? <span className="retrato letras" style={{ width: s, height: s, fontSize: s * 0.36 }} aria-hidden="true">{letras(de)}</span> : <img className="retrato" src={FOTOS[n] ?? img} width={s} height={s} alt="" draggable={false} />
 /** Retrato elegido o, si no, la foto que se subió. */
 const cara = (x: { foto?: number; img?: string }) => FOTOS[x.foto ?? -1] ?? x.img
-export const ElegirRetrato = ({ id, valor, elegir, img, ocupados = [] }: { id: string; valor: number; img?: string; ocupados?: number[]; elegir: (n: number) => void }) =>
-  <fieldset className="retratos"><legend>Retrato</legend><div>{FOTOS.map((f, i) => <label key={i} className={ocupados.includes(i) ? 'ocupado' : ''}><input id={`${id}-foto-${i}`} type="radio" name={`${id}-foto`} disabled={ocupados.includes(i)} checked={valor === i} onChange={() => elegir(i)} /><img src={f} alt={`Retrato ${i + 1}, ${DESC[i]}${ocupados.includes(i) ? ', ya lo usa otra persona' : ''}`} /></label>)}{img && <label><input id={`${id}-foto-propia`} type="radio" name={`${id}-foto`} checked={valor < 0} onChange={() => elegir(-1)} /><img src={img} alt="La foto que subiste" /></label>}</div></fieldset>
+export const ElegirRetrato = ({ id, valor, elegir, img, ocupados = [], sin }: { id: string; /** iniciales, para quedarse sin foto */ sin?: string; valor: number; img?: string; ocupados?: number[]; elegir: (n: number) => void }) =>
+  <fieldset className="retratos"><legend>Retrato</legend><div>{FOTOS.map((f, i) => <label key={i} className={ocupados.includes(i) ? 'ocupado' : ''}><input id={`${id}-foto-${i}`} type="radio" name={`${id}-foto`} disabled={ocupados.includes(i)} checked={valor === i} onChange={() => elegir(i)} /><img src={f} alt={`Retrato ${i + 1}, ${DESC[i]}${ocupados.includes(i) ? ', ya lo usa otra persona' : ''}`} /></label>)}{!img && sin && <label><input id={`${id}-foto-sin`} aria-label="Sin foto, con sus iniciales" type="radio" name={`${id}-foto`} checked={valor < 0} onChange={() => elegir(-1)} /><span className="sin" aria-hidden="true">{sin}</span></label>}{img && <label><input id={`${id}-foto-propia`} type="radio" name={`${id}-foto`} checked={valor < 0} onChange={() => elegir(-1)} /><img src={img} alt="La foto que subiste" /></label>}</div></fieldset>
 /** Foto que subió el jugador o, si no hay, las iniciales. */
 export const Iniciales = ({ n, x, img = x && cara(x) }: { n: string; x?: { foto?: number; img?: string }; img?: string }) => img ? <img className="inic" src={img} width={42} height={42} alt="" draggable={false} /> : <span className="inic" aria-hidden="true">{letras(n)}</span>
 
@@ -58,7 +58,7 @@ export function Identidad({ g, q, id, cambio, aviso }: { g: Estado; q: Empleado 
   }
   return <><button className="retoca" aria-expanded={abre} onClick={() => setAbre(!abre)}>{abre ? 'Cancelar' : 'Elegir nombre y foto'}</button>
     {abre && <div className="cambia"><label className="et" htmlFor={id}>Nombre</label><input id={id} className="campo borde" maxLength={manda ? 26 : 40} autoComplete="off" value={t} onChange={e => setT(e.target.value)} />
-      {manda ? <ElegirRetrato id={id} valor={foto} img={img} ocupados={R.ocupados(g, manda)} elegir={setFoto} /> : img && <img className="inic grande" src={img} width={72} height={72} alt="Foto elegida" />}
+      {manda ? <ElegirRetrato id={id} valor={foto} img={img} sin={'oficio' in q || q === g.rh.dir ? undefined : letras(t || q.nombre)} ocupados={R.ocupados(g, manda)} elegir={setFoto} /> : img && <img className="inic grande" src={img} width={72} height={72} alt="Foto elegida" />}
       <SubirFoto id={id + '-foto'} img={img} poner={i => { setImg(i); setFoto(-1) }} />
       <ComoSeVe id={id} m={gen ? gen === 'm' : R.esMujer(q)} pon={setGen} />
       <p className="nota">Solo se eligen una vez: después no se podrán cambiar.</p>{mal && <p role="alert" className="mal">{mal}</p>}
@@ -77,6 +77,6 @@ export function Aspira({ g, q, id, dir, no, cambio, contratar }: { g: Estado; q:
       {dir && <ElegirRetrato id={id} valor={q.foto ?? (q.img ? -1 : -2)} img={q.img} ocupados={R.ocupados(g)} elegir={n => { if (n < 0) delete q.foto; else q.foto = n; cambio() }} />}
       <SubirFoto id={id + '-foto'} img={q.img} poner={pon} />
       <ComoSeVe id={id} m={R.esMujer(q)} pon={v => { q.gen = v; cambio() }} />
-      <p className="nota">Al contratar quedan fijos: después no se podrán cambiar.{dir && !cara(q) && ' Si no eliges foto, recibe un retrato libre o sus iniciales.'}</p></div>}
+      <p className="nota">Al contratar quedan fijos: después no se podrán cambiar.{dir && !cara(q) && ' Si no eliges foto, entra con sus iniciales y se la puedes poner después.'}</p></div>}
   </div>
 }

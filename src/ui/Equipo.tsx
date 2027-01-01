@@ -1,5 +1,6 @@
 import { Fragment, useState } from 'react'
-import { CARGA } from '../motor/datos'
+import * as COR from '../motor/corporativo'
+import { CARGA, OFICINA } from '../motor/datos'
 import * as M from '../motor/motor'
 import * as R from '../motor/rh'
 import { NOMBRE_OFICIO } from './oficios'
@@ -28,6 +29,7 @@ export function Equipo({ ini, pestana = 0, ...c }: Ctx & { ini?: Puesto; pestana
     {tab === 2 && <Conflictos {...c} />}
     {tab === 1 && <Nomina {...c} />}
     {tab === 0 && <>
+    <Corporativo {...c} />
     <Oficina g={g} />
     <div className="organigrama">
       <button className="puesto jefe" aria-pressed={sel === 'dir'} onClick={() => setSel(sel === 'dir' ? null : 'dir')}><Retrato n={r.dir.foto} img={r.dir.img} de={r.dir.nombre} s={84} /><b>{r.dir.nombre}</b>{r.dir.nombre !== 'Dirección general' && <span>{R.cargoDueno(g)}</span>}<BarraEstres x={r.dir} corta /></button>
@@ -50,6 +52,13 @@ export function Equipo({ ini, pestana = 0, ...c }: Ctx & { ini?: Puesto; pestana
     {grupos.map(([t, l]) => l.length > 0 && <div key={t}><h4>{t}</h4><div className="lista">{l.map(e => { const q = R.enEmpresa(g, e), k = q.find(p => p.oficio === 'encargado'), j = r.dueno === e.id ? r.dir.nombre : k?.nombre; return <button key={e.id} onClick={() => abrir(e)}><span className="fila izq"><Iniciales n={j ?? '?'} x={r.dueno === e.id ? r.dir : k} /><span>{e.nombre}<small className="bloque">{donde(g, e) && donde(g, e) + '. '}{j ? `A cargo: ${j}` : 'Sin supervisor'}</small></span></span><span className="der"><b className={q.length < R.necesita(g, e) ? 'mal' : ''}>{q.length} de {R.necesita(g, e)}</b><small className="bloque">{corta(R.nominaEmpresa(g, e))} al mes</small></span></button> })}</div></div>)}
     </>}
   </>
+}
+/** El corporativo no aparece solo: con alguien en una dirección ya se puede abrir, y de aquí se llega al mapa. */
+function Corporativo({ g, abrir, aviso, lote }: Ctx) {
+  const o = COR.oficina(g); if (o) return <button className="ancho" onClick={() => abrir(o)}>Ver {o.nombre} en el mapa</button>
+  if (!R.hayDireccion(g)) return null
+  const ve = () => { M.ir(g, g.sede); const s = g.semilla, l = M.sitio(g, 'oficina', true) ?? M.sitio(g, 'oficina', false); g.semilla = s; if (l) lote?.(l.x, l.y, 'oficina'); else aviso('No hay locales ni terrenos libres en tu ciudad.') }
+  return <div className="editor"><h3>Tu dirección no tiene oficina corporativa</h3><p>El edificio no aparece solo en el mapa: hay que rentar un local o comprar un terreno. Ahí trabajarán tus direcciones. Alivia su carga y baja el gasto central, pero necesita {OFICINA.gente} empleados y se paga cada mes.</p><button className="principal" onClick={ve}>Buscar dónde abrirla</button></div>
 }
 function MiSueldo({ g, cambio, aviso }: Ctx) {
   const d = g.rh.dir, s = R.sueldoDirector(g), sug = R.sueldoSugerido(g), meta = R.energiaMeta(g, s), soc = g.soc.socio, parte = (1 - (soc?.pct ?? 0)) * M.balance(g, 0).patrimonio, [m, setM] = useState('')

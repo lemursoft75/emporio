@@ -27,7 +27,7 @@ import { Apoyo, Bolsa } from './Bolsa'
 import { cuentasCedis, esApoyo } from '../motor/corporativo'
 
 const { P } = D
-export interface Ctx { g: Estado; cambio: () => void; abrir: (e: Empresa) => void; aviso: (t: string) => void; cerrar: () => void }
+export interface Ctx { g: Estado; cambio: () => void; abrir: (e: Empresa) => void; aviso: (t: string) => void; cerrar: () => void; /** abre un lugar del mapa con el negocio ya elegido */ lote?: (x: number, y: number, tipo: Tipo) => void }
 const signo = (v: number) => (v < -0.5 ? 'mal' : 'bien')
 
 const Lista = ({ r }: { r: { txt: string; ok: boolean }[] }) => <ul className="reqs">{r.map(q => <li key={q.txt} className={q.ok ? 'si' : ''}>{q.txt}</li>)}</ul>

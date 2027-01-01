@@ -39,6 +39,7 @@ export interface Dueno extends Presion {
 export const duenoNuevo = (nombre: string, foto: number): Dueno => ({ nombre, foto, sueldo: 0, auto: true, energia: 100, ahorro: 0, cobrado: 0 })
 export interface Equipo {
   dir: Dueno
+  /** los retratos de la dirección ya solo los elige el jugador */ elige?: boolean
   ej: Partial<Record<Puesto, Ejecutivo>>; cand: Partial<Record<Puesto, Candidato[]>>
   politica: number; clima: number; auto: boolean; abiertos: Puesto[]
   gente: Empleado[]; bajas: Baja[]; aspira: Aspirante[] | null; sig: number
@@ -77,17 +78,19 @@ export const datosPuesto = (p: Puesto): DatosPuesto => {
   return { id: p, nombre: `Dirección Regional de ${c.nombre}`, corto: c.nombre, desde: 0, base: 14000, texto: `Cuida tus empresas de ${c.nombre} cuando tú no estás ahí: evita que pierdan clientes y mercancía.` }
 }
 export const POLITICAS = [{ v: 0.87, n: 'Austera' }, { v: 1, n: 'De mercado' }, { v: 1.12, n: 'Competitiva' }, { v: 1.25, n: 'Generosa' }]
-/** Retratos disponibles. Quien no alcanza lleva `foto: -1` y se muestra con sus iniciales. */
-export const RETRATOS = 5
 /** Quita los retratos repetidos de partidas anteriores. */
 export function sinRepetir(g: Estado) { const v = new Set([g.rh.dir.foto]); for (const e of ejes(g)) { if (v.has(e.foto)) e.foto = -1; v.add(e.foto) } }
 export const HAB_MAX = 95
 
 export const sinCasos = () => ({ casos: [], resueltos: [], numCaso: 0, ultimoCaso: -99, racha: -60, extra: {}, sem: 20011, demandas: [], creados: [], presi: false, grave: 0, alertas: [] })
-export const equipoNuevo = (nombre: string, foto: number): Equipo => ({ dir: duenoNuevo(nombre, foto), ej: {}, cand: {}, politica: 0.87, clima: 55, auto: true, abiertos: [], gente: [], bajas: [], aspira: null, sig: 1, dueno: 0, reponer: false, ...sinCasos() })
+export const equipoNuevo = (nombre: string, foto: number): Equipo => ({ elige: true, dir: duenoNuevo(nombre, foto), ej: {}, cand: {}, politica: 0.87, clima: 55, auto: true, abiertos: [], gente: [], bajas: [], aspira: null, sig: 1, dueno: 0, reponer: false, ...sinCasos() })
 const mias = (g: Estado) => g.emp.filter(e => e.co === 0)
 export const ejes = (g: Estado) => Object.values(g.rh.ej).filter((e): e is Ejecutivo => !!e)
 export const vacantes = (g: Estado) => g.rh.abiertos.filter(p => !cubierto(g, p) && !plaza(p))
+/** Ya hay alguien en una dirección, no solo gerencias o jefaturas. */
+export const hayDireccion = (g: Estado) => (Object.keys(g.rh.ej) as Puesto[]).some(p => g.rh.ej[p] && !nivel(p))
+/** Antes el juego ponía retratos por su cuenta: una sola vez, deja cambiar los que ya están. */
+export function soltarRetratos(g: Estado) { if (g.rh.elige) return; g.rh.elige = true; for (const e of ejes(g)) if (e.foto >= 0) delete e.fijo }
 /** Ciudad donde está el dueño: la de la tienda que atiende. */
 export const miPlaza = (g: Estado) => g.emp.find(e => e.id === g.rh.dueno)?.ci ?? g.sede
 /** Una ciudad sin ti y sin dirección regional se descuida. */
@@ -228,7 +231,7 @@ function renombrar(q: Empleado, nombre: string) { if (nombre === q.nombre) retur
 export function fijar(g: Estado, q: Empleado | Ejecutivo | Dueno, x: { nombre: string; img?: string; foto?: number; gen?: 'm' | 'h' }) {
   const n = x.nombre.trim().replace(/\s+/g, ' '); if (q.fijo || !n) return false
   if ('oficio' in q) renombrar(q, n)
-  else { q.nombre = n; q.foto = x.img ? -1 : x.foto !== undefined && !ocupados(g, q).includes(x.foto) ? x.foto : q.foto }
+  else { q.nombre = n; q.foto = x.img || (x.foto ?? 0) < 0 ? -1 : x.foto !== undefined && !ocupados(g, q).includes(x.foto) ? x.foto : q.foto }
   if (x.gen) q.gen = x.gen
   if (x.img) q.img = x.img; else delete q.img
   q.fijo = true; return true
@@ -313,9 +316,9 @@ export function otrosCandidatos(g: Estado, p: Puesto) {
 const pagar = gasto
 export function contratar(g: Estado, p: Puesto, i: number) {
   const c = g.rh.cand[p]?.[i]; if (!c || g.rh.ej[p] || !disponible(g, p)) return false
-  const usados = ocupados(g)
-  const foto = c.img ? -1 : c.foto !== undefined && c.foto >= 0 && !usados.includes(c.foto) ? c.foto : esMujer(c) ? -1 : Array.from({ length: RETRATOS }, (_, k) => k).find(k => !usados.includes(k)) ?? -1
-  g.rh.ej[p] = { nombre: c.nombre, foto, hab: c.hab, sueldo: c.pide, desde: g.dia, quejas: 0, estres: 30, fijo: true, edu: c.edu, ...(c.gen ? { gen: c.gen } : {}), ...(c.img ? { img: c.img } : {}) }
+  // Nadie recibe un retrato que no elegiste: entra con sus iniciales y se le puede poner foto después, una sola vez.
+  const foto = !c.img && c.foto !== undefined && c.foto >= 0 && !ocupados(g).includes(c.foto) ? c.foto : -1, elegida = !!c.img || foto >= 0
+  g.rh.ej[p] = { nombre: c.nombre, foto, hab: c.hab, sueldo: c.pide, desde: g.dia, quejas: 0, estres: 30, ...(elegida ? { fijo: true } : {}), edu: c.edu, ...(c.gen ? { gen: c.gen } : {}), ...(c.img ? { img: c.img } : {}) }
   anotar(g, 'Personal', `puesto:${p}`, 0, () => `Contratación de ${c.nombre} en ${datosPuesto(p).nombre}, ${pesos(c.pide)} al mes`); delete g.rh.cand[p]; return true
 }
 /** Habilidad que suma un curso, según los estudios. */

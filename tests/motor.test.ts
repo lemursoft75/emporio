@@ -256,12 +256,21 @@ describe('cuatro ciudades en una partida', () => {
   }, 60000)
 })
 describe('diez direcciones', () => {
-  it('ocho centrales y tres regionales, sin repetir retratos, y todo cuadra', () => {
+  it('nadie recibe foto sin que la elijas, y una dirección abre el corporativo', () => {
+    const g = M.nuevaPartida('merida', 'X', 9); g.co[0].caja += 5e6; g.co[0].capital += 5e6; const t = M.sitio(g, 'tienda')!; M.construir(g, 0, 'tienda', t.x, t.y, ['pan'])
+    const ya = (p: R.Puesto) => { if (!g.rh.abiertos.includes(p)) g.rh.abiertos.push(p); R.buscar(g, p); g.rh.cand[p]!.forEach(c => { c.gen = 'h' }) }, ok = () => M.requisitos(g, 0, 'oficina', true)[0].ok
+    R.crearPuesto(g, 'ger:comercial'); R.contratar(g, 'ger:comercial', 0); const e = g.rh.ej['ger:comercial']!; expect(e.foto).toBe(-1); expect(e.fijo).toBeUndefined(); expect(ok()).toBe(false)
+    expect(R.fijar(g, e, { nombre: e.nombre, foto: 2 })).toBe(true); expect(e.foto).toBe(2); expect(R.fijar(g, e, { nombre: 'Otra' })).toBe(false)
+    ya('operaciones'); g.rh.cand.operaciones![0].foto = 3; const hay = R.disponible(g, 'operaciones'); if (hay) { R.contratar(g, 'operaciones', 0); expect(g.rh.ej.operaciones).toMatchObject({ foto: 3, fijo: true }) } else g.rh.ej.operaciones = { ...e, foto: 3, fijo: true }
+    expect(ok()).toBe(true); const s = M.sitio(g, 'oficina')!; expect(M.construir(g, 0, 'oficina', s.x, s.y, [])).toBeTruthy()
+    delete g.rh.elige; R.soltarRetratos(g); expect(e.fijo).toBeUndefined(); expect(R.fijar(g, e, { nombre: e.nombre, foto: -1 })).toBe(true); expect(e.foto).toBe(-1); R.soltarRetratos(g); expect(e.fijo).toBe(true)
+  })
+  it('ocho centrales y tres regionales, sin retratos puestos solos, y todo cuadra', () => {
     const g = M.nuevaPartida('merida', 'X', 5), c = g.co[0]; const e = abrir(g, 'tienda', ['pan', 'granos']); c.caja += 5e7; c.capital += 5e7
     const costo = () => M.proveedores(g, e, 'pan').at(-1)!, a = costo(), m = R.merma(g, e)
     g.emp.push(...['cancun', 'campeche', 'villahermosa'].flatMap(ci => Array.from({ length: 8 }, (_, i) => ({ ...JSON.parse(JSON.stringify(e)), id: 900 + g.emp.length + i + ci.length * 10, ci }))))
     const antes = g.emp; R.abrirPuestos(g); expect(g.rh.abiertos).toHaveLength(11); for (const p of [...g.rh.abiertos]) expect(R.contratar(g, p, 2)).toBe(true); g.emp = antes.filter(q => q.id < 900)
-    const fotos = [g.rh.dir, ...R.ejes(g)].map(q => q.foto); expect(fotos).toHaveLength(12); expect(new Set(fotos.filter(f => f >= 0)).size).toBe(R.RETRATOS); expect(fotos.filter(f => f < 0)).toHaveLength(12 - R.RETRATOS)
+    const fotos = [g.rh.dir, ...R.ejes(g)].map(q => q.foto); expect(fotos).toHaveLength(12); expect(fotos.slice(1).every(f => f < 0)).toBe(true)
     expect(costo().precio).toBeLessThan(a.precio * 0.99); expect(costo().flete).toBeLessThan(a.flete * 0.8); expect(R.merma(g, e)).toBeLessThan(m); correr(g, 60); cuadra(g)
   })
 })
@@ -561,7 +570,7 @@ describe('estudios y contratación personalizada', () => {
     const { g, e } = con(); R.contratarVarios(g, e, 1); const q = R.enEmpresa(g, e).at(-1)!, n = q.nombre, a = Pf.perfil(g, q); expect(q.fijo).toBeUndefined(); expect(R.fijar(g, q, { nombre: '  ' })).toBe(false)
     expect(R.fijar(g, q, { nombre: ' Rosario  Uc ', img: 'data:x' })).toBe(true); expect(q).toMatchObject({ nombre: 'Rosario Uc', orig: n, img: 'data:x', fijo: true }); expect(Pf.perfil(g, q)).toEqual(a); expect(R.fijar(g, q, { nombre: 'Otra' })).toBe(false); expect(q.nombre).toBe('Rosario Uc')
     R.publicar(g, e); R.contratarAspirante(g, e, 0); const z = R.enEmpresa(g, e).at(-1)!; expect(z.fijo).toBe(true); expect(R.fijar(g, z, { nombre: 'Otra' })).toBe(false)
-    const d = g.rh.dir; R.crearPuesto(g, 'jef:comercial'); g.rh.cand['jef:comercial']![0].foto = d.foto; R.contratar(g, 'jef:comercial', 0); const j = g.rh.ej['jef:comercial']!; expect(j.foto).not.toBe(d.foto); expect(R.fijar(g, j, { nombre: 'Otro' })).toBe(false); const f = d.foto; expect(R.fijar(g, d, { nombre: 'Ana', foto: j.foto })).toBe(true); expect(d).toMatchObject({ nombre: 'Ana', foto: f }); expect(R.fijar(g, d, { nombre: 'Eva' })).toBe(false)
+    const d = g.rh.dir; R.crearPuesto(g, 'jef:comercial'); g.rh.cand['jef:comercial']![0].foto = d.foto; R.contratar(g, 'jef:comercial', 0); const j = g.rh.ej['jef:comercial']!; expect(j.foto).toBe(-1); expect(R.fijar(g, j, { nombre: 'Otro', foto: 3 })).toBe(true); expect(R.fijar(g, j, { nombre: 'Otra' })).toBe(false); const f = d.foto; expect(R.fijar(g, d, { nombre: 'Ana', foto: j.foto })).toBe(true); expect(d).toMatchObject({ nombre: 'Ana', foto: f }); expect(R.fijar(g, d, { nombre: 'Eva' })).toBe(false)
   })
   it('cada empresa tiene sus candidatos, y uno más por vacante extra', () => {
     const { g, e } = con(), f = abrir(g, 'tienda', ['pan', 'granos']), caja = g.co[0].caja; expect(R.publicar(g, e, 3)).toBe(true); expect(g.co[0].caja).toBeCloseTo(caja - 3 * R.costoVacante(g), 5); expect(R.aspirantes(g, e)).toHaveLength(5); R.publicar(g, f); expect(R.aspirantes(g, e)).toHaveLength(5); expect(R.aspirantes(g, f)).toHaveLength(3); R.publicar(g, e); expect(R.aspirantes(g, e)).toHaveLength(3); cuadra(g)

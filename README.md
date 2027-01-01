@@ -83,7 +83,7 @@ Un supermercado es una `tienda` con `sup`: pasillos que compran y venden solos, 
 
 ## Bolsa
 
-`tamano` (en `motor.ts`) decide si hay tamaño para el corporativo y la Bolsa: 10 tiendas, 3 supermercados o una fábrica (`D.TAMANO`), o una combinación que sume lo mismo. Para transformar la sociedad solo cuentan los que ganan dinero. Lo demás (figura legal, auditoría, gobierno corporativo, reportes) está en `bolsa.ts`. Con corporativo se abre la Dirección de Finanzas.
+`tamano` (en `motor.ts`) decide si hay tamaño para el corporativo y la Bolsa: 10 tiendas, 3 supermercados o una fábrica (`D.TAMANO`), o una combinación que sume lo mismo. Para transformar la sociedad solo cuentan los que ganan dinero. Lo demás (figura legal, auditoría, gobierno corporativo, reportes) está en `bolsa.ts`. El corporativo también se puede abrir en cuanto hay alguien en una dirección; la Bolsa sigue pidiendo tamaño. Con corporativo se abre la Dirección de Finanzas.
 
 ## Ingeniería industrial
 

@@ -156,7 +156,7 @@ function Juego({ g, salir, cerrar, otra }: { g: Estado; salir: () => void; cerra
   }, [g])
 
   const abrir = (e: Empresa) => { M.ir(g, e.ci); setVista({ id: e.id }) }, c = g.co[0]
-  const ctx = { g, cambio, abrir, aviso: setMsg, cerrar: () => setVista(null) }
+  const ctx = { g, cambio, abrir, aviso: setMsg, cerrar: () => setVista(null), lote: (x: number, y: number, tipo: Tipo) => setVista({ x, y, ini: { tipo, ps: [] } }) }
   const e = vista && typeof vista === 'object' && 'id' in vista ? g.emp.find(f => f.id === vista.id) : undefined
   const sel = e ?? (vista && typeof vista === 'object' && 'x' in vista ? vista : null)
   const viaja = (id: string) => { M.ir(g, id); setVista(v => (v && typeof v === 'object') || v === 'plaza' ? null : v); cambio() }, abierta = g.abiertas.includes(g.ciudad)

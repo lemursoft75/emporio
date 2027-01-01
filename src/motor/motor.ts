@@ -610,7 +610,7 @@ function producir(g: Estado, e: Empresa, i: number) {
   if (e.tipo === 'granja') {
     const k = p.ref * (1 - p.margen) * g.pl * D.COSTO_CULTIVO * ciudad(g).salarios
     q = Math.min(q, Math.max(0, c.caja) / k); queda.caja = q; anota(); if (q <= 0) return
-    c.caja -= q * k; meter(u.s, q, k, k, 45 + 7 * u.nv + RH.efectos(g, e.co).calidad); return
+    c.caja -= q * k; meter(u.s, q, k, k, 45 + 7 * u.nv + RH.efectos(g, e.co).calidad + (e.co === 0 ? 6 * RH.alMando(g, 'produccion') : 0)); return
   }
   const rec = Object.entries(p.receta!)
   const fuentes = rec.map(([m]) => VEC[i].map(j => e.u[j]).filter((v): v is Unidad => !!v && v.t === 'compra' && v.p === m && v.s.q > 0))
@@ -628,7 +628,7 @@ function producir(g: Estado, e: Empresa, i: number) {
     }
   })
   c.caja -= q * k; if (mia) { const v = (cc + q * k) * d; g.desecho = (g.desecho ?? 0) + v; e.ind!.valor = (e.ind!.valor ?? 0) + v }
-  meter(u.s, q, cc / q + k, bb / q + k, 0.5 * (ql / peso) + 0.5 * (40 + 10 * u.nv) + RH.efectos(g, e.co).calidad + (e.mej?.calidad !== undefined ? 3 : 0))
+  meter(u.s, q, cc / q + k, bb / q + k, 0.5 * (ql / peso) + 0.5 * (40 + 10 * u.nv) + RH.efectos(g, e.co).calidad + (e.co === 0 ? 6 * RH.alMando(g, 'produccion') : 0) + (e.mej?.calidad !== undefined ? 3 : 0))
 }
 function surtir(e: Empresa, i: number) {
   if (e.sup) return

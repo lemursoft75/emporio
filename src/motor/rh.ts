@@ -13,8 +13,9 @@ import * as E from './estres'
 import { anotar, pesos } from './bitacora'
 
 /** Ocho direcciones centrales, una regional por ciudad (`reg:cancun`), la general (`dg`) y los apoyos que se crean: gerencia (`ger:rh`) y jefatura (`jef:rh`). */
-export type Puesto = 'operaciones' | 'comercial' | 'rh' | 'finanzas' | 'compras' | 'logistica' | 'control' | 'auditoria' | 'dg' | `reg:${string}` | `ger:${string}` | `jef:${string}`
-export interface DatosPuesto { id: Puesto; nombre: string; corto: string; desde: number; base: number; texto: string }
+export type Puesto = 'operaciones' | 'comercial' | 'rh' | 'finanzas' | 'produccion' | 'marketing' | 'ti' | 'compras' | 'logistica' | 'control' | 'auditoria' | 'dg' | `reg:${string}` | `ger:${string}` | `jef:${string}`
+export interface DatosPuesto { id: Puesto; nombre: string; corto: string; desde: number; base: number; texto: string
+  /** también se abre al tener esto */ con?: 'cedis' | 'oficina' | 'planta'; /** vacante no cuesta nada: ayuda, pero no es indispensable */ opcional?: boolean; /** sin jefatura de área */ sinJef?: boolean }
 /** Lo que se lleva de estrés cada mando. */
 export interface Presion { /** resuelve sin preguntarte */ solo?: boolean; /** 0 a 100 */ estres?: number; /** último día en que pidió ayuda */ alerta?: number; /** último aumento */ subida?: number; /** meses seguidos al límite */ agotado?: number; /** reportes en su expediente */ hist?: Reporte[]; /** estudios con los que entró */ edu?: string; /** foto que subió el jugador */ img?: string; /** ya se eligieron su nombre y su foto: no se pueden cambiar */ fijo?: boolean }
 /** Ayuda a una gerencia desde su cubículo. */
@@ -54,27 +55,35 @@ export interface Equipo {
 }
 /** `desde`: cuántas empresas necesitas para que se abra el puesto. */
 export const PUESTOS: DatosPuesto[] = [
-  { id: 'operaciones', nombre: 'Dirección de Operaciones', corto: 'Operaciones', desde: 5, base: 15000, texto: 'Hace rendir más al personal, baja servicios y mejora la calidad de lo que produces.' },
+  { id: 'operaciones', nombre: 'Dirección de Operaciones', corto: 'Operaciones', desde: 5, base: 15000, texto: 'Hace rendir más a todo el personal y baja los gastos de servicios.' },
   { id: 'comercial', nombre: 'Dirección Comercial', corto: 'Comercial', desde: 7, base: 15000, texto: 'Atrae más clientes a tus tiendas y hace rendir la publicidad.' },
   { id: 'rh', nombre: 'Dirección de Recursos Humanos', corto: 'Personal', desde: 9, base: 13000, texto: 'Mejora el clima laboral y reduce las renuncias.' },
-  { id: 'finanzas', nombre: 'Dirección de Finanzas', corto: 'Finanzas', desde: 11, base: 15000, texto: 'Consigue crédito más barato y un límite más alto.' },
+  { id: 'finanzas', nombre: 'Dirección de Finanzas', corto: 'Finanzas', desde: 11, base: 15000, con: 'oficina', texto: 'Consigue crédito más barato y un límite más alto.' },
+  { id: 'produccion', nombre: 'Dirección de Producción', corto: 'Producción', desde: Infinity, base: 15000, con: 'planta', opcional: true, texto: 'Dirige talleres, fábricas y granjas: menos piezas defectuosas, menos fallas de máquinas y mejor calidad.' },
+  { id: 'marketing', nombre: 'Dirección de Marketing', corto: 'Marketing', desde: 8, base: 14000, opcional: true, sinJef: true, texto: 'Construye tu marca: tus anuncios rinden más y llegan más clientes a todas tus tiendas.' },
+  { id: 'ti', nombre: 'Dirección de Tecnologías de la Información', corto: 'TI', desde: 8, base: 15000, opcional: true, sinJef: true, texto: 'Conecta cajas, inventarios y oficinas: bajan el gasto central y los faltantes de mercancía.' },
   { id: 'compras', nombre: 'Dirección de Compras', corto: 'Compras', desde: 14, base: 14000, texto: 'Negocia con los mayoristas: tu mercancía cuesta hasta 3 % menos.' },
-  { id: 'logistica', nombre: 'Dirección de Logística', corto: 'Logística', desde: 18, base: 13000, texto: 'Organiza rutas y bodegas: bajan los fletes y el gasto central de reparto.' },
+  { id: 'logistica', nombre: 'Dirección de Logística', corto: 'Logística', desde: 18, base: 13000, con: 'cedis', texto: 'Organiza rutas y bodegas: bajan los fletes y el gasto central de reparto.' },
   { id: 'control', nombre: 'Dirección de Contraloría', corto: 'Contraloría', desde: 22, base: 13000, texto: 'Hace los inventarios físicos por ti y vigila la merma: bajan las pérdidas y el robo en todos tus negocios.' },
-  { id: 'auditoria', nombre: 'Dirección de Auditoría', corto: 'Auditoría', desde: 24, base: 13000, texto: 'Hace por ti los arqueos de caja chica. Saber que alguien revisa baja los faltantes.' },
 ]
+/** Auditoría no tiene dirección propia: es una gerencia que depende de Contraloría. */
+const AUDITORIA: DatosPuesto = { id: 'auditoria', nombre: 'Dirección de Auditoría', corto: 'Auditoría', desde: Infinity, base: 13000, sinJef: true, texto: 'Depende de Contraloría. Hace por ti los arqueos de caja chica, y saber que alguien revisa baja los faltantes.' }
+const definido = (p: Puesto) => (p === 'auditoria' ? AUDITORIA : PUESTOS.find(q => q.id === p))
 /** Departamento al que pertenece un puesto. */
 export const base = (p: Puesto) => (p.startsWith('ger:') || p.startsWith('jef:') ? p.slice(4) : p) as Puesto
 export const nivel = (p: Puesto) => (p.startsWith('ger:') ? 1 : p.startsWith('jef:') ? 2 : 0)
 /** Gerencia y jefatura del mismo departamento. */
-export const apoyos = (p: Puesto): Puesto[] => (base(p) === 'dg' ? [] : [`ger:${base(p)}`, `jef:${base(p)}`])
+export const apoyos = (p: Puesto): Puesto[] => (base(p) === 'dg' ? [] : definido(base(p))?.sinJef ? [`ger:${base(p)}`] : [`ger:${base(p)}`, `jef:${base(p)}`])
+/** Puestos que se pueden crear debajo de este. */
+export const debajo = (p: Puesto): Puesto[] => [...(nivel(p) ? [] : apoyos(p)), ...(p === 'control' || p === 'ger:control' ? ['ger:auditoria' as const] : [])]
 /** Hay alguien, del nivel que sea, a cargo del departamento. */
 export const cubierto = (g: Estado, p: Puesto) => !!g.rh.ej[base(p)] || apoyos(p).some(q => g.rh.ej[q])
 const plaza = (p: Puesto) => (base(p).startsWith('reg:') ? ciudadId(base(p).slice(4)) : null)
 export const datosPuesto = (p: Puesto): DatosPuesto => {
   if (p === 'dg') return { id: p, nombre: 'Dirección General', corto: 'General', desde: 0, base: 26000, texto: 'Lleva la estrategia contigo: se le pueden delegar demandas e inversiones, y te quita dos tercios de la carga. Lo operativo es de supervisores y jefaturas.' }
+  if (p === 'ger:auditoria') return { ...AUDITORIA, id: p, desde: 0, nombre: 'Gerencia de Auditoría' }
   if (nivel(p)) { const d = datosPuesto(base(p)), n = nivel(p); return { ...d, id: p, desde: 0, nombre: d.nombre.replace(/^Dirección/, n === 1 ? 'Gerencia' : 'Jefatura'), texto: `${n === 1 ? 'Reparte el trabajo de la dirección y ve lo estratégico' : 'Le puedes delegar los problemas operativos del área'}. Si no hay nadie arriba, cubre ${n === 1 ? 'poco más de la mitad' : 'una tercera parte'} de lo que haría la dirección.` } }
-  const c = plaza(p); if (!c) return PUESTOS.find(q => q.id === p)!
+  const c = plaza(p); if (!c) return definido(p)!
   return { id: p, nombre: `Dirección Regional de ${c.nombre}`, corto: c.nombre, desde: 0, base: 14000, texto: `Cuida tus empresas de ${c.nombre} cuando tú no estás ahí: evita que pierdan clientes y mercancía.` }
 }
 export const POLITICAS = [{ v: 0.87, n: 'Austera' }, { v: 1, n: 'De mercado' }, { v: 1.12, n: 'Competitiva' }, { v: 1.25, n: 'Generosa' }]
@@ -86,7 +95,25 @@ export const sinCasos = () => ({ casos: [], resueltos: [], numCaso: 0, ultimoCas
 export const equipoNuevo = (nombre: string, foto: number): Equipo => ({ elige: true, dir: duenoNuevo(nombre, foto), ej: {}, cand: {}, politica: 0.87, clima: 55, auto: true, abiertos: [], gente: [], bajas: [], aspira: null, sig: 1, dueno: 0, reponer: false, ...sinCasos() })
 const mias = (g: Estado) => g.emp.filter(e => e.co === 0)
 export const ejes = (g: Estado) => Object.values(g.rh.ej).filter((e): e is Ejecutivo => !!e)
-export const vacantes = (g: Estado) => g.rh.abiertos.filter(p => !cubierto(g, p) && !plaza(p))
+/** ¿Ya tienes lo que abre ese puesto? */
+const tiene = (g: Estado, c: DatosPuesto['con']) => !!c && mias(g).some(e => (c === 'planta' ? e.tipo === 'taller' || e.tipo === 'fabrica' || e.tipo === 'granja' : e.tipo === c))
+const CON = { cedis: 'un centro de distribución', oficina: 'oficina corporativa', planta: 'un taller, fábrica o granja' }
+/** Qué hace falta para que se abra, por ejemplo «18 empresas o un centro de distribución». */
+export const abreCon = (d: DatosPuesto) => [Number.isFinite(d.desde) && `${d.desde} empresas`, d.con && CON[d.con]].filter(Boolean).join(' o ')
+/** Direcciones vacantes que ya hacen falta. Las opcionales, o las que se abrieron antes de tiempo, no pesan. */
+export const pendientes = (g: Estado) => { const n = mias(g).length; return g.rh.abiertos.filter(p => { const d = definido(p); return !cubierto(g, p) && (!d || (!d.opcional && n >= d.desde)) }) }
+export const vacantes = (g: Estado) => pendientes(g).filter(p => !plaza(p))
+/** Quién ve cada negocio, en orden: si no hay nadie en el área propia, lo toma Operaciones. */
+export const areas = (e: { tipo: D.Tipo }): Puesto[] => (e.tipo === 'tienda' ? ['comercial'] : e.tipo === 'cedis' ? ['logistica', 'operaciones'] : e.tipo === 'oficina' ? ['operaciones'] : ['produccion', 'operaciones'])
+/** Auditoría pasó de dirección a gerencia: quien ya estaba conserva su trabajo y su sueldo. */
+export function ordenarAuditoria(g: Estado) {
+  const viejos: Puesto[] = ['auditoria', 'jef:auditoria']; if (!viejos.some(p => g.rh.ej[p] || g.rh.abiertos.includes(p) || g.rh.creados.includes(p))) return
+  const r = g.rh, van = (['auditoria', 'ger:auditoria', 'jef:auditoria'] as Puesto[]).flatMap(p => { const e = r.ej[p]; delete r.ej[p]; delete r.cand[p]; return e ?? [] })
+  const libre = (['ger:auditoria', 'ger:control', 'jef:control', 'control'] as Puesto[]).filter(p => !r.ej[p])
+  for (const e of van) { const p = libre.shift(); if (!p) { r.ej['jef:auditoria'] = e; if (!r.creados.includes('jef:auditoria')) r.creados.push('jef:auditoria'); continue } r.ej[p] = e; const l = nivel(p) ? r.creados : r.abiertos; if (!l.includes(p)) l.push(p); delete r.cand[p] }
+  r.abiertos = r.abiertos.filter(p => p !== 'auditoria'); r.creados = r.creados.filter(p => p !== 'jef:auditoria' || r.ej[p]); r.alertas = r.alertas.filter(q => q === 'dir' || r.ej[q])
+  if (r.creados.includes('ger:auditoria') && !r.ej['ger:auditoria'] && !r.cand['ger:auditoria']) buscar(g, 'ger:auditoria')
+}
 /** Ya hay alguien en una dirección, no solo gerencias o jefaturas. */
 export const hayDireccion = (g: Estado) => (Object.keys(g.rh.ej) as Puesto[]).some(p => g.rh.ej[p] && !nivel(p))
 /** Antes el juego ponía retratos por su cuenta: una sola vez, deja cambiar los que ya están. */
@@ -96,7 +123,7 @@ export const miPlaza = (g: Estado) => g.emp.find(e => e.id === g.rh.dueno)?.ci ?
 /** Una ciudad sin ti y sin dirección regional se descuida. */
 export const descuidada = (g: Estado, ci: string) => miPlaza(g) !== ci && !cubierto(g, `reg:${ci}`)
 /** Habilidad con la que se dirige un departamento, de 0 a 1: cuenta quien más aporte y qué tan agotado esté. */
-export const alMando = (g: Estado, p: Puesto) => { const v = (q: Puesto, k: number) => { const e = g.rh.ej[q]; return e ? (e.hab / 100) * k * E.lucidez(e) : 0 }; return Math.max(v(p, 1), v(`ger:${p}`, 0.55 + 0.02 * auxDe(g, `ger:${p}`).length), v(`jef:${p}`, 0.35)) }
+export const alMando = (g: Estado, p: Puesto) => { const v = (q: Puesto, k: number) => { const e = g.rh.ej[q]; return e ? (e.hab / 100) * k * E.lucidez(e) : 0 }; return Math.max(v(p, 1), v(`ger:${p}`, (p === 'auditoria' ? 0.9 : 0.55) + 0.02 * auxDe(g, `ger:${p}`).length), v(`jef:${p}`, 0.35)) }
 const regional = (g: Estado, ci: string) => (cubierto(g, `reg:${ci}`) ? 0.97 + 0.08 * alMando(g, `reg:${ci}`) : 0)
 const atencion = (g: Estado, ci: string) => (descuidada(g, ci) ? 0.88 : Math.max(miPlaza(g) === ci ? 1 : 0, regional(g, ci)))
 
@@ -107,9 +134,9 @@ export function efectos(g: Estado, co: number) {
     op: (1 - 0.13 * h('operaciones')) * (1 + 0.03 * vacantes(g).length),
     prod: k * (1 + 0.18 * h('operaciones')) * (1 + 0.35 * animo),
     calidad: 9 * h('operaciones') + 10 * animo,
-    atrae: k * (1 + 0.18 * h('comercial')) * (1 + 0.25 * animo), anuncios: 1 + 0.4 * h('comercial'),
+    atrae: k * (1 + 0.18 * h('comercial') + 0.05 * h('marketing')) * (1 + 0.25 * animo), anuncios: 1 + 0.4 * h('comercial') + 0.5 * h('marketing'),
     interes: 1 - 0.3 * h('finanzas'), credito: 0.3 + 0.3 * h('finanzas'),
-    compras: 1 - 0.03 * h('compras'), flete: 1 - 0.5 * h('logistica'), central: 1 - 0.3 * h('logistica'), merma: 1 - 0.35 * h('control'),
+    compras: 1 - 0.03 * h('compras'), flete: 1 - 0.5 * h('logistica'), central: (1 - 0.3 * h('logistica')) * (1 - 0.15 * h('ti')), merma: 1 - 0.35 * h('control'),
   }
 }
 
@@ -304,7 +331,7 @@ export const disponible = (g: Estado, p: Puesto) => g.rh.abiertos.includes(p) ||
 /** Crea un puesto de apoyo. Los de dirección se abren al crecer. */
 export function crearPuesto(g: Estado, p: Puesto) {
   if (disponible(g, p)) return true
-  if (!nivel(p) || !mias(g).length || (plaza(p) && !g.rh.abiertos.includes(base(p)))) return false
+  if (!nivel(p) || !mias(g).length || (base(p) === 'produccion' && !tiene(g, 'planta')) || (p !== 'ger:auditoria' && !apoyos(p).includes(p)) || (plaza(p) && !g.rh.abiertos.includes(base(p)))) return false
   g.rh.creados.push(p); buscar(g, p); return true
 }
 export const quitarPuesto = (g: Estado, p: Puesto) => { if (nivel(p) && !g.rh.ej[p] && !auxDe(g, p).length) { g.rh.creados = g.rh.creados.filter(q => q !== p); delete g.rh.cand[p] } }
@@ -362,10 +389,9 @@ export function abrirPuestos(g: Estado) {
     avisar(g, `Tus empresas de ${ciudadId(c).nombre} necesitan una dirección regional: sin ella venden 12 % menos y pierden más mercancía. Hay candidatos en Equipo.`, 'info')
   }
   // Con corporativo ya se puede contratar Finanzas: la auditoría de la Bolsa pide a alguien ahí.
-  const corp = mias(g).some(e => e.tipo === 'oficina')
-  for (const p of PUESTOS) if ((n >= p.desde || (corp && p.id === 'finanzas')) && !g.rh.abiertos.includes(p.id)) {
+  for (const p of PUESTOS) if ((n >= p.desde || tiene(g, p.con)) && !g.rh.abiertos.includes(p.id)) {
     g.rh.abiertos.push(p.id); buscar(g, p.id)
-    avisar(g, `Tu negocio creció: ya necesitas una ${p.nombre}. Hay candidatos en Equipo.`, 'info')
+    avisar(g, p.opcional || n < p.desde ? `Ya puedes contratar una ${p.nombre}. Hay candidatos en Equipo.` : `Tu negocio creció: ya necesitas una ${p.nombre}. Hay candidatos en Equipo.`, 'info')
   }
 }
 export function cierre(g: Estado, inflacion: number) {

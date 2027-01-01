@@ -111,7 +111,7 @@ export function consejos(g: Estado, max = 3): Consejo[] {
   if (pierde && ts.length > 1) r.push({ id: 'cerrar', titulo: `${pierde.nombre} lleva seis meses perdiendo`, texto: 'Prueba otros productos o precios. Si ya lo intentaste, cerrarla puede costar menos que sostenerla.', accion: 'Te llevo a esa tienda', ir: { t: 'empresa', id: pierde.id } })
   // Equipo
   if (g.rh.gente.length && g.rh.clima < 42 && libre > 0) { const p = R.POLITICAS.find(q => q.v > g.rh.politica); if (p) r.push({ id: 'clima', titulo: 'El ambiente de trabajo está mal', texto: `El clima está en ${Math.round(g.rh.clima)} de 100: la gente rinde menos y renuncia más. Pagar mejor lo arregla poco a poco.`, accion: `Pasas a sueldos «${p.n.toLowerCase()}»`, hacer: () => { R.ponerPolitica(g, p.v); return 'Subiste los sueldos del personal.' } }) }
-  const puesto = g.rh.abiertos.filter(p => !R.cubierto(g, p)).sort((a, b) => +b.startsWith('reg:') - +a.startsWith('reg:'))[0]
+  const puesto = R.pendientes(g).sort((a, b) => +b.startsWith('reg:') - +a.startsWith('reg:'))[0]
   if (puesto && c.caja > fijos) r.push({ id: 'direccion', titulo: `Falta la ${R.datosPuesto(puesto).nombre}`, texto: R.datosPuesto(puesto).texto, accion: 'Te llevo a ver candidatos', ir: { t: 'panel', panel: 'equipo' } })
   // Lo que viene
   const mes = Math.floor(g.dia / 30) % 12, viene = [1, 2].map(k => M.en(g, g.sede, () => M.temporada(g, (mes + k) % 12))), baja = Math.min(...viene) < 0.92
@@ -176,6 +176,6 @@ export function indicadores(g: Estado): Indicadores {
   const est = (i: number) => M.en(g, g.sede, () => M.temporada(g, ((i % 12) + 12) % 12)), base = ult && ult.l.ventas > 0 ? (ult.l.ventas * est(m)) / est(m - 1) : 0
   const ventas = cerrado ? ult.l.ventas : c.l.ventas, ritmo = dias ? c.l.ventas / dias : 0, peso = base ? Math.min(1, dias / 10) : 1
   const merma = cerrado ? (ult.merma ?? 0) + (ult.desecho ?? 0) : g.merma + (g.desecho ?? 0), gente = g.rh.gente.length + R.ejes(g).length + R.auxTotal(g)
-  const vac = mias(g).reduce((a, e) => a + falta(g, e), 0) + g.rh.abiertos.filter(p => !R.cubierto(g, p)).length
+  const vac = mias(g).reduce((a, e) => a + falta(g, e), 0) + R.pendientes(g).length
   return { mes: M.MESES[(cerrado ? m + 11 : m) % 12], ventas, mesProyeccion: M.MESES[m % 12], proyeccion: c.l.ventas + (30 - dias) * (ritmo * peso + (base / 30) * (1 - peso)), empleados: gente, vacantes: vac, plantilla: gente + vac, merma, mermaPct: ventas > 0 ? merma / ventas : 0, neta: cerrado ? ult.neta : M.netaEstimada(g) }
 }

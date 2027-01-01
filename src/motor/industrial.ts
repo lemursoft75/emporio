@@ -24,12 +24,12 @@ export const plantas = (g: Estado) => g.emp.filter(esPlanta)
 export function defectos(g: Estado, e: Empresa) {
   if (e.co !== 0 || (e.tipo !== 'taller' && e.tipo !== 'fabrica')) return K.defecto
   const l = R.enEmpresa(g, e), hab = l.length ? l.reduce((a, q) => a + q.hab, 0) / l.length : 50
-  return Math.max(0.008, Math.min(0.12, K.defecto * (1 + (50 - hab) / 60 + (60 - g.rh.clima) / 100))) * (e.mej?.calidad !== undefined ? K.calidad : 1)
+  return Math.max(0.008, Math.min(0.12, K.defecto * (1 + (50 - hab) / 60 + (60 - g.rh.clima) / 100))) * (e.mej?.calidad !== undefined ? K.calidad : 1) * (1 - 0.25 * R.alMando(g, 'produccion'))
 }
 /** Materia prima y proceso de más, o de menos, frente a una planta normal. La receta ya incluye el desperdicio típico. */
 export const desperdicio = (d: number) => (1 - K.defecto) / (1 - d)
 /** Cuánto baja la frecuencia de fallas. */
-export const previene = (e: Empresa) => (e.mej?.preventivo !== undefined ? K.previene : 1)
+export const previene = (g: Estado, e: Empresa) => (e.mej?.preventivo !== undefined ? K.previene : 1) * (esPlanta(e) ? 1 - 0.3 * R.alMando(g, 'produccion') : 1)
 /** Anota el día de un departamento de producción. `tope` es lo que hacía falta; `queda` lo que se alcanzaba tras cada límite. */
 export function registrar(e: Empresa, ref: number, cap: number, queda: { demanda: number; maquina: number; gente: number; materia: number; caja: number }, d: number) {
   const p = (e.ind ??= planta0()); let antes = cap; p.cap += cap * ref

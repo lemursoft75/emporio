@@ -63,16 +63,16 @@ export const estrategico = (g: Estado, c: Caso) => c.tipo === 'demanda' || !!c.p
 export function delegados(g: Estado, c: Caso): Jefe[] {
   const e = empresaDe(g, c); if (!e) return []
   const de = (q: Puesto): Jefe[] => { const j = g.rh.ej[q]; return j && q !== c.pu ? [{ nombre: j.nombre, cargo: R.datosPuesto(q).nombre, hab: j.hab, quien: j }] : [] }
-  const area: Puesto = e.tipo === 'tienda' ? 'comercial' : 'operaciones', reg = `reg:${e.ci}` as Puesto
-  if (estrategico(g, c)) return (c.tipo === 'equipo' ? (['operaciones', reg, 'dg'] as Puesto[]) : (['rh', 'dg'] as Puesto[])).flatMap(p => (p === 'dg' ? de(p) : [...de(`ger:${p}` as Puesto), ...de(p)]))
+  const suyas = R.areas(e), reg = `reg:${e.ci}` as Puesto
+  if (estrategico(g, c)) return (c.tipo === 'equipo' ? ([...new Set([...suyas.filter(p => p !== 'comercial'), 'operaciones', reg, 'dg'])] as Puesto[]) : (['rh', 'dg'] as Puesto[])).flatMap(p => (p === 'dg' ? de(p) : [...de(`ger:${p}` as Puesto), ...de(p)]))
   const jef = (ps: Puesto[]) => [...new Set(ps)].flatMap(p => de(`jef:${p}` as Puesto)), enc = (menos = 0): Jefe[] => R.enEmpresa(g, e).filter(q => q.oficio === 'encargado' && q.id !== c.a && q.id !== c.b && !R.ausente(g, q)).map(q => ({ nombre: q.nombre, cargo: `supervisor de ${e.nombre}`, hab: Math.max(10, q.hab - menos), quien: q }))
   if (c.tipo === 'cliente') return [...enc(), ...jef(['comercial', reg])]
-  if (c.tipo === 'equipo') return [...jef(['operaciones']), ...enc()]
+  if (c.tipo === 'equipo') return [...jef([...suyas.filter(p => p !== 'comercial'), 'operaciones']), ...enc()]
   if (c.tipo === 'proveedor') return [...jef(c.sub === 'exhibicion' ? ['comercial', 'compras'] : ['compras']), ...enc()]
-  if (c.tipo === 'romance') return [...jef(['rh']), ...enc(), ...jef([area, reg])]
+  if (c.tipo === 'romance') return [...jef(['rh']), ...enc(), ...jef([...suyas, reg])]
   // La insubordinación suele ser contra quien supervisa: la ve mejor alguien de fuera.
-  if (c.tipo === 'insubordinacion') return [...jef([area, reg, 'rh']), ...enc(15)]
-  return [...enc(), ...jef([area, reg, 'rh'])]
+  if (c.tipo === 'insubordinacion') return [...jef([...suyas, reg, 'rh']), ...enc(15)]
+  return [...enc(), ...jef([...suyas, reg, 'rh'])]
 }
 /** Quien lo tomaría: la primera persona que no esté rebasada por el estrés. */
 export const responsable = (g: Estado, c: Caso): Jefe | null => { const l = delegados(g, c); return l.find(j => estres(j.quien) < ALTO) ?? l[0] ?? null }
@@ -296,7 +296,7 @@ function externos(g: Estado) {
   const r = g.rh
   for (const e of mias(g)) {
     const t = TASA_EXT[e.tipo === 'tienda' ? 'tienda' : 'otra'], corto = e.tipo === 'tienda' && R.enEmpresa(g, e).length < R.necesita(g, e)
-    const tasa = { proveedor: t.proveedor, equipo: t.equipo * (alta(g, e) ? 1.8 : 1) * (e.nuevo !== undefined && g.dia - e.nuevo < 720 ? 0.15 : 1) * previene(e), cliente: t.cliente * (corto ? 1.6 : 1) * (r.clima < 45 ? 1.4 : 1) }
+    const tasa = { proveedor: t.proveedor, equipo: t.equipo * (alta(g, e) ? 1.8 : 1) * (e.nuevo !== undefined && g.dia - e.nuevo < 720 ? 0.15 : 1) * previene(g, e), cliente: t.cliente * (corto ? 1.6 : 1) * (r.clima < 45 ? 1.4 : 1) }
     const z = R.dado(g) / Math.min(1.8, tropiezos(g)); let s = 0; const tipo = (['proveedor', 'equipo', 'cliente'] as const).find(k => z < (s += tasa[k] / 30)); if (!tipo) continue
     const x = I.crear(g, e, tipo); if (!x) continue
     if ((r.casos.length >= 2 || g.dia - r.ultimoCaso < RESPIRO) && !responsable(g, { ...x, id: 0, dia: 0 })) continue

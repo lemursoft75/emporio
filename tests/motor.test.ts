@@ -16,6 +16,7 @@ import { aCodigo, aTexto, deTexto, nombreArchivo } from '../src/ui/formato'
 import { describe, expect, it } from 'vitest'
 import * as M from '../src/motor/motor'
 import * as R from '../src/motor/rh'
+import * as D from '../src/motor/datos'
 import * as S from '../src/motor/socios'
 import * as A from '../src/motor/asesor'
 import * as I from '../src/motor/incidentes'
@@ -265,6 +266,19 @@ describe('diez direcciones', () => {
     expect(reparteOficina(g, 'direccion').gente.filter(p => p.id === 'tu')).toHaveLength(1); const l = rotular(g, [{ id: 'a', nombre: 'Daniela Pech Chan' }, { id: 'b', nombre: 'Hugo Ku Uc' }] as never); expect(l.map(p => p.rotulo)).toEqual(['Daniela Pech', 'Hugo'])
     g.rh.dueno = e.id; COR.mudarDueno(g); expect(g.rh.dueno).toBe(o.id); M.venderEmpresa(g, o); expect(g.rh.dueno).toBe(e.id); correr(g, 30); cuadra(g)
   })
+  it('producción, marketing y TI ayudan; auditoría depende de contraloría; logística llega con el centro', () => {
+    const g = M.nuevaPartida('merida', 'X', 9); g.co[0].caja += 9e6; g.co[0].capital += 9e6; const pon = (t: 'tienda' | 'taller', ps: string[]) => { const s = M.sitio(g, t)!; return M.construir(g, 0, t, s.x, s.y, ps)! }
+    const e = pon('tienda', ['pan']); expect(R.crearPuesto(g, 'jef:produccion')).toBe(false); expect(R.crearPuesto(g, 'jef:ti')).toBe(false); expect(R.crearPuesto(g, 'jef:auditoria')).toBe(false); expect(R.crearPuesto(g, 'ger:auditoria')).toBe(true)
+    e.hist.push(9e3, 9e3, 9e3); const t = pon('taller', ['botanas']); R.contratarVarios(g, t, 2); expect(g.rh.abiertos).toContain('produccion'); expect(g.rh.abiertos).not.toContain('logistica'); expect(R.pendientes(g)).toEqual([])
+    const jefe = (n: string) => ({ nombre: n, foto: -1, hab: 80, sueldo: 2e4, desde: 0, quejas: 0 }), d = IND.defectos(g, t), v = IND.previene(g, t), caso = { id: 0, tipo: 'equipo', emp: t.id, a: -1, dia: 0, txt: '', justo: false, monto: 1 } as never
+    g.rh.ej['jef:operaciones'] = jefe('Ope'); g.rh.ej['jef:produccion'] = jefe('Pro'); expect(IND.defectos(g, t)).toBeLessThan(d); expect(IND.previene(g, t)).toBeLessThan(v); expect(C.delegados(g, caso).map(j => j.nombre)).toEqual(['Pro', 'Ope'])
+    const x = R.efectos(g, 0); g.rh.ej.marketing = jefe('Mar'); g.rh.ej['ger:ti'] = jefe('Tec'); const y = R.efectos(g, 0); expect(y.anuncios).toBeGreaterThan(x.anuncios); expect(y.atrae).toBeGreaterThan(x.atrae); expect(y.central).toBeLessThan(x.central)
+    g.emp.push({ ...JSON.parse(JSON.stringify(e)), id: 900, tipo: 'cedis', u: Array(9).fill(null) }); R.abrirPuestos(g); expect(g.rh.abiertos).toContain('logistica'); expect(R.pendientes(g)).toEqual([]); g.emp.pop()
+    R.ascender(g, R.enEmpresa(g, t)[0]); expect(D.nombreOficio('encargado', t.tipo)).toBe('Supervisión de producción'); expect(D.nombreOficio('encargado', e.tipo)).toBe('Supervisión')
+    // Partidas anteriores: la dirección de auditoría pasa a gerencia sin que nadie pierda el trabajo.
+    g.rh.ej = { auditoria: jefe('A'), 'ger:auditoria': jefe('B'), 'jef:auditoria': jefe('C'), control: jefe('D') } as never; g.rh.abiertos.push('auditoria', 'control'); arreglar(g); expect(Object.fromEntries(Object.entries(g.rh.ej).map(([k, q]) => [k, q!.nombre]))).toEqual({ 'ger:auditoria': 'A', 'ger:control': 'B', 'jef:control': 'C', control: 'D' }); expect(g.rh.abiertos).not.toContain('auditoria')
+    for (const p of Object.keys(g.rh.ej) as R.Puesto[]) { expect(R.disponible(g, p)).toBe(true); expect(R.datosPuesto(p).nombre).toBeTruthy() } expect(CT.auditor(g).nombre).toBe('A'); const z = JSON.stringify(g.rh.ej); arreglar(g); expect(JSON.stringify(g.rh.ej)).toBe(z); correr(g, 95); cuadra(g)
+  })
   it('nadie recibe foto sin que la elijas, y una dirección abre el corporativo', () => {
     const g = M.nuevaPartida('merida', 'X', 9); g.co[0].caja += 5e6; g.co[0].capital += 5e6; const t = M.sitio(g, 'tienda')!; M.construir(g, 0, 'tienda', t.x, t.y, ['pan'])
     const ya = (p: R.Puesto) => { if (!g.rh.abiertos.includes(p)) g.rh.abiertos.push(p); R.buscar(g, p); g.rh.cand[p]!.forEach(c => { c.gen = 'h' }) }, ok = () => M.requisitos(g, 0, 'oficina', true)[0].ok
@@ -274,12 +288,12 @@ describe('diez direcciones', () => {
     expect(ok()).toBe(true); const s = M.sitio(g, 'oficina')!; expect(M.construir(g, 0, 'oficina', s.x, s.y, [])).toBeTruthy()
     delete g.rh.elige; R.soltarRetratos(g); expect(e.fijo).toBeUndefined(); expect(R.fijar(g, e, { nombre: e.nombre, foto: -1 })).toBe(true); expect(e.foto).toBe(-1); R.soltarRetratos(g); expect(e.fijo).toBe(true)
   })
-  it('ocho centrales y tres regionales, sin retratos puestos solos, y todo cuadra', () => {
+  it('nueve centrales y tres regionales, sin retratos puestos solos, y todo cuadra', () => {
     const g = M.nuevaPartida('merida', 'X', 5), c = g.co[0]; const e = abrir(g, 'tienda', ['pan', 'granos']); c.caja += 5e7; c.capital += 5e7
     const costo = () => M.proveedores(g, e, 'pan').at(-1)!, a = costo(), m = R.merma(g, e)
     g.emp.push(...['cancun', 'campeche', 'villahermosa'].flatMap(ci => Array.from({ length: 8 }, (_, i) => ({ ...JSON.parse(JSON.stringify(e)), id: 900 + g.emp.length + i + ci.length * 10, ci }))))
-    const antes = g.emp; R.abrirPuestos(g); expect(g.rh.abiertos).toHaveLength(11); for (const p of [...g.rh.abiertos]) expect(R.contratar(g, p, 2)).toBe(true); g.emp = antes.filter(q => q.id < 900)
-    const fotos = [g.rh.dir, ...R.ejes(g)].map(q => q.foto); expect(fotos).toHaveLength(12); expect(fotos.slice(1).every(f => f < 0)).toBe(true)
+    const antes = g.emp; R.abrirPuestos(g); expect(g.rh.abiertos).toHaveLength(12); for (const p of [...g.rh.abiertos]) expect(R.contratar(g, p, 2)).toBe(true); g.emp = antes.filter(q => q.id < 900)
+    const fotos = [g.rh.dir, ...R.ejes(g)].map(q => q.foto); expect(fotos).toHaveLength(13); expect(fotos.slice(1).every(f => f < 0)).toBe(true)
     expect(costo().precio).toBeLessThan(a.precio * 0.99); expect(costo().flete).toBeLessThan(a.flete * 0.8); expect(R.merma(g, e)).toBeLessThan(m); correr(g, 60); cuadra(g)
   })
 })
@@ -939,7 +953,7 @@ describe('ingeniería industrial', () => {
   })
   it('cada mejora cambia lo que promete y se puede comparar', () => {
     const { g, e } = planta('taller', 'pan'), d = IND.defectos(g, e), pr = e.u.find(u => u?.t === 'produccion')!, cap = M.capacidad(e, pr); for (const m of IND.mejorasDe(e)) expect(IND.mejorar(g, e, m)).toBe(true); expect(IND.mejorar(g, e, 'calidad')).toBe(false)
-    expect(IND.defectos(g, e)).toBeLessThan(d); expect(M.capacidad(e, pr)).toBeCloseTo(cap * 1.1); expect(IND.previene(e)).toBeLessThan(1); expect(IND.comparar(e, 'calidad')).toBeNull(); correr(g, 150); expect(IND.comparar(e, 'calidad')).toBeTruthy(); cuadra(g)
+    expect(IND.defectos(g, e)).toBeLessThan(d); expect(M.capacidad(e, pr)).toBeCloseTo(cap * 1.1); expect(IND.previene(g, e)).toBeLessThan(1); expect(IND.comparar(e, 'calidad')).toBeNull(); correr(g, 150); expect(IND.comparar(e, 'calidad')).toBeTruthy(); cuadra(g)
     expect(IND.dejar(g, e, 'metodos')).toBe(false); expect(IND.dejar(g, e, 'calidad')).toBe(true); expect(IND.mejorasDe(abrir(g, 'granja', ['verdura']))).not.toContain('calidad')
   })
   it('el VPN es cero cuando la tasa es la TIR, y crece con las ventas', () => {

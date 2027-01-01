@@ -25,6 +25,7 @@ import { Oficina } from './Oficina'
 import { Aspira } from './Personas'
 import { Apoyo, Bolsa } from './Bolsa'
 import { cuentasCedis, esApoyo, oficina } from '../motor/corporativo'
+import { nombreOficio } from '../motor/datos'
 
 const { P } = D
 export interface Ctx { g: Estado; cambio: () => void; abrir: (e: Empresa) => void; aviso: (t: string) => void; cerrar: () => void; /** abre un lugar del mapa con el negocio ya elegido */ lote?: (x: number, y: number, tipo: Tipo) => void }
@@ -164,11 +165,12 @@ export function VistaEmpresa({ e, ...c }: Ctx & { e: Empresa }) {
   </>
 }
 function Personal({ g, cambio, aviso, e }: Ctx & { e: Empresa }) {
-  const q = RH.enEmpresa(g, e), n = RH.necesita(g, e), soy = g.rh.dueno === e.id, faltan = n - q.length, valor = M.precioSuelo(g, e.x, e.y), caja = g.co[0].caja
+  const q = RH.enEmpresa(g, e), mejor = [...q].sort((a, b) => b.hab - a.hab)[0], n = RH.necesita(g, e), soy = g.rh.dueno === e.id, faltan = n - q.length, valor = M.precioSuelo(g, e.x, e.y), caja = g.co[0].caja
   return <section className="editor">
     <h3>Personal <small>{q.length} {q.length === 1 ? 'persona' : 'personas'}{soy ? ' y tú' : ''}</small></h3>
     {!q.length && !soy ? <p className="mal">Nadie atiende aquí: no {e.tipo === 'tienda' ? 'vende' : esApoyo(e) ? 'trabaja' : 'produce'}.</p> : faltan > 0 ? <p className="mal">{faltan === 1 ? 'Falta 1 persona' : `Faltan ${faltan} personas`} para {e.tipo === 'tienda' ? 'atender a todos los clientes' : esApoyo(e) ? 'que trabaje completo' : 'producir a toda su capacidad'}.</p> : <p>{esApoyo(e) ? 'El personal está completo.' : `El personal alcanza para lo que se ${e.tipo === 'tienda' ? 'vende' : 'produce'}.`}</p>}
-    {!esApoyo(e) && !RH.conMando(g, e) && q.length > 0 && <p className="nota">Sin ti y sin supervisor se atiende 12 % peor y sube la merma. Asciende a alguien en Equipo, Nómina.</p>}
+    {!esApoyo(e) && !RH.conMando(g, e) && q.length > 0 && <p className="nota">Sin ti y sin supervisor se atiende 12 % peor y sube la merma.</p>}
+    {!esApoyo(e) && mejor && !q.some(x => x.oficio === 'encargado') && <button onClick={() => { RH.ascender(g, mejor); cambio(); aviso(`${mejor.nombre} ya supervisa ${e.nombre}.`) }}>Ascender a {mejor.nombre} a {nombreOficio('encargado', e.tipo).toLowerCase()}</button>}
     <Aspirantes g={g} cambio={cambio} aviso={aviso} e={e} />
     <div className="fila">{e.tipo === 'tienda' && !soy && !oficina(g) && <button onClick={() => { g.rh.dueno = e.id; cambio(); aviso(`Ahora atiendes ${e.nombre}.`) }}>Atender yo esta tienda</button>}{e.tipo === 'taller' && !soy && !oficina(g) && <button onClick={() => { g.rh.dueno = e.id; cambio(); aviso(`Ahora trabajas en ${e.nombre}: necesita una persona menos.`) }}>Trabajar yo en este taller</button>}</div>
     {e.tipo === 'tienda' && <><h3>Seguridad</h3>{e.seguro ? <p>Con cámaras y control de inventario pierdes {pct(RH.merma(g, e))} de la venta en merma y robo.</p> : <><p>Se estima que pierdes {pct(RH.merma(g, e))} de la venta en merma, robo y limpieza. Con cámaras, rejas y conteo bajaría a {pct(RH.merma(g, { ...e, seguro: true }))}, por {plata(D.SEGURIDAD.mes * g.pl)} al mes.</p><button disabled={caja < D.SEGURIDAD.costo * g.pl} onClick={() => { if (M.asegurar(g, e)) { cambio(); aviso('Seguridad instalada.') } }}>Instalar por {corta(D.SEGURIDAD.costo * g.pl)}</button></>}</>}

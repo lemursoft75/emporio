@@ -86,7 +86,7 @@ export function Planta({ g, e }: { g: Estado; e: Empresa }) {
     <Escenario key={m.giro} lugar={l} fondo={fab ? 'f-' + m.giro : tal ? 't-' + cuarto : gra ? 'granja' : 'cedis'} gente={rotular(g, gente)} ver={ver} tocar={id => setVer(ver === id ? null : id)} alt={`Interior de ${e.nombre}: ${hoy.length} ${hoy.length === 1 ? 'persona trabajando' : 'personas trabajando'}.`}>
       {fab && m.p && <Banda l={l} p={m.p} insumo={m.insumo} sola={SIN_ENTRADA.includes(m.giro)} paso={!anda ? 'parada' : m.falla ? 'lenta' : 'anda'} />}
     </Escenario>
-    <p aria-live="polite">{ver === 'tu' && soy ? oficina ? <>Estás en tu oficina: {jefe!.nombre.split(' ')[0]} supervisa el taller.</> : <>Aquí trabajas tú: ahorras un sueldo.</> : q ? <><b>{q.nombre}</b>, {D.OFICIOS[q.oficio].nombre.toLowerCase()}. Habilidad {Math.round(q.hab)} de 100{(q.tenso ?? 0) > g.dia ? '. Sigue de malas' : ''}.</> : <>{estado}{hoy.length > 0 && ' Toca a alguien de tu personal para ver quién es.'}
+    <p aria-live="polite">{ver === 'tu' && soy ? oficina ? <>Estás en tu oficina: {jefe!.nombre.split(' ')[0]} supervisa el taller.</> : <>Aquí trabajas tú: ahorras un sueldo.</> : q ? <><b>{q.nombre}</b>, {D.nombreOficio(q.oficio, e.tipo).toLowerCase()}. Habilidad {Math.round(q.hab)} de 100{(q.tenso ?? 0) > g.dia ? '. Sigue de malas' : ''}.</> : <>{estado}{hoy.length > 0 && ' Toca a alguien de tu personal para ver quién es.'}
       {fuera > 0 && ` Hay ${fuera} más que no se ven aquí.`}{faltan.length > 0 && ` No vino hoy: ${faltan.map(p => p.nombre.split(' ')[0]).join(', ')}.`}</>}</p>
   </div>
 }

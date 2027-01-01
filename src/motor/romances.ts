@@ -23,7 +23,7 @@ export const jerarquia = (p: [Alguien, Alguien]) => !!p[1].pu || (p[0].q!.oficio
 /** Arma el caso con quien se relaciona `a`, o null si no hay con quién. */
 export function crear(g: Estado, e: Empresa, a: Empleado, evid = R.dado(g) < 0.45): Omit<Caso, 'id' | 'dia'> | null {
   const libre = (q: Empleado) => q !== a && !q.amor && !g.rh.casos.some(c => c.a === q.id || c.b === q.id), cerca = R.enEmpresa(g, e).filter(libre)
-  const area = e.tipo === 'tienda' ? 'comercial' : 'operaciones', mandos = ([`jef:${area}`, `ger:${area}`, area, `reg:${e.ci}`] as Puesto[]).filter(p => g.rh.ej[p])
+  const mandos = ([...R.areas(e).flatMap(a => [`jef:${a}`, `ger:${a}`, a]), `reg:${e.ci}`] as Puesto[]).filter(p => g.rh.ej[p])
   if (mandos.length && (!cerca.length || R.dado(g) < 0.2)) { const pu = mandos[Math.floor(R.dado(g) * mandos.length)]; return armar(g, e, { a: a.id, pu, nombre: g.rh.ej[pu]!.nombre }, evid) }
   return cerca.length ? armar(g, e, { a: a.id, b: cerca[Math.floor(R.dado(g) * cerca.length)].id }, evid) : null
 }

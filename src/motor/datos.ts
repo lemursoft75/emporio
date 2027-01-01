@@ -172,6 +172,9 @@ export const OFICIOS: Record<Oficio, { nombre: string; sueldo: number }> = {
 export const SUELDO_AUX = 9_500
 /** Seguro social, aguinaldo y demás prestaciones sobre el sueldo. */
 export const CARGA = 0.25
+export const esPlanta = (t: Tipo) => t === 'taller' || t === 'fabrica' || t === 'granja'
+/** Nombre del puesto según dónde trabaja: en las plantas se supervisa la producción. */
+export const nombreOficio = (o: Oficio, t: Tipo) => (o === 'encargado' && esPlanta(t) ? 'Supervisión de producción' : OFICIOS[o].nombre)
 /** Ventas diarias que atiende bien una persona. */
 export const VENTA_PERSONA = 5680
 export const COSTO_VACANTE = 1500

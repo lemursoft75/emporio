@@ -21,7 +21,7 @@ export function Equipo({ ini, pestana = 0, ...c }: Ctx & { ini?: Puesto; pestana
   const nodo = (id: Puesto) => { const e = r.ej[id]; return <button key={id} className={'puesto' + (e ? '' : ' vacante')} aria-pressed={sel === id} onClick={() => setSel(sel === id ? null : id)}>{e ? <Retrato n={e.foto} de={e.nombre} img={e.img} s={60} /> : <span className="hueco"><Glifo n="mas" s={24} /></span>}<b>{e ? e.nombre : 'Vacante'}</b><span>{R.datosPuesto(id).corto}</span>{e && <BarraEstres x={e} corta />}</button> }
   const ver = (p: Puesto) => { R.crearPuesto(g, p); setSel(p); cambio() }
   const plantas = es.filter(e => esPlanta(e.tipo))
-  const grupos = [['Tiendas, a cargo de Comercial', es.filter(e => e.tipo === 'tienda')], [`Talleres, fábricas y granjas, a cargo de ${R.cubierto(g, 'produccion') ? 'Producción' : 'Operaciones'}`, plantas], ['Centros de distribución, a cargo de Logística', es.filter(e => e.tipo === 'cedis')], ['Oficina corporativa', es.filter(e => e.tipo === 'oficina')]] as const
+  const grupos = [['Tiendas, a cargo de Operaciones', es.filter(e => e.tipo === 'tienda')], [`Talleres, fábricas y granjas, a cargo de ${R.cubierto(g, 'produccion') ? 'Producción' : 'Operaciones'}`, plantas], ['Centros de distribución, a cargo de Logística', es.filter(e => e.tipo === 'cedis')], ['Oficina corporativa', es.filter(e => e.tipo === 'oficina')]] as const
   return <>
     <h2>Recursos humanos</h2>
     <div className="cifras"><div><b>{R.plantillaTotal(g)}</b><span>personas</span></div><div><b>{corta(nomina)}</b><span>nómina al mes</span></div><div><b>{Math.round(r.clima)}</b><span>clima laboral{Math.abs(meta - r.clima) > 1.5 ? (meta > r.clima ? ', subiendo' : ', bajando') : ' de 100'}</span></div></div>

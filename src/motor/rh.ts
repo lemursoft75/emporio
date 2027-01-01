@@ -13,7 +13,7 @@ import * as E from './estres'
 import { anotar, pesos } from './bitacora'
 
 /** Ocho direcciones centrales, una regional por ciudad (`reg:cancun`), la general (`dg`) y los apoyos que se crean: gerencia (`ger:rh`) y jefatura (`jef:rh`). */
-export type Puesto = 'operaciones' | 'comercial' | 'rh' | 'finanzas' | 'produccion' | 'marketing' | 'ti' | 'compras' | 'logistica' | 'control' | 'auditoria' | 'dg' | `reg:${string}` | `ger:${string}` | `jef:${string}`
+export type Puesto = 'operaciones' | 'rh' | 'finanzas' | 'produccion' | 'marketing' | 'ti' | 'compras' | 'logistica' | 'control' | 'auditoria' | 'dg' | `reg:${string}` | `ger:${string}` | `jef:${string}`
 export interface DatosPuesto { id: Puesto; nombre: string; corto: string; desde: number; base: number; texto: string
   /** también se abre al tener esto */ con?: 'cedis' | 'oficina' | 'planta'; /** vacante no cuesta nada: ayuda, pero no es indispensable */ opcional?: boolean; /** sin jefatura de área */ sinJef?: boolean }
 /** Lo que se lleva de estrés cada mando. */
@@ -55,8 +55,7 @@ export interface Equipo {
 }
 /** `desde`: cuántas empresas necesitas para que se abra el puesto. */
 export const PUESTOS: DatosPuesto[] = [
-  { id: 'operaciones', nombre: 'Dirección de Operaciones', corto: 'Operaciones', desde: 5, base: 15000, texto: 'Hace rendir más a todo el personal y baja los gastos de servicios.' },
-  { id: 'comercial', nombre: 'Dirección Comercial', corto: 'Comercial', desde: 7, base: 15000, texto: 'Atrae más clientes a tus tiendas y hace rendir la publicidad.' },
+  { id: 'operaciones', nombre: 'Dirección de Operaciones', corto: 'Operaciones', desde: 5, base: 15000, texto: 'Dirige tus tiendas y a su personal: llegan más clientes, la gente rinde más y bajan los gastos de servicios.' },
   { id: 'rh', nombre: 'Dirección de Recursos Humanos', corto: 'Personal', desde: 9, base: 13000, texto: 'Mejora el clima laboral y reduce las renuncias.' },
   { id: 'finanzas', nombre: 'Dirección de Finanzas', corto: 'Finanzas', desde: 11, base: 15000, con: 'oficina', texto: 'Consigue crédito más barato y un límite más alto.' },
   { id: 'produccion', nombre: 'Dirección de Producción', corto: 'Producción', desde: Infinity, base: 15000, con: 'planta', opcional: true, texto: 'Dirige talleres, fábricas y granjas: menos piezas defectuosas, menos fallas de máquinas y mejor calidad.' },
@@ -104,7 +103,21 @@ export const abreCon = (d: DatosPuesto) => [Number.isFinite(d.desde) && `${d.des
 export const pendientes = (g: Estado) => { const n = mias(g).length; return g.rh.abiertos.filter(p => { const d = definido(p); return !cubierto(g, p) && (!d || (!d.opcional && n >= d.desde)) }) }
 export const vacantes = (g: Estado) => pendientes(g).filter(p => !plaza(p))
 /** Quién ve cada negocio, en orden: si no hay nadie en el área propia, lo toma Operaciones. */
-export const areas = (e: { tipo: D.Tipo }): Puesto[] => (e.tipo === 'tienda' ? ['comercial'] : e.tipo === 'cedis' ? ['logistica', 'operaciones'] : e.tipo === 'oficina' ? ['operaciones'] : ['produccion', 'operaciones'])
+export const areas = (e: { tipo: D.Tipo }): Puesto[] => (e.tipo === 'tienda' || e.tipo === 'oficina' ? ['operaciones'] : e.tipo === 'cedis' ? ['logistica', 'operaciones'] : ['produccion', 'operaciones'])
+/** Comercial y Operaciones son un solo departamento. Quien venía de Comercial toma el puesto equivalente o el libre más cercano, con el mismo sueldo. */
+export function unirComercial(g: Estado) {
+  const r = g.rh, son = (p: string) => p.endsWith('comercial'), todos = [...Object.keys(r.ej), ...r.abiertos, ...r.creados, ...Object.keys(r.cand), ...Object.keys(r.aux ?? {})]; if (!todos.some(son)) return
+  const quita = <T>(o: Partial<Record<string, T>>, p: string) => { const v = o[p]; delete o[p]; return v }, paso: Record<string, Puesto> = {}, movidos: string[] = []
+  const otros: Puesto[] = ['ger:marketing', 'ger:ti', 'ger:rh', 'ger:compras', 'ger:finanzas', 'jef:rh', 'jef:compras', 'jef:finanzas']
+  const plan: [string, Puesto[]][] = [['comercial', ['operaciones', ...(r.abiertos.includes('marketing') ? ['marketing' as const] : []), 'ger:operaciones', 'jef:operaciones']], ['ger:comercial', ['ger:operaciones', 'ger:marketing', 'jef:operaciones']], ['jef:comercial', ['jef:operaciones', 'ger:operaciones']]]
+  for (const [de, a] of plan) { const e = quita<Ejecutivo>(r.ej, de), p = e && [...a, ...otros].find(q => !r.ej[q]); if (!e || !p) continue
+    r.ej[p] = e; paso[de] = p; delete r.cand[p]; const l = nivel(p) ? r.creados : r.abiertos; if (!l.includes(p)) l.push(p); movidos.push(`${e.nombre} ocupa la ${datosPuesto(p).nombre}`) }
+  const aux = r.aux && quita<Auxiliar[]>(r.aux, 'ger:comercial'); if (aux?.length) { const p = nivel(paso['ger:comercial'] ?? 'dg') === 1 ? paso['ger:comercial'] : 'ger:operaciones'; r.aux![p] = [...auxDe(g, p), ...aux]; if (!disponible(g, p)) { r.creados.push(p); buscar(g, p) } }
+  for (const x of [...r.casos, ...r.gente.flatMap(q => q.amor ?? [])]) if (x.pu && son(x.pu)) x.pu = paso[x.pu]
+  r.abiertos = r.abiertos.filter(p => !son(p)); r.creados = r.creados.filter(p => !son(p)); for (const p of Object.keys(r.cand)) if (son(p)) quita(r.cand, p)
+  r.alertas = r.alertas.filter(q => q === 'dir' || r.ej[q])
+  if (movidos.length) avisar(g, `Comercial y Operaciones ahora son un solo departamento. ${movidos.join('; ')}. Conservan su sueldo.`, 'info')
+}
 /** Auditoría pasó de dirección a gerencia: quien ya estaba conserva su trabajo y su sueldo. */
 export function ordenarAuditoria(g: Estado) {
   const viejos: Puesto[] = ['auditoria', 'jef:auditoria']; if (!viejos.some(p => g.rh.ej[p] || g.rh.abiertos.includes(p) || g.rh.creados.includes(p))) return
@@ -134,7 +147,7 @@ export function efectos(g: Estado, co: number) {
     op: (1 - 0.13 * h('operaciones')) * (1 + 0.03 * vacantes(g).length),
     prod: k * (1 + 0.18 * h('operaciones')) * (1 + 0.35 * animo),
     calidad: 9 * h('operaciones') + 10 * animo,
-    atrae: k * (1 + 0.18 * h('comercial') + 0.05 * h('marketing')) * (1 + 0.25 * animo), anuncios: 1 + 0.4 * h('comercial') + 0.5 * h('marketing'),
+    atrae: k * (1 + 0.18 * h('operaciones') + 0.05 * h('marketing')) * (1 + 0.25 * animo), anuncios: 1 + 0.4 * h('operaciones') + 0.5 * h('marketing'),
     interes: 1 - 0.3 * h('finanzas'), credito: 0.3 + 0.3 * h('finanzas'),
     compras: 1 - 0.03 * h('compras'), flete: 1 - 0.5 * h('logistica'), central: (1 - 0.3 * h('logistica')) * (1 - 0.15 * h('ti')), merma: 1 - 0.35 * h('control'),
   }

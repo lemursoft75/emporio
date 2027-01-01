@@ -64,11 +64,11 @@ export function delegados(g: Estado, c: Caso): Jefe[] {
   const e = empresaDe(g, c); if (!e) return []
   const de = (q: Puesto): Jefe[] => { const j = g.rh.ej[q]; return j && q !== c.pu ? [{ nombre: j.nombre, cargo: R.datosPuesto(q).nombre, hab: j.hab, quien: j }] : [] }
   const suyas = R.areas(e), reg = `reg:${e.ci}` as Puesto
-  if (estrategico(g, c)) return (c.tipo === 'equipo' ? ([...new Set([...suyas.filter(p => p !== 'comercial'), 'operaciones', reg, 'dg'])] as Puesto[]) : (['rh', 'dg'] as Puesto[])).flatMap(p => (p === 'dg' ? de(p) : [...de(`ger:${p}` as Puesto), ...de(p)]))
+  if (estrategico(g, c)) return (c.tipo === 'equipo' ? [...suyas, reg, 'dg' as const] : (['rh', 'dg'] as Puesto[])).flatMap(p => (p === 'dg' ? de(p) : [...de(`ger:${p}` as Puesto), ...de(p)]))
   const jef = (ps: Puesto[]) => [...new Set(ps)].flatMap(p => de(`jef:${p}` as Puesto)), enc = (menos = 0): Jefe[] => R.enEmpresa(g, e).filter(q => q.oficio === 'encargado' && q.id !== c.a && q.id !== c.b && !R.ausente(g, q)).map(q => ({ nombre: q.nombre, cargo: `supervisor de ${e.nombre}`, hab: Math.max(10, q.hab - menos), quien: q }))
-  if (c.tipo === 'cliente') return [...enc(), ...jef(['comercial', reg])]
-  if (c.tipo === 'equipo') return [...jef([...suyas.filter(p => p !== 'comercial'), 'operaciones']), ...enc()]
-  if (c.tipo === 'proveedor') return [...jef(c.sub === 'exhibicion' ? ['comercial', 'compras'] : ['compras']), ...enc()]
+  if (c.tipo === 'cliente') return [...enc(), ...jef(['operaciones', reg])]
+  if (c.tipo === 'equipo') return [...jef(suyas), ...enc()]
+  if (c.tipo === 'proveedor') return [...jef(c.sub === 'exhibicion' ? ['operaciones', 'compras'] : ['compras']), ...enc()]
   if (c.tipo === 'romance') return [...jef(['rh']), ...enc(), ...jef([...suyas, reg])]
   // La insubordinación suele ser contra quien supervisa: la ve mejor alguien de fuera.
   if (c.tipo === 'insubordinacion') return [...jef([...suyas, reg, 'rh']), ...enc(15)]

@@ -21,6 +21,8 @@ import { Consejos, Tablero, type Fallo } from './ui/Asesor'
 import { MODOS, consejos, omitir, tocaConsejo, type Consejo, type Destino, type Modo } from './motor/asesor'
 import { Ciudades, Empresas, Finanzas, Mercado, Objetivos, Plaza, Terreno, Vacantes, VistaEmpresa } from './ui/Paneles'
 import { Falla } from './ui/Falla'
+import { VistoBueno } from './ui/VistoBueno'
+import { propuesta } from './motor/seleccion'
 import { Exportar, Importar } from './ui/Copia'
 import { Reporte } from './ui/Reporte'
 import { avanceClase, Docente, EntrarClase, FinClase } from './ui/Clase'
@@ -127,7 +129,7 @@ function Juego({ g, salir, cerrar, otra }: { g: Estado; salir: () => void; cerra
   const setVista = useCallback((v: Vista | ((v: Vista) => Vista)) => { setFichas([]); ponVista(v) }, []), cierraFicha = () => setFichas(refF.current.slice(0, -1))
   const ficha = (q: Persona) => { altos.current[vivas.length] = hoja.current?.scrollTop ?? 0; setFichas([...vivas, q]) }
   useLayoutEffect(() => { const n = vivas.length, antes = hondo.current; hondo.current = n; if (n !== antes) hoja.current?.scrollTo(0, n > antes ? 0 : altos.current[n] ?? 0) }, [vivas.length])
-  const [cons, setCons] = useState<{ lista: Consejo[]; hechos: Fallo; abierto: boolean } | null>(null), [conf, setConf] = useState(false), [tenso, setTenso] = useState(false), [conteo, setConteo] = useState(() => resultado(g).length > 0), [merma, setMerma] = useState(() => mermaDelMes(g).length > 0), [fiesta, setFiesta] = useState(false), [gusto, setGusto] = useState<GU.Gusto | null>(null), [pesta, setPesta] = useState(0), [hojaF, setHoja] = useState(3), [ini, setIni] = useState<Puesto | undefined>(), [buzon, setBuzon] = useState(0), [salto, setSalto] = useState(0), previo = useRef(0), ultima = useRef(1), [encargo, setEncargo] = useState(!!g.mision && g.dia === 0), termino = g.mision?.fin, acabo = !!(g.fin || g.gano || termino || g.clase?.fin)
+  const [cons, setCons] = useState<{ lista: Consejo[]; hechos: Fallo; abierto: boolean } | null>(null), [conf, setConf] = useState(false), [tenso, setTenso] = useState(false), [conteo, setConteo] = useState(() => resultado(g).length > 0), [merma, setMerma] = useState(() => mermaDelMes(g).length > 0), [fiesta, setFiesta] = useState(false), [visto, setVisto] = useState(() => !!propuesta(g)), [gusto, setGusto] = useState<GU.Gusto | null>(null), [pesta, setPesta] = useState(0), [hojaF, setHoja] = useState(3), [ini, setIni] = useState<Puesto | undefined>(), [buzon, setBuzon] = useState(0), [salto, setSalto] = useState(0), previo = useRef(0), ultima = useRef(1), [encargo, setEncargo] = useState(!!g.mision && g.dia === 0), termino = g.mision?.fin, acabo = !!(g.fin || g.gano || termino || g.clase?.fin)
   // Al terminar una misión se anotan las estrellas y se libera su lugar.
   useEffect(() => { if (!termino) return; guardarAvance(CA.sumar(cargarAvance(), g)); eliminada.current = true; borrar(g) }, [termino, g])
   const aconseja = useCallback(() => { setVel(0); setMsg(null); setCons({ lista: consejos(g), hechos: {}, abierto: true }) }, [g])
@@ -149,6 +151,7 @@ function Juego({ g, salir, cerrar, otra }: { g: Estado; salir: () => void; cerra
       else if (sinPosada(g)) { previo.current = vel; alto(); setMsg(null); setFiesta(true) }
       else if (g.rh.casos.some(c => !c.visto)) { for (const c of g.rh.casos) c.visto = true; previo.current = vel; alto(); setMsg(null); setConf(true) }
       else if (g.rh.alertas.length) { previo.current = vel; alto(); setMsg(null); setTenso(true) }
+      else if (propuesta(g)) { previo.current = vel; alto(); setMsg(null); setVisto(true) }
       else if (tocaConsejo(g)) { previo.current = vel; alto(); aconseja() }
       else if (g.dia % 30 === 15 || g.dia % 30 === 22) { const k = GU.aviso(g); if (k) { GU.visto(g, k); previo.current = vel; alto(); setMsg(null); setGusto(k) } }
       cambio()
@@ -217,6 +220,7 @@ function Juego({ g, salir, cerrar, otra }: { g: Estado; salir: () => void; cerra
     {conteo && !acabo && !quitar && <AvisoInventario g={g} control={() => { delete g.ctl!.ver; setConteo(false); setVino(true); setHoja(2); setPesta(n => n + 1); setVista('finanzas') }} seguir={() => { delete g.ctl!.ver; setConteo(false); setVel(previo.current); previo.current = 0; cambio() }} />}
     {/* El consejo cae el mismo día: sale al cerrar la merma. */}
     {merma && !conteo && !acabo && !quitar && <AvisoMerma g={g} control={() => { delete g.ctl!.verMerma; setMerma(false); setVino(true); setHoja(2); setPesta(n => n + 1); setVista('finanzas'); previo.current = 0; if (tocaConsejo(g)) setCons({ lista: consejos(g), hechos: {}, abierto: false }) }} seguir={() => { delete g.ctl!.verMerma; setMerma(false); if (tocaConsejo(g)) aconseja(); else { setVel(previo.current); previo.current = 0 } cambio() }} />}
+    {visto && !conteo && !merma && !acabo && !quitar && <VistoBueno g={g} cambio={cambio} seguir={() => { setVisto(false); if (tocaConsejo(g)) aconseja(); else { setVel(previo.current); previo.current = 0 } cambio() }} />}
     {fiesta && !acabo && !quitar && <AvisoPosada g={g} cambio={cambio} seguir={() => { setFiesta(false); setVel(previo.current); previo.current = 0; cambio() }} />}
     {gusto && !acabo && !quitar && <AvisoGusto g={g} k={gusto} cambio={cambio} invertir={() => { setGusto(null); setVino(true); setHoja(3); setPesta(n => n + 1); setVista('finanzas') }} seguir={() => { setGusto(null); setVel(previo.current); previo.current = 0; cambio() }} />}
     {copia && <Exportar g={g} cerrar={() => setCopia(false)} />}

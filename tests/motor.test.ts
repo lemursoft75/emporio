@@ -17,6 +17,7 @@ import { describe, expect, it } from 'vitest'
 import * as M from '../src/motor/motor'
 import * as AM from '../src/motor/amor'
 import * as AS from '../src/motor/ascensos'
+import * as SE from '../src/motor/seleccion'
 import { Ficha } from '../src/ui/Equipo'
 import * as CP from '../src/motor/cambios'
 import * as R from '../src/motor/rh'
@@ -1136,6 +1137,17 @@ describe('relaciones del dueño', () => {
     g.rh.abiertos.push('finanzas'); g.rh.creados.push('ger:finanzas', 'jef:finanzas'); g.rh.ej['ger:finanzas'] = jefe('Ger'); const a = R.contratarAux(g, 'ger:finanzas')!, x = R.auxDe(g, 'ger:finanzas')[0], n = R.plantillaTotal(g), s = x.sueldo; expect(a).toBeTruthy(); x.dueno = 'no'; expect(R.ascensoDe(g, x)).toBe('jef:finanzas')
     const e = R.promover(g, x)!; expect(g.rh.ej['jef:finanzas']).toBe(e); expect(e).toMatchObject({ nombre: x.nombre, dueno: 'no', desde: x.desde }); expect(e.sueldo).toBeGreaterThanOrEqual(s); expect(R.auxDe(g, 'ger:finanzas')).toHaveLength(0); expect(R.plantillaTotal(g)).toBe(n)
     const ger = g.rh.ej['ger:finanzas']!; expect(R.ascensoDe(g, ger)).toBe('finanzas'); R.promover(g, ger); expect(g.rh.ej.finanzas).toBe(ger); expect(g.rh.ej['ger:finanzas']).toBeUndefined(); expect(R.ascensoDe(g, e)).toBe('ger:finanzas'); arreglar(g); for (let d = 0; d < 60; d++) M.dia(g); expect(o.id).toBe(901)
+  })
+  it('Recursos Humanos cubre vacantes y pide visto bueno para gerencias y direcciones', () => {
+    const { g } = base(0), e = g.emp.find(x => x.co === 0 && x.tipo === 'tienda')!, pasa = (n: number) => { for (let i = 0; i < n; i++) { g.co[0].caja = Math.max(g.co[0].caja, 5e6); M.dia(g) } }; g.rh.reponer = false; e.pot = 40000
+    g.rh.gente = g.rh.gente.filter(q => q.emp !== e.id); g.rh.dueno = -1; g.dia = Math.floor(g.dia / 5) * 5; const k0 = g.rh.gente.length; SE.dia(g); expect(g.rh.gente).toHaveLength(k0)
+    g.rh.creados.push('jef:rh', 'jef:operaciones', 'ger:operaciones'); g.rh.ej['jef:rh'] = jefe('Erre'); g.co[0].caja = 0; SE.dia(g); expect(g.rh.gente).toHaveLength(k0)
+    g.co[0].caja = 5e6; SE.dia(g); expect(R.enEmpresa(g, e).length).toBeGreaterThanOrEqual(R.necesita(g, e)); expect(R.conMando(g, e)).toBe(true); expect(R.incompleta(g, e)).toBe(false)
+    for (const q of g.rh.gente) q.hab = 30; pasa(16); expect(g.rh.ej['jef:operaciones']).toBeTruthy(); expect(g.rh.ej['ger:operaciones']).toBeTruthy(); expect(g.rh.propone ?? []).toHaveLength(0)
+    delete g.rh.ej['ger:operaciones']; g.rh.ej['jef:operaciones']!.hab = 70; const j = g.rh.ej['jef:operaciones']!; pasa(20); expect(g.rh.ej['ger:operaciones']).toBeUndefined(); expect(SE.propuesta(g)).toBe('ger:operaciones')
+    const o = SE.prospectos(g, 'ger:operaciones')[0]; expect(o.q).toBe(j); SE.aprobar(g, 'ger:operaciones', o); expect(g.rh.ej['ger:operaciones']!.nombre).toBe(j.nombre); expect(SE.propuesta(g)).toBeUndefined(); for (const q of g.rh.gente) q.hab = 30; pasa(20); expect(g.rh.ej['jef:operaciones']).toBeTruthy()
+    if (!g.rh.abiertos.includes('operaciones')) g.rh.abiertos.push('operaciones'); g.rh.ej['ger:operaciones']!.hab = 75; pasa(30); expect(g.rh.ej.operaciones).toBeUndefined(); expect(SE.propuesta(g)).toBe('operaciones'); SE.dejar(g, 'operaciones'); pasa(40); expect(SE.propuesta(g)).not.toBe('operaciones'); expect(g.rh.ej.operaciones).toBeUndefined()
+    g.rh.aMano = true; g.rh.gente = g.rh.gente.filter(q => q.emp !== e.id); g.dia = Math.floor(g.dia / 5) * 5; SE.dia(g); expect(R.enEmpresa(g, e)).toHaveLength(0)
   })
   it('con cinco empleados la tienda lleva jefe de sucursal además de supervisor', () => {
     const { g } = base(0), e = g.emp.find(x => x.co === 0 && x.tipo === 'tienda')!; g.rh.dueno = -1; g.co[0].caja = 2e6; while (R.enEmpresa(g, e).length < 4) R.contratarVarios(g, e, 1)

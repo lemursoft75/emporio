@@ -2,6 +2,7 @@ import * as GU from '../motor/gustos'
 import { Fragment, useEffect, useRef, useState } from 'react'
 import * as AM from '../motor/amor'
 import * as AS from '../motor/ascensos'
+import * as SE from '../motor/seleccion'
 import * as CP from '../motor/cambios'
 import * as COR from '../motor/corporativo'
 import { CARGA, esPlanta, nombreOficio } from '../motor/datos'
@@ -175,6 +176,8 @@ function DePersonal({ g, q, cambio, aviso }: Pick<Ctx, 'g' | 'cambio' | 'aviso'>
     {ask ? <><p>Despedir a {q.nombre} cuesta {plata(R.costoDespido(g, q))} y baja el clima laboral.{R.conCausa(g, q) && ' Tiene tres actas: no hay indemnización.'}</p><div className="fila"><button className="peligro" onClick={() => { R.despedirEmpleado(g, q); cambio(); aviso(`${q.nombre} ya no trabaja aquí.`) }}>Sí, despedir</button><button onClick={() => setAsk(false)}>Cancelar</button></div></>
       : <div className="fila"><button onClick={() => { E.aumento(g, q, 0.05); cambio() }}>Subir sueldo 5 %</button>{e && R.cabeJefe(g, e) && <button onClick={() => { if (R.nombrarJefe(g, q)) { cambio(); aviso(`${q.nombre} ya es jefe de sucursal de ${e.nombre}.`) } }}>Ascender a jefe de sucursal</button>}{e && !R.manda(q) && R.supervisable(e) && <button onClick={() => { R.ascender(g, q); cambio(); aviso(`${q.nombre} ya supervisa ${e.nombre}.`) }}>Ascender a supervisor</button>}<button onClick={() => setAsk(true)}>Despedir</button></div>}</section>
 }
+/** Con alguien en Recursos Humanos, las vacantes se cubren solas; aquí se puede apagar. */
+export const DeRH = ({ g, cambio }: Pick<Ctx, 'g' | 'cambio'>) => (R.cubierto(g, 'rh') ? <div><label className="op"><input id="cubre-rh" type="checkbox" checked={!g.rh.aMano} onChange={ev => { g.rh.aMano = !ev.target.checked; cambio() }} /> Recursos Humanos cubre las vacantes</label><p className="nota">{g.rh.aMano ? 'Las cubres tú, una por una.' : !SE.alcanza(g) ? 'Por ahora está detenido: en caja debe quedar al menos media nómina mensual.' : `${SE.quien(g)} contrata personal, auxiliares, supervisores, jefaturas y gerencias. Las direcciones las decides tú, y te pide visto bueno para ascender a alguien a gerencia o dirección.`}</p></div> : null)
 function Nomina({ g, cambio, aviso, abrir, ficha }: Ctx) {
   const r = g.rh, [f, setF] = useState(0)
   const es = g.emp.filter(e => e.co === 0), bruto = r.gente.reduce((a, p) => a + p.sueldo, 0), lista = r.gente.filter(p => !f || p.emp === f), para = es.find(e => R.aspirantes(g, e).length) ?? es.find(e => R.enEmpresa(g, e).length < R.necesita(g, e)) ?? es[0]
@@ -182,7 +185,7 @@ function Nomina({ g, cambio, aviso, abrir, ficha }: Ctx) {
   const mandos = !f || COR.oficina(g)?.id === f, yo = !f || r.dueno === f, nadie = !lista.length && !mandos && !yo
   return <>
     <dl><dt>Sueldos del personal</dt><dd>{plata(bruto)}</dd><dt>Prestaciones, 25 %</dt><dd>{plata(bruto * CARGA)}</dd><dt>Dirección{R.auxTotal(g) > 0 && ' y auxiliares'}</dt><dd>{plata(R.nominaDireccion(g))}</dd><dt>Renuncias y despidos en 12 meses</dt><dd>{r.bajas.filter(b => b.dia > g.dia - 360).length}{r.gente.length > 0 && ` (${pct(R.rotacion(g))})`}</dd></dl>
-    <label className="op"><input id="reponer" type="checkbox" checked={r.reponer} onChange={ev => { r.reponer = ev.target.checked; cambio() }} /> Cubrir renuncias automáticamente ({plata(R.costoVacante(g) + R.costoAlta(g))} cada una)</label>
+    {R.cubierto(g, 'rh') ? <DeRH g={g} cambio={cambio} /> : <label className="op"><input id="reponer" type="checkbox" checked={r.reponer} onChange={ev => { r.reponer = ev.target.checked; cambio() }} /> Cubrir renuncias automáticamente ({plata(R.costoVacante(g) + R.costoAlta(g))} cada una)</label>}
     {es.length > 1 && <><label className="et" htmlFor="filtro">Ver</label><select id="filtro" className="campo borde" value={f} onChange={ev => setF(+ev.target.value)}><option value={0}>Todas las empresas</option>{es.map(e => <option key={e.id} value={e.id}>{e.nombre}</option>)}</select></>}
     <h3>Registro de nómina</h3>{(lista.length > 0 || mandos) && R.plantillaTotal(g) > 0 && <p className="nota">Toca a una persona para ver toda su ficha.</p>}
     {nadie && <p>Nadie trabaja aquí todavía.</p>}
@@ -225,6 +228,7 @@ function Direccion({ g, cambio, aviso, ficha, p, ver, quitar, sola }: Ctx & { p:
   if (!e) return <section className="editor"><h3>{d.nombre}: elige a quién contratar</h3><p>{d.texto} {R.nivel(p) || p === 'dg' ? '' : R.cubierto(g, p) ? 'Por ahora la cubre alguien de menor nivel.' : p.startsWith('reg:') ? 'Mientras siga vacante, ahí vendes 12 % menos.' : R.pendientes(g).includes(p) ? 'Mientras siga vacante, gastas 3 % más y el clima empeora.' : 'Es opcional: dejarla vacante no te cuesta nada.'}</p>
     <Ascensos key={`as${p}`} g={g} p={p} cambio={cambio} aviso={aviso} />{AS.paraPuesto(g, p).length > 0 && <h4>Contratar a alguien de fuera</h4>}
     <div className="cands">{(r.cand[p] ?? []).map((q, i) => <Aspira key={`${q.hab}-${q.pide}-${i}`} id={`cand-${i}`} g={g} q={q} dir cambio={cambio} contratar={() => { if (R.contratar(g, p, i)) { cambio(); aviso(`${q.nombre} se une a tu equipo.`) } }} />)}</div>
+    {R.nivel(p) > 0 && R.cubreRH(g) && <p className="nota">{SE.quien(g)}, de Recursos Humanos, la cubrirá en unos días. Si no la necesitas, elimina el puesto.</p>}
     <button disabled={caja < R.costoBusqueda(g)} onClick={() => { R.otrosCandidatos(g, p); cambio() }}>Buscar otros candidatos por {corta(R.costoBusqueda(g))}</button>{R.nivel(p) > 0 && !R.auxDe(g, p).length && <button onClick={quitar}>Eliminar este puesto</button>}<Auxiliares g={g} p={p} cambio={cambio} aviso={aviso} ficha={ficha} /><Apoyos g={g} p={p} ver={ver} /></section>
   const m = R.sueldoMercado(g, p, e.hab)
   const estres = <PanelEstres g={g} q={p} cambio={cambio} aviso={aviso} ver={ver} />

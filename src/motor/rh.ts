@@ -53,6 +53,7 @@ export interface Equipo {
   gente: Empleado[]; bajas: Baja[]; aspira: Aspirante[] | null; sig: number
   /** registro de las relaciones del dueño */ lazos?: Lazo[]
   /** tienda que atiende el dueño */ dueno: number
+  /** el dueño prefiere cubrir las vacantes, aunque haya Recursos Humanos */ aMano?: boolean; /** ascensos que esperan visto bueno */ propone?: Puesto[]; /** día de la última propuesta */ propuso?: number; /** puestos que el dueño dejó vacantes, y cuándo */ niega?: Partial<Record<Puesto, number>>; /** desde cuándo está libre cada mando */ libres?: Partial<Record<Puesto, number>>
   /** cubrir renuncias sin preguntar */ reponer: boolean
   /** conflictos que esperan al dueño */ casos: Caso[]; resueltos: Resuelto[]; numCaso: number; ultimoCaso: number; /** último día difícil */ racha: number
   /** versión anterior: una sola relación del dueño */ amor?: { id: number; desde: number }
@@ -88,6 +89,10 @@ export const apoyos = (p: Puesto): Puesto[] => (base(p) === 'dg' ? [] : definido
 export const debajo = (p: Puesto): Puesto[] => [...(nivel(p) ? [] : apoyos(p)), ...(p === 'control' || p === 'ger:control' ? ['ger:auditoria' as const] : p === 'finanzas' || p === 'ger:finanzas' ? ['ger:mantenimiento' as const] : [])]
 /** Hay alguien, del nivel que sea, a cargo del departamento. */
 export const cubierto = (g: Estado, p: Puesto) => !!g.rh.ej[base(p)] || apoyos(p).some(q => g.rh.ej[q])
+/** Recursos Humanos cubre las vacantes. */
+export const cubreRH = (g: Estado) => !g.rh.aMano && cubierto(g, 'rh')
+/** Las renuncias se reponen sin preguntar. */
+export const repone = (g: Estado) => g.rh.reponer || cubreRH(g)
 const plaza = (p: Puesto) => (base(p).startsWith('reg:') ? ciudadId(base(p).slice(4)) : null)
 export const datosPuesto = (p: Puesto): DatosPuesto => {
   if (p === 'dg') return { id: p, nombre: 'Dirección General', corto: 'General', desde: 0, base: 26000, texto: 'Lleva la estrategia contigo: se le pueden delegar demandas e inversiones, y te quita dos tercios de la carga. Lo operativo es de supervisores y jefaturas.' }
@@ -286,6 +291,8 @@ export function contratarAspirante(g: Estado, e: Empresa, i: number) {
   if (a.ofi && !huecos(g, e).includes(a.ofi)) g.rh.aspira = g.rh.aspira!.filter(x => x.en !== e.id || x.ofi !== a.ofi)
   return true
 }
+/** Recursos Humanos entrevista a tres y se queda con la persona más hábil. */
+export function reclutar(g: Estado, e: Empresa) { const o = entraDe(g, e), l = [0, 1, 2].map(() => aspirante(g, o, e.ci, dado)).sort((a, b) => b.hab - a.hab); gasto(g, costoVacante(g)); alta(g, e, l[0]); altas(g, 1) }
 /** Contrata a varias personas sin entrevistar. `solo`: lo hizo la reposición automática. */
 export function contratarVarios(g: Estado, e: Empresa, n: number, solo = false) {
   let k = 0; const c = costoVacante(g) + costoAlta(g)
@@ -516,7 +523,7 @@ export function cierre(g: Estado, inflacion: number) {
     // Tres de cada diez renuncias son sin avisar y ocurren cualquier día del mes.
     if (dado(g) < 0.3) { q.seVa = g.dia + 1 + Math.floor(dado(g) * 28); continue }
     const e = g.emp.find(f => f.id === q.emp)!, pago = finiquito(g, q); salir(g, q, 'renuncia')
-    const nuevo = r.reponer && enEmpresa(g, e).length < necesita(g, e) && contratarVarios(g, e, 1, true) === 1
+    const nuevo = repone(g) && enEmpresa(g, e).length < necesita(g, e) && contratarVarios(g, e, 1, true) === 1
     if (nuevo && q.oficio === 'jefe') ponerJefe(g, e)
     else if (nuevo && q.oficio === 'encargado') ascender(g, enEmpresa(g, e).sort((a, b) => b.hab - a.hab)[0])
     avisar(g, `${q.nombre} renunció en ${e.nombre}. Finiquito: ${Math.round(pago).toLocaleString('es-MX')} pesos.${nuevo ? ' Ya contrataste reemplazo.' : ''}`, 'mal')
@@ -524,7 +531,7 @@ export function cierre(g: Estado, inflacion: number) {
   for (const p of Object.keys(r.aux ?? {}) as Puesto[]) for (const q of auxDe(g, p)) {
     q.sueldo *= inflacion; q.hab = Math.min(90, q.hab + 0.35 * efecto(perfil(g, q).educacion).ritmo); if (dado(g) >= riesgo(g, q) || q.seVa) continue
     if (dado(g) < 0.3) { q.seVa = g.dia + 1 + Math.floor(dado(g) * 28); continue }
-    const pago = finiquito(g, q); salir(g, q, 'renuncia'); const n = r.reponer ? contratarAux(g, p) : null
+    const pago = finiquito(g, q); salir(g, q, 'renuncia'); const n = repone(g) ? contratarAux(g, p) : null
     avisar(g, `${q.nombre}, auxiliar de la ${datosPuesto(p).nombre}, renunció. Finiquito: ${Math.round(pago).toLocaleString('es-MX')} pesos.${n ? ` ${n.nombre} toma su lugar.` : ''}`, 'mal')
   }
   r.clima += (climaMeta(g) - r.clima) * 0.25

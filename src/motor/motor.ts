@@ -11,6 +11,7 @@ import * as RAN from './rangos'
 import * as CLA from './clase'
 import * as SOC from './socios'
 import * as COR from './corporativo'
+import * as SEL from './seleccion'
 import * as BOL from './bolsa'
 import * as CTL from './control'
 import * as POS from './posada'
@@ -767,7 +768,7 @@ export function dia(g: Estado) {
   for (const e of g.emp) for (const u of e.u) if (u) u.sal = u.sal * 0.8 + u.hoy * 0.2
   if (g.dia % 10 === 0) enTodas(g, () => gerentes(g))
   enTodas(g, () => { g.ev = g.ev.filter(e => e.fin > g.dia) })
-  CTL.dia(g); POS.dia(g); COR.dia(g)
+  CTL.dia(g); POS.dia(g); COR.dia(g); SEL.dia(g)
   if (g.dia % 30 === 0) { cierreMes(g); GUS.cerrarMes(g) }
   if (g.logo?.impulso && g.dia === g.logo.dia + D.CAMBIO_LOGO.dias) avisar(g, 'La gente ya reconoce tu logo nuevo y le gusta: durante un año tus tiendas atraen más clientes.', 'bien')
   misiones(g); RAN.revisar(g)

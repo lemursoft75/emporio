@@ -262,12 +262,12 @@ function nuevo(g: Estado, x: Omit<Caso, 'id' | 'dia'>) {
   if (externo(c)) I.golpe(g, empresaDe(g, c)!, c)
   for (const id of [c.a, c.b]) { const q = persona(g, id); if (q) q.inc = (q.inc ?? 0) + 1 }
   if (jefe) {
-    if (g.rh.delega || jefe.quien.solo || (c.tipo === 'abandono' && g.rh.reponer) || g.rh.casos.length || g.dia - g.rh.ultimoCaso < RESPIRO) return solo(g, c, jefe)
+    if (g.rh.delega || jefe.quien.solo || (c.tipo === 'abandono' && R.repone(g)) || g.rh.casos.length || g.dia - g.rh.ultimoCaso < RESPIRO) return solo(g, c, jefe)
     c.libre = true; g.rh.ultimoCaso = g.dia; g.rh.casos.push(c); return
   }
   sumar(g.rh.dir, PESO[c.tipo])
   g.rh.ultimoCaso = g.dia
-  if (c.tipo === 'abandono' && g.rh.reponer) { const e = empresaDe(g, c)!, t = falta(g, e) ? decidir(g, c, 'reemplazar') : decidir(g, c, 'dejar'); if (t) { avisar(g, `${c.nombre} dejó ${e.nombre} sin avisar. ${t}`, 'mal'); return } }
+  if (c.tipo === 'abandono' && R.repone(g)) { const e = empresaDe(g, c)!, t = falta(g, e) ? decidir(g, c, 'reemplazar') : decidir(g, c, 'dejar'); if (t) { avisar(g, `${c.nombre} dejó ${e.nombre} sin avisar. ${t}`, 'mal'); return } }
   g.rh.casos.push(c)
 }
 export function dia(g: Estado) {

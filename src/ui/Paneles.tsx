@@ -1,3 +1,4 @@
+import { DeRH } from './Equipo'
 import { Invertir } from './Invertir'
 import { Analisis, Que } from './Estudio'
 import * as ES from '../motor/estudio'
@@ -144,6 +145,7 @@ export function Vacantes({ puesto, ...c }: Ctx & { /** lleva al puesto de direcc
   const { g } = c, { negocios, puestos } = dondeFalta(g), [ve, setVe] = useState<number | null>(negocios[0]?.e.id ?? null), total = negocios.reduce((a, x) => a + x.n, 0) + puestos.length
   const abre = negocios.some(x => x.e.id === ve) ? ve : null
   return <><h2>Vacantes</h2>{!total ? <p>Tu plantilla está completa: no falta nadie.</p> : <p>{total === 1 ? 'Te falta 1 persona' : `Te faltan ${total} personas`}. Con lugares vacíos vendes y produces menos.</p>}
+    <DeRH g={g} cambio={c.cambio} />
     {negocios.length > 0 && <h3>En tus negocios</h3>}
     {negocios.map(({ e, n }) => { const h = [...new Set(e.tipo === 'oficina' ? RH.huecos(g, e) : [])], hay = RH.aspirantes(g, e).length
       return <section className="editor plazas" key={e.id}><button className="abre" aria-expanded={abre === e.id} onClick={() => setVe(abre === e.id ? null : e.id)}><span><b>{e.nombre}</b><small className="bloque">{donde(g, e) && `${donde(g, e)}. `}Tiene {RH.enEmpresa(g, e).length} de {RH.necesita(g, e)}{hay > 0 && `. ${hay} ${hay === 1 ? 'candidato espera' : 'candidatos esperan'}`}</small></span><b className="mal">{n === 1 ? 'Falta 1' : `Faltan ${n}`}</b></button>

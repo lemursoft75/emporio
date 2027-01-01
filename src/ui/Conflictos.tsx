@@ -5,6 +5,7 @@ import * as M from '../motor/motor'
 import type { Estado } from '../motor/motor'
 import * as R from '../motor/rh'
 import { Glifo } from './iconos'
+import { PlanesHechos } from './PlanDireccion'
 import { pct } from './util'
 
 const VECES = (p: number) => `Funciona ${Math.round(p * 10)} de cada 10 veces.`
@@ -58,6 +59,7 @@ export function Conflictos({ g, cambio, aviso, ficha }: { g: Estado; cambio: () 
     {!r.delega && confia.length > 0 && <div className="lista">{confia.map(x => <div className="reg" key={x.nombre}><span className="g1">{x.nombre}<small className="bloque">Resuelve sin preguntarte</small></span><button onClick={() => { delete x.solo; cambio() }}>Volver a preguntarme</button></div>)}</div>}
     <dl>{areas.map(([n, l]) => <Fragment key={n}><dt>{n}</dt><dd>{!mias.length ? 'Sin empresas' : !l.length ? 'Lo puedes delegar' : l.length === mias.length ? 'Tú' : `Tú, en ${l.length} de ${mias.length}`}</dd></Fragment>)}</dl>
     {areas.some(a => a[1].length) && <p>Para delegar, asciende a un supervisor en Nómina o crea una jefatura en Organigrama.</p>}
+    <PlanesHechos g={g} />
     {r.resueltos.length > 0 && <><h3>Historial</h3><ul className="not">{r.resueltos.slice(0, 15).map((x, i) => <li key={i}><small>{M.fecha(x.dia)}, {(x.tit ?? C.TITULO[x.tipo]).toLowerCase()}</small>{x.txt}<small>Lo atendió {x.quien}</small></li>)}</ul></>}
   </>
 }

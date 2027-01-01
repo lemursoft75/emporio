@@ -17,6 +17,7 @@ import { describe, expect, it } from 'vitest'
 import * as M from '../src/motor/motor'
 import * as AM from '../src/motor/amor'
 import * as AS from '../src/motor/ascensos'
+import * as PL from '../src/motor/planes'
 import * as SE from '../src/motor/seleccion'
 import { Ficha } from '../src/ui/Equipo'
 import * as CP from '../src/motor/cambios'
@@ -1146,6 +1147,27 @@ describe('relaciones del dueño', () => {
     const corre = (hab: number) => { let casos = 0, avisos = 0, mal = 0; for (let k = 0; k < 40; k++) { s.hab = hab; s.estres = 10; g.dia += 30; g.rh.casos = []; g.avisos = []; delete g.rh.ultimoFallo; const n = g.rh.resueltos.length; C.dificil(g, e); casos += g.rh.casos.filter(x => !C.estrategico(g, x)).length; avisos += g.avisos.filter(a => a.txt.includes('no pudo resolver')).length; mal += g.rh.resueltos.slice(0, g.rh.resueltos.length - n).filter(x => !x.ok).length ? 1 : 0; g.rh.resueltos = [] } return { casos, avisos, mal } }
     for (const hab of [20, 90]) { const x = corre(hab); expect(x.casos).toBe(0); expect(x.avisos).toBeLessThanOrEqual(x.mal); expect(x.mal - x.avisos).toBeLessThanOrEqual(2) }
     g.rh.creados.push('jef:operaciones'); expect(AS.subir(g, s, 'jef:operaciones')!.solo).toBe(true)
+  })
+  it('cada director presenta su plan si el problema es de toda la compañía, y solo se aplica lo autorizado', () => {
+    const DIR = { finanzas: 'finanzas', clima: 'rh', ventas: 'operaciones', merma: 'control', margen: 'compras', produccion: 'produccion' } as Record<PL.Problema, R.Puesto>
+    const con = () => { const g = M.nuevaPartida('merida', 'X', 9); g.co[0].caja += 2e7; g.co[0].capital += 2e7; for (let i = 0; i < 4; i++) abrir(g, 'tienda', ['pan', 'granos', 'botanas']); abrir(g, 'taller', ['pan']); correr(g, 30); g.rh.clima = 70
+      const mes = (mes: number): M.Mes => ({ mes, l: { ...M.libro0(), ventas: 5e5, costo: 3.5e5, nomina: 6e4, renta: 2e4, operacion: 2e4 }, neta: 5e4, caja: 1e6, inv: 1e5, fijo: 1e6, deuda: 0, patrimonio: 2e6, dCaja: 0, dInv: 0, capex: 0, dDeuda: 0, dSocio: 0, merma: 1000 }); g.dia = 18 * 30 + 1; g.co[0].hist = Array.from({ length: 18 }, (_, i) => mes(i)); g.rh.ej = {}; return g }
+    const rompe: Record<PL.Problema, (g: M.Estado) => void> = { finanzas: g => { for (const h of g.co[0].hist.slice(-12)) h.neta = -9e4; g.co[0].caja = 3e4; g.rh.dir.ahorro = 2e5 }, clima: g => { g.rh.clima = 30 }, ventas: g => { for (const h of g.co[0].hist.slice(-3)) { h.l.ventas *= 0.7; h.l.costo *= 0.7 } }, merma: g => { for (const h of g.co[0].hist.slice(-3)) h.merma = 6e4 }, margen: g => { for (const h of g.co[0].hist.slice(-3)) h.l.costo *= 1.1 }, produccion: () => {} }
+    const sano = con(); for (const p of Object.values(DIR)) sano.rh.ej[p] = jefe(p); for (const pr of Object.keys(DIR) as PL.Problema[]) if (pr !== 'produccion') expect(PL.hay(sano, pr), pr).toBe(false)
+    for (const pr of Object.keys(DIR) as PL.Problema[]) { if (pr === 'produccion') continue
+      const g = con(); rompe[pr](g); expect(PL.hay(g, pr), pr).toBe(true); g.dia = 18 * 30 + 6; PL.dia(g); expect(g.planes?.pend, 'sin director nadie lo presenta').toBeUndefined()
+      g.rh.ej[DIR[pr]] = jefe('Ana Ku'); PL.dia(g); expect(g.planes!.pend).toBe(pr); const p = PL.pendiente(g)!; expect(p.quien).toBe('Ana Ku'); expect(JSON.stringify(p)).not.toMatch(/NaN|undefined|Infinity/); expect(p.datos.length).toBeGreaterThan(1); expect(p.causa).toBeTruthy(); expect(p.medidas.some(m => m.va)).toBe(true)
+      // Ver el plan no cambia nada; posponerlo tampoco, y no insiste hasta que toca.
+      const h = JSON.parse(JSON.stringify(g)) as M.Estado, caja = h.co[0].caja; PL.posponer(h, pr, false); expect(h.co[0].caja).toBe(caja); expect(PL.pendiente(h)).toBeNull(); PL.dia(h); expect(h.planes!.pend).toBeUndefined(); h.dia += 30; if (pr !== 'margen' && pr !== 'ventas') { PL.dia(h); expect(h.planes!.pend).toBe(pr) }
+      // Solo lo marcado, al costo anunciado.
+      const m = p.medidas.find(x => x.va)!, antes = g.co[0].caja, r = PL.autorizar(g, p, [m.id]); expect(r.hecho).toHaveLength(1); expect(r.no).toHaveLength(0); expect(antes - g.co[0].caja).toBeCloseTo(m.costo - (m.entra ?? 0), -3); expect(g.planes!.pend).toBeUndefined(); expect(g.planes!.hechos![0]).toMatchObject({ pr, quien: 'Ana Ku', medidas: [m.nombre] })
+      g.avisos = []; g.dia += PL.SEGUIR; PL.dia(g); expect(g.planes!.hechos![0].fin).toBeTruthy(); expect(g.avisos.some(a => a.txt.startsWith('Ana Ku reporta su plan'))).toBe(true) }
+    // La Dirección General suple a quien falta, y el recorte a tu sueldo termina solo.
+    const g = con(); rompe.finanzas(g); g.rh.ej.dg = jefe('Gral'); g.rh.dir.auto = true; g.rh.dir.energia = 90; const de = R.sueldoDirector(g); g.planes = { pend: 'finanzas' }; const p = PL.pendiente(g)!; expect(p.quien).toBe('Gral'); PL.autorizar(g, p, ['sueldo']); expect(R.sueldoDirector(g)).toBeLessThan(de); g.dia += PL.SEGUIR; PL.dia(g); expect(g.rh.dir.auto).toBe(true); expect(g.planes!.sueldo).toBeUndefined()
+    // Producción se mide con el OEE real de las plantas.
+    const f = con(); f.co[0].hist = []; f.dia = 0; const t = f.emp.find(e => e.tipo === 'taller')!; for (const x of R.enEmpresa(f, t).slice(1)) R.despedirEmpleado(f, x); f.rh.reponer = false; for (let i = 0; i < 400; i++) { M.dia(f); f.rh.casos = []; t.mal = [] } f.rh.ej.produccion = jefe('Ing. Ku'); const w = PL.armar(f, 'produccion'); expect(PL.hay(f, 'produccion')).toBe(!!w); expect(w!.medidas.length).toBeGreaterThan(0); expect(JSON.stringify(w)).not.toMatch(/NaN|undefined|Infinity/); expect(PL.autorizar(f, w!, w!.medidas.filter(m => m.va).map(m => m.id)).hecho.length).toBeGreaterThan(0)
+    // Lo que no alcanza a pagarse no se aplica.
+    const q = con(); rompe.clima(q); q.rh.ej.rh = jefe('Ana Ku'); q.planes = { pend: 'clima' }; const z = PL.pendiente(q)!; q.co[0].caja = 10; expect(PL.autorizar(q, z, ['capacitacion']).no).toHaveLength(1); expect(q.co[0].caja).toBe(10)
   })
   it('en el corporativo resuelve a quien le reportan, y el dueño solo ve pleitos entre direcciones', () => {
     const { g } = base(3); g.co[0].caja += 1e8; g.co[0].capital += 1e8; const pon = (...l: R.Puesto[]) => { g.rh.ej = {}; for (const p of l) { g.rh.ej[p] = jefe(p); if (!g.rh.creados.includes(p)) g.rh.creados.push(p) } }

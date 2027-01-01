@@ -246,3 +246,9 @@ ul.conteo{list-style:none;padding:0;margin:12px 0}ul.conteo li{border-top:1px so
 .consejos:focus{outline:none}
 .cuando{border-top:1px solid var(--raya);margin:12px 0;padding-top:10px}.cuando .nota{margin:4px 0 0}
 .vino{position:sticky;top:-20px;z-index:2;margin:-20px -4px 0;padding:20px 60px 10px 4px;background:linear-gradient(var(--papel) 85%,transparent)}.vino button{width:100%;display:flex;align-items:center;justify-content:center;gap:8px}.vino svg path{fill:currentColor}#candidatos{scroll-margin-top:64px}
+
+.medidas{display:grid;gap:8px;margin:10px 0}
+.medidas label{display:flex;gap:12px;align-items:flex-start;padding:12px 14px;border:1px solid var(--raya);border-radius:12px;cursor:pointer}
+.medidas label>span{flex:1;min-width:0}.medidas small{display:block;margin-top:2px}.medidas .pesos{font-weight:700}
+.medidas input{flex:none;width:22px;height:22px;margin:0}
+.plan>.todo{margin-top:8px}.medidas input{accent-color:var(--rosa)}

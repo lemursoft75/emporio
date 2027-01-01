@@ -11,6 +11,7 @@ import * as RAN from './rangos'
 import * as CLA from './clase'
 import * as SOC from './socios'
 import * as COR from './corporativo'
+import * as PLA from './planes'
 import * as SEL from './seleccion'
 import * as BOL from './bolsa'
 import * as CTL from './control'
@@ -78,7 +79,7 @@ export interface Estado {
   logo: Logo | null
   /** cada cuánto recibe consejos */ modo: Modo
   /** consejos omitidos y el día en que se omitieron */ omitidos: Record<string, number>
-  /** decisión de fin de año */ posada?: POS.Posada; /** reinversiones hechas */ reinv?: Partial<Record<Mejora, Hecha>>
+  /** decisión de fin de año */ posada?: POS.Posada; /** planes que presentan los directores */ planes?: PLA.Planes; /** reinversiones hechas */ reinv?: Partial<Record<Mejora, Hecha>>
   /** reglas de contraloría */ ctl?: CTL.Contraloria; /** merma del mes en curso, en pesos */ merma: number; /** piezas malas del mes en curso, al costo */ desecho?: number
   fin: null | 'quiebra'; gano: boolean
   /** rango más alto del juego libre */ rango?: number
@@ -768,7 +769,7 @@ export function dia(g: Estado) {
   for (const e of g.emp) for (const u of e.u) if (u) u.sal = u.sal * 0.8 + u.hoy * 0.2
   if (g.dia % 10 === 0) enTodas(g, () => gerentes(g))
   enTodas(g, () => { g.ev = g.ev.filter(e => e.fin > g.dia) })
-  CTL.dia(g); POS.dia(g); COR.dia(g); SEL.dia(g)
+  CTL.dia(g); POS.dia(g); COR.dia(g); SEL.dia(g); PLA.dia(g)
   if (g.dia % 30 === 0) { cierreMes(g); GUS.cerrarMes(g) }
   if (g.logo?.impulso && g.dia === g.logo.dia + D.CAMBIO_LOGO.dias) avisar(g, 'La gente ya reconoce tu logo nuevo y le gusta: durante un año tus tiendas atraen más clientes.', 'bien')
   misiones(g); RAN.revisar(g)

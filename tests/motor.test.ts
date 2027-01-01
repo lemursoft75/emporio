@@ -476,6 +476,11 @@ describe('contraloría: inventarios, mermas y arqueos', () => {
     for (let i = 0; i < 200; i++) { M.dia(g); g.rh.casos = []; const l = CT.mermaDelMes(g); expect(l.length > 0).toBe(g.dia % 30 === 0); if (l.length) { n++; expect(l[0].a.dif).toBeGreaterThan(0); delete g.ctl!.verMerma; expect(CT.mermaDelMes(g)).toEqual([]) } }
     expect(n).toBe(6)
   })
+  it('si el jugador lo pide, los resultados salen solo cuando hay desviaciones', () => {
+    const ve = (clima: number, solo?: boolean) => { const { g, e } = con(4); g.ctl = { solo }; let n = 0, malas = 0
+      for (let i = 0; i < 360; i++) { g.rh.clima = clima; M.dia(g); g.rh.casos = []; const hoy = (e.ctl?.actas ?? []).filter(a => a.dia === g.dia), d = hoy.some(CT.mal), sale = CT.resultado(g).length + CT.mermaDelMes(g).length > 0; expect(sale).toBe(hoy.length > 0 && (d || !solo)); n += +sale; malas += +d; delete g.ctl!.ver; delete g.ctl!.verMerma } return { n, malas } }
+    const s = ve(15, true), t = ve(15); expect(s.n).toBe(s.malas); expect(s.n).toBeGreaterThan(0); expect(t.n).toBeGreaterThan(t.malas)
+  })
   it('con peor clima salen peor inventarios, mermas y arqueos', () => {
     const n = (clima: number) => { const t = { total: 0, merma: 0, arqueo: 0, rapido: 0 }, v = { ...t }; for (let s = 1; s <= 6; s++) { const { g, e } = con(4); g.rh.sem = s * 991; for (let d = 0; d < 360; d++) { g.rh.clima = clima; g.co[0].caja = Math.max(g.co[0].caja, 5e5); M.dia(g); C.atender(g); if (R.enEmpresa(g, e).length < 4) R.contratarVarios(g, e, 1); if (!CT.responsable(g, e)) R.ascender(g, R.enEmpresa(g, e)[0]); for (const a of e.ctl?.actas ?? []) if (a.dia === g.dia) { t[a.tipo] += a.pct; v[a.tipo]++ } } } return { total: t.total / v.total, merma: t.merma / v.merma, arqueo: t.arqueo / v.arqueo } }
     const bien = n(80), mal = n(20); expect(mal.total).toBeGreaterThan(bien.total * 1.5); expect(mal.merma).toBeGreaterThan(bien.merma * 1.3); expect(mal.arqueo).toBeGreaterThan(bien.arqueo); expect(mal.total).toBeGreaterThan(CT.tolInventario(con().e))

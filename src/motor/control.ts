@@ -18,7 +18,7 @@ export interface Libreta {
   /** cada mes se pierde un poco más o un poco menos */ suerte: number
   actas: Acta[]
 }
-export interface Contraloria { /** la empresa paga los excedentes en vez del personal */ absorbe?: boolean; /** ya se le explicó al jugador */ dicho?: boolean; /** tiempo extra del último conteo */ extra?: number; sem?: number; /** día del conteo cuyo resultado no ha visto el jugador */ ver?: number; /** lo mismo, para la merma del mes */ verMerma?: number }
+export interface Contraloria { /** la empresa paga los excedentes en vez del personal */ absorbe?: boolean; /** ya se le explicó al jugador */ dicho?: boolean; /** tiempo extra del último conteo */ extra?: number; sem?: number; /** día del conteo cuyo resultado no ha visto el jugador */ ver?: number; /** lo mismo, para la merma del mes */ verMerma?: number; /** mostrar resultados solo si algo rebasa lo permitido */ solo?: boolean }
 
 const pesos = (v: number) => '$' + Math.round(v).toLocaleString('es-MX')
 export const seCuenta = (e: Empresa) => e.co === 0 && (e.tipo === 'tienda' || e.tipo === 'taller' || e.tipo === 'fabrica')
@@ -128,9 +128,10 @@ function conteo(g: Estado) {
     l.push([e, a]); const k = costoExtra(g, e), c = g.co[0]; c.caja -= k; c.l.nomina += k; e.mes.ops += k; extra += k; pesa += grande(e) ? 2 : 1
   }
   if (!l.length) return
-  ;(g.ctl ??= {}).extra = extra; g.ctl.ver = g.dia; E.sumar(q.quien, q.dueno ? Math.min(10, 1.2 * pesa) : Math.min(6, 0.4 * pesa))
+  ;(g.ctl ??= {}).extra = extra; E.sumar(q.quien, q.dueno ? Math.min(10, 1.2 * pesa) : Math.min(6, 0.4 * pesa))
   if (tocaArqueo(g.dia)) { const a = auditor(g); for (const [e] of l) arq.push([e, arquear(g, e, a)]); E.sumar(a.quien, Math.min(4, (a.dueno ? 0.5 : 0.2) * l.length)) }
   const cobro = [...l, ...arq].reduce((a, x) => a + x[1].cobro, 0), fuera = l.filter(x => mal(x[1])).length, caja = arq.filter(x => mal(x[1])).length; molesta(g, cobro)
+  if (fuera || caja || !g.ctl.solo) g.ctl.ver = g.dia
   if (fuera || caja) avisar(g, `${fuera ? `El inventario salió fuera de tolerancia en ${resumen(l)}.` : 'Los inventarios salieron bien.'}${caja ? ` Faltó dinero en la caja chica de ${resumen(arq)}.` : ''}${cobro >= 1 ? ` Se cobrarán ${pesos(cobro)} al personal.` : ''} Revisa Finanzas, Control.`, 'mal')
   else if (!g.ctl.dicho) avisar(g, `Domingo de inventario: ${q.dueno ? 'contaste' : `${q.nombre} contó`} la mercancía y todo quedó dentro de la tolerancia. Se repite cada mes. Los resultados están en Finanzas, Control.`, 'info')
   g.ctl.dicho = true
@@ -146,7 +147,7 @@ function mermas(g: Estado) {
     const b = libreta(e), m = e.tipo === 'tienda' ? b.merma : e.ind?.valor ?? 0, v = b.venta; b.merma = b.venta = 0; if (v < 1) continue
     const tol = tolMerma(e), a: Acta = { dia: g.dia, tipo: 'merma', dif: m, pct: m / v, tol, cobro: cobrar(g, e, m - v * tol, CONTROL.responsable.merma), quien: contralor(g).nombre }; anotaActa(e, a); l.push([e, a])
   }
-  const t = l.reduce((a, x) => a + x[1].cobro, 0); molesta(g, t); if (l.length) (g.ctl ??= {}).verMerma = g.dia
+  const t = l.reduce((a, x) => a + x[1].cobro, 0); molesta(g, t); if (l.length && (!g.ctl?.solo || l.some(x => mal(x[1])))) (g.ctl ??= {}).verMerma = g.dia
   if (t >= 1) avisar(g, `La merma del mes rebasó la tolerancia en ${resumen(l)}. Se cobrarán ${pesos(t)} al personal. Revisa Finanzas, Control.`, 'mal')
 }
 /** Cada día, antes del cierre de mes. */

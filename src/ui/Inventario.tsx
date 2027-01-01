@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import * as CT from '../motor/control'
 import * as M from '../motor/motor'
 import type { Empresa, Estado } from '../motor/motor'
@@ -12,6 +13,9 @@ const Negocio = ({ e, i, q }: Fila) => { const mal = CT.mal(i), caja = !!q && CT
     {q && <p>Caja chica: {q.dif < 1 ? 'cuadró.' : <span className={CT.mal(q) ? 'mal' : ''}>faltaron {plata(q.dif)}.</span>}</p>}
     {i.cobro + (q?.cobro ?? 0) >= 1 && <p>Se cobran {plata(i.cobro + (q?.cobro ?? 0))} al personal.</p>}</li> }
 
+/** El mismo ajuste está en Finanzas, Control: ahí se vuelve a activar. */
+const Cuando = ({ g }: { g: Estado }) => { const [solo, setSolo] = useState(!!g.ctl?.solo)
+  return <div className="cuando"><label className="op"><input id="solo-desvio" type="checkbox" checked={solo} onChange={e => { setSolo(e.target.checked); g.ctl!.solo = e.target.checked || undefined }} /> Mostrar solo cuando haya desviaciones</label><p className="nota">Vale para el inventario y la merma. Lo cambias cuando quieras en Finanzas, Control.</p></div> }
 /** Enfoca la ventana, no el botón: así empieza por el resumen aunque la lista sea larga. */
 const enfoca = (e: HTMLElement | null) => e?.focus({ preventScroll: true })
 /** Lo que salió en el último conteo, con el juego en pausa. */
@@ -31,7 +35,7 @@ export function AvisoInventario({ g, control, seguir }: { g: Estado; control: ()
     {causa && <p>{causa}</p>}
     {(mal.length > 0 || bien.length <= 4) && <ul className="conteo">{[...mal, ...(bien.length <= 4 ? bien : [])].map(f => <Negocio key={f.e.id} {...f} />)}</ul>}
     {bien.length > 4 && <details className="conteo"><summary>Ver los {bien.length} que salieron bien</summary><ul className="conteo">{bien.map(f => <Negocio key={f.e.id} {...f} />)}</ul></details>}
-    <button className="principal" onClick={seguir}>Seguir jugando</button><button className="ancho" onClick={control}>Ver Control en Finanzas</button></div></div>
+    <Cuando g={g} /><button className="principal" onClick={seguir}>Seguir jugando</button><button className="ancho" onClick={control}>Ver Control en Finanzas</button></div></div>
 }
 
 const Merma = ({ e, a }: { e: Empresa; a: CT.Acta }) => { const mal = CT.mal(a)
@@ -51,5 +55,5 @@ export function AvisoMerma({ g, control, seguir }: { g: Estado; control: () => v
     <p className="nota">La merma es lo que se echa a perder, se rompe o sale mal. El faltante del inventario va aparte; el tablero de arriba suma los dos.</p>{causa && <p>{causa}</p>}
     {(mal.length > 0 || bien.length <= 4) && <ul className="conteo">{[...mal, ...(bien.length <= 4 ? bien : [])].map(f => <Merma key={f.e.id} {...f} />)}</ul>}
     {bien.length > 4 && <details className="conteo"><summary>Ver los {bien.length} que salieron bien</summary><ul className="conteo">{bien.map(f => <Merma key={f.e.id} {...f} />)}</ul></details>}
-    <button className="principal" onClick={seguir}>Seguir jugando</button><button className="ancho" onClick={control}>Ver Control en Finanzas</button></div></div>
+    <Cuando g={g} /><button className="principal" onClick={seguir}>Seguir jugando</button><button className="ancho" onClick={control}>Ver Control en Finanzas</button></div></div>
 }

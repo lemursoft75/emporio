@@ -327,7 +327,7 @@ describe('conflictos', () => {
   const caso = (g: M.Estado, x: Partial<C.Caso>): C.Caso => { const c = { id: 900 + g.rh.casos.length, tipo: 'insubordinacion', emp: g.emp.find(e => e.co === 0)!.id, a: g.rh.gente[0].id, dia: g.dia, txt: '', justo: false, ...x } as C.Caso; g.rh.casos.push(c); return c }
   it('sin nadie a cargo le llegan al dueño; con encargado o dirección, no', () => {
     const { g, e, q } = con(3), c = caso(g, { tipo: 'retardo' }), i = caso(g, { tipo: 'insubordinacion' }); expect(C.responsable(g, c)).toBeNull(); R.ascender(g, q[1]); expect(C.responsable(g, c)!.nombre).toBe(q[1].nombre); expect(C.responsable(g, { ...c, a: q[1].id })).toBeNull()
-    const pon = (p: R.Puesto, nombre: string) => { g.rh.ej[p] = { nombre, foto: -1, hab: 60, sueldo: 1, desde: 0, quejas: 0 } }; pon('operaciones', 'Ope'); expect(C.responsable(g, i)!.nombre).toBe(q[1].nombre); pon('comercial', 'Com'); expect(C.responsable(g, i)!.nombre).toBe('Com'); expect(C.responsable(g, { ...c, a: q[1].id })!.nombre).toBe('Com'); e.tipo = 'taller'; expect(C.responsable(g, i)!.nombre).toBe('Ope')
+    const pon = (p: R.Puesto, nombre: string) => { g.rh.ej[p] = { nombre, foto: -1, hab: 60, sueldo: 1, desde: 0, quejas: 0 } }; pon('comercial', 'Dir'); expect(C.responsable(g, i)!.nombre).toBe(q[1].nombre); pon('jef:operaciones', 'Ope'); expect(C.responsable(g, i)!.nombre).toBe(q[1].nombre); pon('jef:comercial', 'Com'); expect(C.responsable(g, i)!.nombre).toBe('Com'); expect(C.responsable(g, { ...c, a: q[1].id })!.nombre).toBe('Com'); e.tipo = 'taller'; expect(C.responsable(g, i)!.nombre).toBe('Ope')
   })
   it('con tres actas en un año el despido solo cuesta el finiquito; las viejas no cuentan', () => {
     const { g, q } = con(); g.dia = 500; const a = q[0]; expect(R.costoDespido(g, a)).toBe(R.indemnizacion(g, a)); for (let k = 0; k < 3; k++) expect(C.decidir(g, caso(g, {}), 'acta')).toBeTruthy()
@@ -347,8 +347,8 @@ describe('conflictos', () => {
   it('irse sin avisar deja la vacante y se puede reemplazar', () => {
     const { g, e, q } = con(); q[0].seVa = 1; const id = q[0].id, n = q.length; correr(g, 1); const c = g.rh.casos.find(x => x.tipo === 'abandono')!; expect(c.a).toBe(id); expect(g.rh.bajas[0].motivo).toBe('abandono'); expect(R.enEmpresa(g, e).length).toBe(n - 1); C.decidir(g, c, 'reemplazar'); expect(R.enEmpresa(g, e).length).toBe(n); cuadra(g)
   })
-  it('los encargados resuelven solos y con mal clima hay más casos', () => {
-    const n = (clima: number, enc: boolean) => { let casos = 0, mios = 0; for (let s = 1; s < 5; s++) { const { g, e, q } = con(6); g.rh.sem = s * 999; if (enc) { R.ascender(g, q[0]); q[0].hab = 80 } g.rh.politica = 1; for (let i = 0; i < 720; i++) { g.rh.clima = clima; g.co[0].caja = Math.max(g.co[0].caja, 5e5); M.dia(g); mios += g.rh.casos.filter(c => c.dia === g.dia).length; if (R.enEmpresa(g, e).length < 4) R.contratarVarios(g, e, 2); C.atender(g) } casos += g.rh.numCaso } return { casos, mios } }
+  it('los encargados resuelven solos si así lo pides, y con mal clima hay más casos', () => {
+    const n = (clima: number, enc: boolean) => { let casos = 0, mios = 0; for (let s = 1; s < 5; s++) { const { g, e, q } = con(6); g.rh.sem = s * 999; if (enc) { R.ascender(g, q[0]); q[0].hab = 80; g.rh.delega = true } g.rh.politica = 1; for (let i = 0; i < 720; i++) { g.rh.clima = clima; g.co[0].caja = Math.max(g.co[0].caja, 5e5); M.dia(g); mios += g.rh.casos.filter(c => c.dia === g.dia).length; if (R.enEmpresa(g, e).length < 4) R.contratarVarios(g, e, 2); C.atender(g) } casos += g.rh.numCaso } return { casos, mios } }
     const bien = n(80, false), mal = n(25, false), jefe = n(50, true); expect(mal.casos).toBeGreaterThan(bien.casos * 1.3); expect(bien.mios).toBeGreaterThan(0); expect(jefe.mios).toBeLessThan(jefe.casos * 0.5)
   })
   it('una partida anterior sin estos datos sigue funcionando', () => { const { g } = con(); const r = g.rh as unknown as Record<string, unknown>; for (const k of Object.keys(R.sinCasos())) delete r[k]; g.rh = { ...R.sinCasos(), ...g.rh }; correr(g, 90); cuadra(g) })
@@ -376,8 +376,8 @@ describe('proveedores, equipo y clientes', () => {
     const { g, e } = con(), c = (tipo: C.TipoCaso, sub?: string, monto = 0) => C.responsable(g, { id: 0, tipo, sub, monto, emp: e.id, a: -1, dia: 0, txt: '', justo: false })?.nombre
     expect([c('proveedor', 'impuntual'), c('equipo', 'caja'), c('cliente')]).toEqual([undefined, undefined, undefined])
     R.ascender(g, g.rh.gente[0]); const enc = g.rh.gente[0].nombre; expect([c('proveedor', 'impuntual'), c('equipo', 'caja', 1800), c('cliente'), c('equipo', 'maquina', 45000)]).toEqual([enc, enc, enc, undefined])
-    for (const [p, nombre] of [['compras', 'Comp'], ['operaciones', 'Ope'], ['comercial', 'Com']] as const) g.rh.ej[p] = { nombre, foto: -1, hab: 60, sueldo: 1, desde: 0, quejas: 0 }
-    expect([c('proveedor', 'impuntual'), c('proveedor', 'exhibicion'), c('equipo', 'maquina', 45000), c('cliente')]).toEqual(['Comp', 'Com', 'Ope', enc])
+    for (const [p, nombre] of [['jef:compras', 'Comp'], ['operaciones', 'Dir'], ['jef:operaciones', 'Ope'], ['jef:comercial', 'Com']] as const) g.rh.ej[p] = { nombre, foto: -1, hab: 60, sueldo: 1, desde: 0, quejas: 0 }
+    expect([c('proveedor', 'impuntual'), c('proveedor', 'exhibicion'), c('equipo', 'caja', 1800), c('equipo', 'maquina', 45000), c('cliente')]).toEqual(['Comp', 'Com', 'Ope', 'Dir', enc])
   })
   it('un día difícil junta varios problemas en el mismo local, y un equipo completo los absorbe', () => {
     const { g, e } = con(); C.dificil(g, e); expect(g.rh.casos.length).toBeGreaterThanOrEqual(3); expect(new Set(g.rh.casos.map(c => c.emp)).size).toBe(1); C.atender(g); correr(g, 40); cuadra(g)
@@ -398,9 +398,22 @@ describe('estrés y jerarquía', () => {
   it('resolver problemas suma estrés a quien los atiende', () => {
     const g = con(), e = g.emp.find(x => x.co === 0)!; g.rh.dir.estres = 30; C.dificil(g, e); expect(E.de(g.rh.dir)).toBeGreaterThan(43); const h = con(), f = h.emp.find(x => x.co === 0)!, q = R.enEmpresa(h, f)[0]; R.ascender(h, q); const yo = E.de(h.rh.dir), s = E.de(q); C.dificil(h, f); expect(E.de(q)).toBeGreaterThan(s + 8); expect(E.de(h.rh.dir) - yo).toBeLessThan(9)
   })
-  it('atiende primero la jefatura; si está rebasada, sube a gerencia y dirección', () => {
+  it('lo operativo va a la jefatura y lo estratégico a gerencia y dirección', () => {
     const g = con(), c = { id: 0, tipo: 'proveedor', emp: g.emp.find(e => e.co === 0)!.id, a: -1, dia: 0, txt: '', justo: false } as C.Caso, quien = () => C.responsable(g, c)?.nombre
-    expect(quien()).toBeUndefined(); pon(g, 'dg'); expect(quien()).toBe('dg'); pon(g, 'compras'); expect(quien()).toBe('compras'); const j = pon(g, 'jef:compras'), k = pon(g, 'ger:compras'); expect(quien()).toBe('jef:compras'); j.estres = 90; expect(quien()).toBe('ger:compras'); k.estres = 90; expect(quien()).toBe('compras'); g.rh.ej.compras!.estres = 90; expect(quien()).toBe('jef:compras')
+    for (const p of ['dg', 'compras', 'ger:compras', 'rh'] as R.Puesto[]) pon(g, p); expect(quien()).toBeUndefined(); pon(g, 'jef:compras'); expect(quien()).toBe('jef:compras')
+    const d = { ...c, tipo: 'demanda', monto: 9000 } as C.Caso; expect(C.responsable(g, d)!.nombre).toBe('rh'); const k = pon(g, 'ger:rh'); expect(C.responsable(g, d)!.nombre).toBe('ger:rh'); k.estres = 90; expect(C.responsable(g, d)!.nombre).toBe('rh')
+  })
+  it('delegar es más arriesgado con poca habilidad o mucho estrés, y se cumple lo que se anuncia', () => {
+    const g = con(), e = g.emp.find(x => x.co === 0)!, q = R.enEmpresa(g, e)[0]; R.ascender(g, q); const c = { id: 0, tipo: 'cliente', emp: e.id, a: -1, dia: g.dia, txt: '', justo: true } as C.Caso, p = (hab: number, estres: number) => { q.hab = hab; q.estres = estres; return C.acierto(g, c, C.delegados(g, c)[0]) }
+    expect(p(90, 30)).toBeGreaterThan(p(50, 30) + 0.15); expect(p(60, 97)).toBeLessThan(p(60, 30)); expect(C.riesgo(p(95, 20))).toBe('bajo'); expect(C.riesgo(p(30, 20))).toBe('alto')
+    const foto = JSON.stringify(g); for (const tipo of ['cliente', 'retardo', 'falta'] as const) { let bien = 0, prob = 0; for (let n = 0; n < 400; n++) { const h = JSON.parse(foto) as M.Estado, a = h.rh.gente[1]; h.rh.sem = n * 7919; const x = { ...c, tipo, a: tipo === 'cliente' ? -1 : a.id } as C.Caso; h.rh.casos = [x]; const j = C.delegados(h, x)[0]; prob = C.acierto(h, x, j); const r = C.delegar(h, x, j); if (r.bien) bien++; expect(h.rh.resueltos[0].ok).toBe(r.bien); expect(h.rh.casos.length).toBe(0) } expect(Math.abs(bien / 400 - prob)).toBeLessThan(0.08) }
+  })
+  it('con supervisor te preguntan; si confías en esa persona, no, y todos los problemas se pueden delegar', () => {
+    const g = con(), e = g.emp.find(x => x.co === 0)!, q = R.enEmpresa(g, e)[0]; R.ascender(g, q); const yo = E.de(g.rh.dir); C.dificil(g, e); expect(g.rh.casos.length).toBe(1); expect(g.rh.casos[0].libre).toBe(true)
+    const c = g.rh.casos[0], ops = C.opciones(g, c).find(o => !o.no)!, antes = E.de(g.rh.dir); C.decidir(g, c, ops.id); expect(E.de(g.rh.dir)).toBeGreaterThan(antes); expect(yo).toBeLessThan(100)
+    g.rh.casos = []; g.rh.ultimoCaso = -99; q.solo = true; C.dificil(g, e); expect(g.rh.casos.length).toBe(0); cuadra(g)
+    for (const p of ['jef:compras', 'jef:operaciones', 'jef:rh', 'rh'] as R.Puesto[]) pon(g, p, 30); delete q.solo; const foto = JSON.stringify(g)
+    for (const tipo of ['pleito', 'insubordinacion', 'retardo', 'falta', 'abandono', 'romance', 'demanda', 'equipo'] as const) for (let n = 0; n < 12; n++) { const h = JSON.parse(foto) as M.Estado, [a, b] = h.rh.gente; h.rh.sem = n * 7919; const x = { id: 5, dia: h.dia, tipo, emp: e.id, a: a.id, b: b.id, txt: '', justo: n % 2 === 0, evid: n % 3 === 0, nombre: 'Ana', sueldo: 9000, monto: 1000, sub: 'caja' } as C.Caso; if (tipo === 'retardo' || tipo === 'falta') { x.a = b.id; delete x.b } h.rh.casos = [x]; const j = C.delegados(h, x)[0]; if (!j) { expect(['pleito', 'romance']).toContain(tipo); continue } expect(C.delegar(h, x, j).t).not.toContain('undefined'); expect(h.rh.casos.length).toBe(0); cuadra(h); correr(h, 3); cuadra(h) }
   })
   it('se crean, contratan y eliminan puestos; una jefatura cubre parte del departamento', () => {
     const g = con(); expect(R.crearPuesto(g, 'comercial')).toBe(false); expect(R.crearPuesto(g, 'jef:reg:cancun')).toBe(false); expect(R.crearPuesto(g, 'jef:comercial')).toBe(true); expect(g.rh.cand['jef:comercial']!.length).toBe(3); expect(R.contratar(g, 'jef:comercial', 2)).toBe(true); const a = R.alMando(g, 'comercial'); expect(a).toBeGreaterThan(0.15); pon(g, 'comercial'); expect(R.alMando(g, 'comercial')).toBeGreaterThan(a)
@@ -440,7 +453,7 @@ describe('relaciones entre empleados', () => {
     const { g, q } = con(), c0 = g.rh.clima; C.decidir(g, caso(g, { b: q[1].id, evid: true }), 'dejar'); const baja = c0 - g.rh.clima; expect(baja).toBeGreaterThan(3); expect(q[0].amor!.dia).toBeGreaterThanOrEqual(g.dia + 60); g.rh.clima = c0; R.ascender(g, q[0]); C.decidir(g, caso(g, { b: q[1].id, evid: true }), 'dejar'); expect(c0 - g.rh.clima).toBeGreaterThan(baja)
   })
   it('nadie resuelve su propio caso, y con un directivo también funciona', () => {
-    const { g, q } = con(); R.ascender(g, q[0]); const c = caso(g, { b: q[1].id, evid: true }); expect(C.responsable(g, c)).toBeNull(); ej(g, 'comercial'); expect(C.responsable(g, c)!.nombre).toBe('Jefe comercial'); const d = caso(g, { a: q[1].id, pu: 'comercial', nombre: 'Jefe comercial', evid: true }); expect(C.responsable(g, d)!.nombre).toBe(q[0].nombre); ej(g, 'rh'); expect(C.responsable(g, d)!.nombre).toBe('Jefe rh')
+    const { g, q } = con(); R.ascender(g, q[0]); const c = caso(g, { b: q[1].id, evid: true }); expect(C.responsable(g, c)).toBeNull(); ej(g, 'jef:comercial'); expect(C.responsable(g, c)!.nombre).toBe('Jefe jef:comercial'); ej(g, 'comercial'); const d = caso(g, { a: q[1].id, pu: 'comercial', nombre: 'Jefe comercial', evid: true }); expect(C.responsable(g, d)).toBeNull(); ej(g, 'rh'); expect(C.responsable(g, d)!.nombre).toBe('Jefe rh')
     g.rh.casos = [d]; C.decidir(g, d, 'sale1'); expect(g.rh.ej.comercial).toBeUndefined(); expect(g.rh.bajas[0].nombre).toBe('Jefe comercial'); correr(g, 30); cuadra(g)
   })
   it('surgen entre personas del mismo nivel y de distinto nivel', () => {
@@ -455,7 +468,7 @@ describe('relaciones entre empleados', () => {
     expect(hubo).toBeGreaterThan(12); expect(hubo).toBeLessThan(36); expect(gano + perdio).toBeGreaterThan(3)
   })
   it('Recursos Humanos baja el riesgo y lleva las demandas; cerrar el local no las borra', () => {
-    const { g, e, f, q } = con(), p = L.riesgoDemanda(g, q[0]); ej(g, 'rh'); expect(L.riesgoDemanda(g, q[0])).toBeLessThan(p); g.rh.demandas = [{ nombre: 'Ana', emp: e.id, monto: 9000, dia: g.dia }]; C.dia(g); expect(g.rh.resueltos.find(r => r.tipo === 'demanda')!.quien).toContain('Recursos Humanos'); delete g.rh.ej.rh
+    const { g, e, f, q } = con(), p = L.riesgoDemanda(g, q[0]); ej(g, 'rh'); expect(L.riesgoDemanda(g, q[0])).toBeLessThan(p); g.rh.delega = true; g.rh.demandas = [{ nombre: 'Ana', emp: e.id, monto: 9000, dia: g.dia }]; C.dia(g); expect(g.rh.resueltos.find(r => r.tipo === 'demanda')!.quien).toContain('Recursos Humanos'); delete g.rh.ej.rh
     g.rh.demandas = [{ nombre: 'Eva', emp: e.id, monto: 9000, dia: g.dia }]; M.venderEmpresa(g, e); C.dia(g); expect(g.rh.casos.find(c => c.tipo === 'demanda')!.emp).toBe(f.id); correr(g, C.PLAZO + 1); expect(g.rh.casos.some(c => c.tipo === 'demanda')).toBe(false); cuadra(g)
   })
 })
@@ -653,7 +666,7 @@ describe('segundo capítulo', () => {
     } cuadra(g); return g
   }
   for (const m of CA.CAMPANA.filter(q => q.cap === 2)) it(`campaña: «${m.nombre}» se gana jugando bien y se pierde sin hacer nada`, () => {
-    const r = [77, 154, 231].map(s => juega(m.id, s, true)), ok = r.filter(g => g.mision!.fin === 'bien'); expect(ok.length).toBeGreaterThanOrEqual(2); expect(ok.some(g => CA.contar(g.mision!.estrellas) === 3)).toBe(true)
+    const r = [77, 154, 231, 308, 385].map(s => juega(m.id, s, true)), ok = r.filter(g => g.mision!.fin === 'bien'); expect(ok.length).toBeGreaterThanOrEqual(3); expect(ok.some(g => CA.contar(g.mision!.estrellas) === 3)).toBe(true)
     for (const g of ok) expect(m.leccion(g)).not.toMatch(/NaN|undefined|Infinity/); expect(juega(m.id, 77, false).mision!.fin).toBe('mal')
   }, 40000)
   it('Altamar no pasa de su tope y las tiendas empiezan surtidas', () => { const g = CA.empezar('altamar', 'X', 7); for (const c of [0, 1]) for (const e of M.tiendasDe(g, c)) expect(e.u.some(u => u?.t === 'venta' && u.s.q > 0)).toBe(true); correr(g, 900); expect(M.tiendasDe(g, 1).length).toBeLessThanOrEqual(7) })

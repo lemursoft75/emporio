@@ -1,6 +1,6 @@
 import { Fragment, useState } from 'react'
 import * as C from '../motor/conflictos'
-import type { Caso } from '../motor/conflictos'
+import type { Caso, Jefe } from '../motor/conflictos'
 import * as M from '../motor/motor'
 import type { Estado } from '../motor/motor'
 import * as R from '../motor/rh'
@@ -13,20 +13,28 @@ function Persona({ g, id }: { g: Estado; id?: number }) {
   const n = R.actas(g, q), m = Math.floor((g.dia - q.desde) / 30)
   return <li><b>{q.nombre}</b><span>Habilidad {Math.round(q.hab)}, {m < 12 ? `${m} ${m === 1 ? 'mes' : 'meses'}` : `${Math.floor(m / 12)} ${m < 24 ? 'año' : 'años'}`} contigo{(q.inc ?? 0) > 1 && `, ${q.inc} incidentes`}{n > 0 && `, ${n} ${n === 1 ? 'acta' : 'actas'}`}</span></li>
 }
-export function VerCaso({ g, c, hecho }: { g: Estado; c: Caso; hecho: (t: string) => void }) {
-  const queda = C.PLAZO - (g.dia - c.dia)
+/** Con quién puedes dejar el asunto y qué tan arriesgado es. */
+function Delegar({ g, c, hecho }: { g: Estado; c: Caso; hecho: (t: string, j?: Jefe) => void }) {
+  const l = C.delegados(g, c).slice(0, 2), alta = C.estrategico(g, c)
+  if (!l.length) return <p className="nota">{alta ? 'Es un tema estratégico: lo puedes delegar cuando tengas una gerencia o dirección de esa área.' : `Aquí no hay a quién delegarle: asciende a un supervisor en Nómina o crea una jefatura en Organigrama.${R.ejes(g).length ? ' Las gerencias y direcciones solo ven temas estratégicos.' : ''}`}</p>
+  return <><h4>Delegarlo</h4><div className="opciones">{l.map(j => { const p = C.acierto(g, c, j), s = Math.round(j.quien.estres ?? 25)
+    return <button key={j.cargo + j.nombre} className="delega" onClick={() => { const r = C.delegar(g, c, j); hecho(`${j.nombre} ${r.bien ? 'lo resolvió' : 'no lo manejó bien'}. ${r.t}`, j) }}><b>Delegar a {j.nombre}</b><small>{j.cargo[0].toUpperCase() + j.cargo.slice(1)}, habilidad {Math.round(j.hab)}{s >= 85 ? `, con ${s} % de estrés` : ''}. <b>Riesgo {C.riesgo(p)}</b>: le sale bien {Math.round(p * 10)} de cada 10 veces. Si no, {C.siFalla(c)}.</small></button> })}</div><h4>Resolverlo tú</h4></>
+}
+export function VerCaso({ g, c, hecho }: { g: Estado; c: Caso; hecho: (t: string, j?: Jefe) => void }) {
+  const queda = C.PLAZO - (g.dia - c.dia), hay = !!C.responsable(g, c)
   return <><h3>{C.titulo(c)}</h3><p>{c.txt}</p>
     {c.tipo !== 'abandono' && c.tipo !== 'demanda' && !C.externo(c) && <ul className="quienes"><Persona g={g} id={c.a} /><Persona g={g} id={c.b} />{c.pu && g.rh.ej[c.pu] && <li><b>{g.rh.ej[c.pu]!.nombre}</b><span>{R.datosPuesto(c.pu).nombre}, habilidad {Math.round(g.rh.ej[c.pu]!.hab)}</span></li>}</ul>}{c.tipo === 'romance' && <p className="nota"><b>{c.evid ? 'Hay evidencia.' : 'No hay evidencia.'}</b> {c.evid ? 'Lo que cuenta es el conflicto de intereses en el trabajo, no su vida privada.' : 'Es solo un rumor.'}</p>}
+    <Delegar g={g} c={c} hecho={hecho} />
     <div className="opciones">{C.opciones(g, c).filter(o => o.id !== 'reemplazar').map(o => <button key={o.id} className={o.peligro ? 'borrar' : ''} disabled={!!o.no} onClick={() => hecho(C.decidir(g, c, o.id) ?? 'Ya no hizo falta: la situación cambió.')}><b>{o.nombre}</b><small>{o.no ?? o.efecto}{!o.no && o.prob !== undefined && ` ${VECES(o.prob)}`}</small></button>)}</div>
-    <p className="nota">{queda <= 1 ? 'Es el último día para decidir.' : `Tienes ${queda} días para decidir.`} Después cuenta como no hacer nada.</p></>
+    <p className="nota">{queda <= 1 ? 'Es el último día para decidir.' : `Tienes ${queda} días para decidir.`} {hay ? 'Después lo atiende tu equipo.' : 'Después cuenta como no hacer nada.'}</p></>
 }
-/** Aviso con el juego en pausa: solo sale cuando nadie más puede atenderlo. */
+/** Aviso con el juego en pausa: tú decides si lo resuelves o lo delegas. */
 export function Conflicto({ g, cambio, seguir }: { g: Estado; cambio: () => void; seguir: () => void }) {
-  const [c, setC] = useState(() => g.rh.casos[0]), [res, setRes] = useState<{ t: string; antes: number } | null>(null), e = c && C.empresaDe(g, c)
+  const [c, setC] = useState(() => g.rh.casos[0]), [res, setRes] = useState<{ t: string; antes: number; j?: Jefe } | null>(null), e = c && C.empresaDe(g, c)
   if (!c) return null
   const antes = Math.round(g.rh.clima), ahora = Math.round(g.rh.clima), otro = g.rh.casos.find(x => x.id !== c.id) ?? g.rh.casos.find(x => x.id === c.id), dificil = g.rh.racha === g.dia
   return <div className="velo"><div className="consejos" role="dialog" aria-modal="true" aria-labelledby="t-conf"><h2 id="t-conf">{e?.nombre ?? 'Personal'}</h2><p className="nota">{M.fecha(g.dia)}. El juego está en pausa.</p>{dificil && !res && g.rh.casos.length > 1 && <p><b>Día difícil: se juntaron {g.rh.casos.length} problemas.</b></p>}
-    <section>{res ? <><p role="status">{res.t}</p>{(!C.externo(c) || ahora !== res.antes) && <p>Clima laboral: <b className={ahora < res.antes ? 'mal' : ahora > res.antes ? 'bien' : ''}>{ahora === res.antes ? `sigue en ${ahora}` : `de ${res.antes} a ${ahora}`}</b></p>}</> : <VerCaso g={g} c={c} hecho={t => { setRes({ t, antes }); cambio() }} />}</section>
+    <section>{res ? <><p role="status">{res.t}</p>{(!C.externo(c) || ahora !== res.antes) && <p>Clima laboral: <b className={ahora < res.antes ? 'mal' : ahora > res.antes ? 'bien' : ''}>{ahora === res.antes ? `sigue en ${ahora}` : `de ${res.antes} a ${ahora}`}</b></p>}{res.j && (res.j.quien.solo ? <p className="nota">{res.j.nombre} resolverá sin preguntarte. Lo cambias en Equipo, Problemas.</p> : <button onClick={() => { res.j!.quien.solo = true; cambio() }}>Que {res.j.nombre} resuelva sin preguntarme</button>)}</> : <VerCaso g={g} c={c} hecho={(t, j) => { setRes({ t, antes, j }); cambio() }} />}</section>
     {res ? <>{otro && <button className="todo" onClick={() => { setC(otro); setRes(null) }}>{otro.id === c.id ? 'Decidir otra vez' : g.rh.casos.length === 1 ? 'Ver el que falta' : `Ver el siguiente, faltan ${g.rh.casos.length}`}</button>}<button className="principal" onClick={seguir}>Seguir jugando</button></> : <button className="todo" onClick={seguir}>Decidir después</button>}</div></div>
 }
 /** Buzón de la barra superior: parpadea mientras haya problemas sin resolver. */
@@ -37,11 +45,14 @@ export function Conflictos({ g, cambio, aviso }: { g: Estado; cambio: () => void
   const r = g.rh, ano = r.resueltos.filter(x => x.dia > g.dia - 360), bien = ano.filter(x => x.ok).length, tensos = r.gente.filter(q => (q.tenso ?? 0) > g.dia).length, faltan = r.gente.filter(q => R.ausente(g, q))
   const mias = g.emp.filter(e => e.co === 0), tuyos = (tipo: C.TipoCaso) => mias.filter(e => (tipo === 'cliente' ? e.tipo === 'tienda' : tipo !== 'retardo' || R.enEmpresa(g, e).length > 0) && !C.responsable(g, { id: 0, tipo, emp: e.id, a: -1, dia: 0, txt: '', justo: false }))
   const areas = ([['Personal', 'retardo'], ['Proveedores', 'proveedor'], ['Equipo descompuesto', 'equipo'], ['Quejas de clientes', 'cliente']] as const).map(([n, t]) => [n, tuyos(t)] as const)
+  const confia = [...r.gente, ...R.ejes(g)].filter(x => x.solo)
   return <>
     {r.casos.length > 0 ? r.casos.map(c => <section className="editor" key={c.id}><VerCaso g={g} c={c} hecho={t => { cambio(); aviso(t) }} /></section>) : <p>No tienes problemas por atender.</p>}
     <dl><dt>Casos en 12 meses</dt><dd>{ano.length}</dd>{ano.length > 0 && <><dt>Terminaron bien</dt><dd>{pct(bien / ano.length)}</dd></>}<dt>Personas molestas, rinden 10 % menos</dt><dd className={tensos ? 'mal' : ''}>{tensos}</dd><dt>No vinieron hoy</dt><dd className={faltan.length ? 'mal' : ''}>{faltan.length}</dd></dl>
-    <h3>Quién los atiende</h3><p className="nota">Cada área resuelve lo suyo: Compras a los proveedores, Operaciones el equipo, y quien supervisa cada local a su gente y a los clientes. En cada área atiende primero la jefatura, luego la gerencia y al final la dirección. La insubordinación sube a Comercial o a Operaciones, y las relaciones entre empleados y las demandas a Recursos Humanos. Si falta esa persona, responde quien supervise el local, la dirección regional, Recursos Humanos o la dirección general; si no hay nadie, tú. Cada caso suma estrés a quien lo resuelve.</p>
-    <dl>{areas.map(([n, l]) => <Fragment key={n}><dt>{n}</dt><dd>{!mias.length ? 'Sin empresas' : !l.length ? 'Tu equipo' : l.length === mias.length ? 'Tú' : `Tú, en ${l.length} de ${mias.length}`}</dd></Fragment>)}</dl>
+    <h3>A quién delegar</h3><p className="nota">Lo operativo lo puedes delegar a quien supervise el local o a la jefatura del área. Gerencias y direcciones solo ven lo estratégico: demandas laborales, reparaciones muy caras y relaciones que involucran a un directivo. Delegar tiene riesgo: entre más habilidad y menos estrés tenga esa persona, mejor le sale. Cada caso le suma estrés.</p>
+    <label className="op"><input type="checkbox" checked={!!r.delega} onChange={e => { r.delega = e.target.checked || undefined; cambio() }} /> Delegar siempre, sin preguntarme</label>
+    {!r.delega && confia.length > 0 && <div className="lista">{confia.map(x => <div className="reg" key={x.nombre}><span className="g1">{x.nombre}<small className="bloque">Resuelve sin preguntarte</small></span><button onClick={() => { delete x.solo; cambio() }}>Volver a preguntarme</button></div>)}</div>}
+    <dl>{areas.map(([n, l]) => <Fragment key={n}><dt>{n}</dt><dd>{!mias.length ? 'Sin empresas' : !l.length ? 'Lo puedes delegar' : l.length === mias.length ? 'Tú' : `Tú, en ${l.length} de ${mias.length}`}</dd></Fragment>)}</dl>
     {areas.some(a => a[1].length) && <p>Para delegar, asciende a un supervisor en Nómina o crea una jefatura en Organigrama.</p>}
     {r.resueltos.length > 0 && <><h3>Historial</h3><ul className="not">{r.resueltos.slice(0, 15).map((x, i) => <li key={i}><small>{M.fecha(x.dia)}, {(x.tit ?? C.TITULO[x.tipo]).toLowerCase()}</small>{x.txt}<small>Lo atendió {x.quien}</small></li>)}</ul></>}
   </>

@@ -70,7 +70,7 @@ function sale(g: Estado, p: Alguien, emp: number) {
 export function decidir(g: Estado, c: Caso, id: string, jefe?: Jefe): { t: string; ok: boolean; animo: number } | null {
   const p = pareja(g, c); if (!p) return null
   const a = p[0].q!, dos = `${p[0].x.nombre} y ${p[1].x.nombre}`, otra = (desde: number, mas: number) => { a.amor = { b: c.b, pu: c.pu, nombre: c.nombre, dia: g.dia + desde + Math.floor(R.dado(g) * mas) } }, peso = jerarquia(p) ? 1.4 : 1
-  if (id === 'hablar') { const ok = R.dado(g) < exito(g, c, jefe); if (!ok) otra(12, 25); return { t: ok ? `${dos} entendieron las reglas y el rumor se apagó.` : `${dos} lo negaron, pero el rumor sigue.`, ok, animo: ok ? 1 : -1 } }
+  if (id === 'hablar') { const ok = jefe?.bien ?? R.dado(g) < exito(g, c, jefe); if (!ok) otra(12, 25); return { t: ok ? `${dos} entendieron las reglas y el rumor se apagó.` : `${dos} lo negaron, pero el rumor sigue.`, ok, animo: ok ? 1 : -1 } }
   if (id === 'dejar') { if (c.evid) otra(60, 60); else otra(12, 25); return { t: c.evid ? `Nadie hizo nada con ${dos}. El equipo habla de favoritismos y el ambiente empeora.` : `Nadie habló con ${dos} y el rumor creció.`, ok: false, animo: (c.evid ? -7 : -2) * peso } }
   if (id === 'separar') { const m = mueve(p), d = lugar(g, c); if (!m || !d) return null; m.emp = d.id; return { t: `${m.nombre} pasó a ${d.nombre}. Siguen trabajando para ti, sin mezclar las cosas.`, ok: true, animo: 1 } }
   if (id === 'ambos') { const k = sale(g, p[0], c.emp) + sale(g, p[1], c.emp); return { t: `${dos} firmaron su renuncia por conflicto de intereses. Pagaste ${pesos(k)} de finiquitos.`, ok: true, animo: -4 } }

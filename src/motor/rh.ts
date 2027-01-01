@@ -16,7 +16,7 @@ import { anotar, pesos } from './bitacora'
 export type Puesto = 'operaciones' | 'comercial' | 'rh' | 'finanzas' | 'compras' | 'logistica' | 'control' | 'dg' | `reg:${string}` | `ger:${string}` | `jef:${string}`
 export interface DatosPuesto { id: Puesto; nombre: string; corto: string; desde: number; base: number; texto: string }
 /** Lo que se lleva de estrés cada mando. */
-export interface Presion { /** 0 a 100 */ estres?: number; /** último día en que pidió ayuda */ alerta?: number; /** último aumento */ subida?: number; /** meses seguidos al límite */ agotado?: number; /** reportes en su expediente */ hist?: Reporte[]; /** estudios con los que entró */ edu?: string; /** foto que subió el jugador */ img?: string; /** ya se eligieron su nombre y su foto: no se pueden cambiar */ fijo?: boolean }
+export interface Presion { /** resuelve sin preguntarte */ solo?: boolean; /** 0 a 100 */ estres?: number; /** último día en que pidió ayuda */ alerta?: number; /** último aumento */ subida?: number; /** meses seguidos al límite */ agotado?: number; /** reportes en su expediente */ hist?: Reporte[]; /** estudios con los que entró */ edu?: string; /** foto que subió el jugador */ img?: string; /** ya se eligieron su nombre y su foto: no se pueden cambiar */ fijo?: boolean }
 /** Ayuda a una gerencia desde su cubículo. */
 export interface Auxiliar { nombre: string }
 export interface Ejecutivo extends Presion { nombre: string; gen?: 'm' | 'h'; foto: number; hab: number; sueldo: number; desde: number; quejas: number }
@@ -47,7 +47,7 @@ export interface Equipo {
   /** conflictos que esperan al dueño */ casos: Caso[]; resueltos: Resuelto[]; numCaso: number; ultimoCaso: number; /** último día difícil */ racha: number
   /** demandas que están por llegar */ demandas: Demanda[]
   /** auxiliares de cada gerencia */ aux?: Partial<Record<Puesto, Auxiliar[]>>
-  /** puestos de apoyo creados */ creados: Puesto[]; /** ya eres presidente de la compañía */ presi: boolean
+  /** puestos de apoyo creados */ creados: Puesto[]; /** ya eres presidente de la compañía */ presi: boolean; /** lo delegable se resuelve sin preguntar */ delega?: boolean; /** último tropiezo de tu equipo que se avisó */ ultimoFallo?: number
   /** días con el dueño al límite */ grave: number; /** mandos que piden una decisión */ alertas: ('dir' | Puesto)[]
   /** empresas con horas extra y hasta qué día */ extra: Record<number, number>; /** azar propio de los conflictos */ sem: number
 }
@@ -70,8 +70,8 @@ export const apoyos = (p: Puesto): Puesto[] => (base(p) === 'dg' ? [] : [`ger:${
 export const cubierto = (g: Estado, p: Puesto) => !!g.rh.ej[base(p)] || apoyos(p).some(q => g.rh.ej[q])
 const plaza = (p: Puesto) => (base(p).startsWith('reg:') ? ciudadId(base(p).slice(4)) : null)
 export const datosPuesto = (p: Puesto): DatosPuesto => {
-  if (p === 'dg') return { id: p, nombre: 'Dirección General', corto: 'General', desde: 0, base: 26000, texto: 'Lleva la operación diaria por ti: recibe los problemas que nadie más atiende y te quita dos tercios de la carga.' }
-  if (nivel(p)) { const d = datosPuesto(base(p)), n = nivel(p); return { ...d, id: p, desde: 0, nombre: d.nombre.replace(/^Dirección/, n === 1 ? 'Gerencia' : 'Jefatura'), texto: `${n === 1 ? 'Reparte el trabajo de la dirección' : 'Atiende primero los problemas del área'}. Si no hay nadie arriba, cubre ${n === 1 ? 'poco más de la mitad' : 'una tercera parte'} de lo que haría la dirección.` } }
+  if (p === 'dg') return { id: p, nombre: 'Dirección General', corto: 'General', desde: 0, base: 26000, texto: 'Lleva la estrategia contigo: se le pueden delegar demandas e inversiones, y te quita dos tercios de la carga. Lo operativo es de supervisores y jefaturas.' }
+  if (nivel(p)) { const d = datosPuesto(base(p)), n = nivel(p); return { ...d, id: p, desde: 0, nombre: d.nombre.replace(/^Dirección/, n === 1 ? 'Gerencia' : 'Jefatura'), texto: `${n === 1 ? 'Reparte el trabajo de la dirección y ve lo estratégico' : 'Le puedes delegar los problemas operativos del área'}. Si no hay nadie arriba, cubre ${n === 1 ? 'poco más de la mitad' : 'una tercera parte'} de lo que haría la dirección.` } }
   const c = plaza(p); if (!c) return PUESTOS.find(q => q.id === p)!
   return { id: p, nombre: `Dirección Regional de ${c.nombre}`, corto: c.nombre, desde: 0, base: 14000, texto: `Cuida tus empresas de ${c.nombre} cuando tú no estás ahí: evita que pierdan clientes y mercancía.` }
 }

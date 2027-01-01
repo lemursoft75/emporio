@@ -45,6 +45,8 @@ Una partida incluye las cuatro ciudades. `Estado.ciudad` es la que está en uso 
 
 `src/motor/estres.ts` calcula el estrés del dueño, la dirección, las gerencias, las jefaturas y los supervisores: de dónde viene, qué provoca arriba de 85 % y de 95 %, y qué salidas hay. Los puestos de apoyo son `ger:<departamento>` y `jef:<departamento>`; `dg` es la Dirección General, que se abre al llegar a la presidencia (10 tiendas o 3 fábricas).
 
+`delegar` en `src/motor/conflictos.ts` le pasa un problema a alguien. Lo operativo solo va a quien supervisa el local o a una jefatura; las gerencias y direcciones ven lo estratégico (`estrategico`: demandas, equipo caro y relaciones con un directivo). `acierto` da la probabilidad de que salga bien según habilidad, estrés y tipo de asunto. Al dueño le llega como mucho un asunto delegable por semana; los demás los toma esa persona sola, igual que cuando él elige no ser consultado (`rh.delega` para todos, `solo` por persona) o deja vencer el plazo.
+
 ## Instalar y jugar sin conexión
 
 `dist` es para la web propia. Los dibujos del mapa y de los interiores van en `dist/dibujos`, con su huella en el nombre: `src/sw.js` guarda cada uno una sola vez y, en una versión nueva, baja solo los que cambiaron.

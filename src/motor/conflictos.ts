@@ -6,16 +6,16 @@ import { avisar, ciudadId, type Empresa, type Estado } from './motor'
 import * as I from './incidentes'
 import * as L from './romances'
 import { registrar } from './perfil'
-import { ALTO, de as estres, sumar } from './estres'
+import { ALTO, de as estres, lucidez, sumar } from './estres'
 import * as R from './rh'
-import type { Empleado, Puesto } from './rh'
+import type { Empleado, Presion, Puesto } from './rh'
 
 export type TipoCaso = 'pleito' | 'insubordinacion' | 'retardo' | 'falta' | 'abandono' | 'romance' | 'demanda' | 'proveedor' | 'equipo' | 'cliente'
 export interface Caso {
   id: number; tipo: TipoCaso; emp: number; /** empleado principal */ a: number; b?: number; dia: number
   txt: string; /** la persona tenía una razón válida */ justo: boolean
   /** de quien se fue sin avisar */ nombre?: string; encargado?: boolean; sueldo?: number
-  /** ya se le mostró al dueño */ visto?: boolean
+  /** ya se le mostró al dueño */ visto?: boolean; /** se puede delegar: no le pesa al dueño hasta que lo toma */ libre?: boolean
   /** relación comprobada, no solo un rumor */ evid?: boolean; /** directivo que forma parte de la relación */ pu?: Puesto
   /** clase de problema con proveedor o equipo */ sub?: string; /** producto */ p?: string; /** pesos en juego */ monto?: number; /** ya falló la reparación barata */ fallo?: boolean
 }
@@ -56,27 +56,32 @@ const caracter = (q: Empleado) => (((q.id * 7919) % 97) % 5 === 0 ? 2.6 : 0.6)
 const tenso = (g: Estado, q: Empleado) => (q.tenso ?? 0) > g.dia
 
 // ---------- Quién lo atiende ----------
-export interface Jefe { nombre: string; cargo: string; hab: number; /** a quién le pesa */ quien: { estres?: number } }
-/** Primero quien supervisa el local; luego la jefatura, la gerencia o la dirección del departamento, la regional, Recursos Humanos y la dirección general. */
-export function responsable(g: Estado, c: Caso): Jefe | null {
-  const e = empresaDe(g, c); if (!e) return null
-  const enc = R.enEmpresa(g, e).find(q => q.oficio === 'encargado' && q.id !== c.a && q.id !== c.b && !R.ausente(g, q))
-  // En cada departamento atiende el nivel más bajo que no esté rebasado por el estrés.
-  const dire = (ps: Puesto[]): Jefe | null => {
-    for (const p of ps) { const l = ([`jef:${p}`, `ger:${p}`, p] as Puesto[]).filter(q => g.rh.ej[q] && q !== c.pu), q = l.find(x => estres(g.rh.ej[x]) < ALTO) ?? l[0]; if (q) { const j = g.rh.ej[q]!; return { nombre: j.nombre, cargo: R.datosPuesto(q).nombre, hab: j.hab, quien: j } } }
-    return null
-  }, supervisor = (menos = 0): Jefe | null => (enc ? { nombre: enc.nombre, cargo: `supervisor de ${e.nombre}`, hab: enc.hab - menos, quien: enc } : null)
-  if (externo(c)) {
-    const local = enc && (c.monto ?? 0) * (c.tipo === 'equipo' ? 1 : 0) <= AUTORIZA * g.pl ? supervisor() : null, reg = `reg:${e.ci}` as Puesto
-    if (c.tipo === 'cliente') return (local && estres(local.quien) >= ALTO ? dire(['comercial', reg]) : null) ?? local ?? dire(['comercial', reg, 'dg'])
-    return dire(c.tipo === 'equipo' ? ['operaciones'] : c.sub === 'exhibicion' ? ['comercial', 'compras'] : ['compras']) ?? local ?? dire([reg, 'dg'])
-  }
-  if (c.tipo === 'demanda') return dire(['rh', 'dg'])
-  if (c.tipo === 'romance') return dire(['rh']) ?? supervisor() ?? dire([e.tipo === 'tienda' ? 'comercial' : 'operaciones', `reg:${e.ci}`, 'dg'])
-  const arriba = dire([e.tipo === 'tienda' ? 'comercial' : 'operaciones', `reg:${e.ci}`, 'rh'])
-  if (enc && c.tipo !== 'insubordinacion') return (estres(enc) >= ALTO ? arriba : null) ?? supervisor()
-  return arriba ?? supervisor(15) ?? dire(['dg'])
+export interface Jefe { nombre: string; cargo: string; hab: number; /** a quién le pesa */ quien: Presion; /** ya se sabe cómo le salió */ bien?: boolean }
+/** Lo que deciden gerencias y direcciones: demandas, inversiones en equipo y relaciones que tocan a un directivo. Lo demás es operativo. */
+export const estrategico = (g: Estado, c: Caso) => c.tipo === 'demanda' || !!c.pu || (c.tipo === 'equipo' && (c.monto ?? 0) > AUTORIZA * g.pl)
+/** A quién se le puede delegar, en orden. Lo operativo, a quien supervisa el local o a una jefatura; lo estratégico, a una gerencia o dirección. */
+export function delegados(g: Estado, c: Caso): Jefe[] {
+  const e = empresaDe(g, c); if (!e) return []
+  const de = (q: Puesto): Jefe[] => { const j = g.rh.ej[q]; return j && q !== c.pu ? [{ nombre: j.nombre, cargo: R.datosPuesto(q).nombre, hab: j.hab, quien: j }] : [] }
+  const area: Puesto = e.tipo === 'tienda' ? 'comercial' : 'operaciones', reg = `reg:${e.ci}` as Puesto
+  if (estrategico(g, c)) return (c.tipo === 'equipo' ? (['operaciones', reg, 'dg'] as Puesto[]) : (['rh', 'dg'] as Puesto[])).flatMap(p => (p === 'dg' ? de(p) : [...de(`ger:${p}` as Puesto), ...de(p)]))
+  const jef = (ps: Puesto[]) => [...new Set(ps)].flatMap(p => de(`jef:${p}` as Puesto)), enc = (menos = 0): Jefe[] => R.enEmpresa(g, e).filter(q => q.oficio === 'encargado' && q.id !== c.a && q.id !== c.b && !R.ausente(g, q)).map(q => ({ nombre: q.nombre, cargo: `supervisor de ${e.nombre}`, hab: Math.max(10, q.hab - menos), quien: q }))
+  if (c.tipo === 'cliente') return [...enc(), ...jef(['comercial', reg])]
+  if (c.tipo === 'equipo') return [...jef(['operaciones']), ...enc()]
+  if (c.tipo === 'proveedor') return [...jef(c.sub === 'exhibicion' ? ['comercial', 'compras'] : ['compras']), ...enc()]
+  if (c.tipo === 'romance') return [...jef(['rh']), ...enc(), ...jef([area, reg])]
+  // La insubordinación suele ser contra quien supervisa: la ve mejor alguien de fuera.
+  if (c.tipo === 'insubordinacion') return [...jef([area, reg, 'rh']), ...enc(15)]
+  return [...enc(), ...jef([area, reg, 'rh'])]
 }
+/** Quien lo tomaría: la primera persona que no esté rebasada por el estrés. */
+export const responsable = (g: Estado, c: Caso): Jefe | null => { const l = delegados(g, c); return l.find(j => estres(j.quien) < ALTO) ?? l[0] ?? null }
+const DIFICIL: Partial<Record<TipoCaso, number>> = { pleito: 0.03, insubordinacion: 0.08, romance: 0.08, demanda: 0.08, proveedor: 0.03, equipo: 0.03 }
+/** Probabilidad de que le salga bien: depende de su habilidad, de su estrés y de lo delicado del asunto. */
+export const acierto = (g: Estado, c: Caso, j: Jefe) => Math.max(0.15, Math.min(0.92, 0.3 + 0.62 * (j.hab / 100) * lucidez(j.quien) - (DIFICIL[c.tipo] ?? 0)))
+export const riesgo = (p: number) => (p >= 0.75 ? 'bajo' : p >= 0.62 ? 'medio' : 'alto')
+/** Qué puede pasar si le sale mal. */
+export const siFalla = (c: Caso) => (c.tipo === 'equipo' ? 'tarda más y cuesta la mitad más' : c.tipo === 'cliente' ? 'el cliente se va molesto' : c.tipo === 'proveedor' ? (c.sub === 'exhibicion' ? 'el proveedor te sube el precio' : c.sub === 'impuntual' ? 'el pedido tarda 5 días' : 'no recuperas nada') : c.tipo === 'demanda' ? 'pierdes el caso' : c.tipo === 'abandono' ? 'la vacante se queda abierta' : 'el problema sigue y baja el clima')
 
 // ---------- Opciones ----------
 const acotar = (p: number) => Math.max(0.1, Math.min(0.95, p))
@@ -136,6 +141,7 @@ function reemplaza(g: Estado, e: Empresa, encargado?: boolean) {
 /** Aplica una decisión. Sin `jefe`, decide el dueño. Devuelve qué pasó, o null si ya no se pudo. */
 export function decidir(g: Estado, c: Caso, id: string, jefe?: Jefe): string | null {
   const e = empresaDe(g, c), a = persona(g, c.a), b = persona(g, c.b), r = g.rh
+  if (!jefe && c.libre) { delete c.libre; sumar(r.dir, PESO[c.tipo]) }
   if (e && externo(c)) {
     const o = opciones(g, c).find(x => x.id === id); if (!o || o.no) return null
     if (!jefe && id !== 'dejar') r.dir.energia = Math.max(0, r.dir.energia - 2)
@@ -155,7 +161,7 @@ export function decidir(g: Estado, c: Caso, id: string, jefe?: Jefe): string | n
   }
   if (!e || (c.tipo !== 'abandono' && !a) || (c.tipo === 'pleito' && !b)) { quita(g, c); return null }
   const op = opciones(g, c).find(o => o.id === id); if (!op || op.no) return null
-  const ok = R.dado(g) < probabilidad(g, c, id, jefe), A = a?.nombre ?? c.nombre ?? '', dos = b ? `${A} y ${b.nombre}` : A, son = !!b
+  const ok = jefe?.bien ?? R.dado(g) < probabilidad(g, c, id, jefe), A = a?.nombre ?? c.nombre ?? '', dos = b ? `${A} y ${b.nombre}` : A, son = !!b
   let t = '', bien = ok
   if (!jefe && id === 'hablar') r.dir.energia = Math.max(0, r.dir.energia - 3)
   if (id === 'reemplazar') { const n = reemplaza(g, e, c.encargado); t = n ? `${n.nombre} toma el lugar de ${A}.` : `Nadie tomó el lugar de ${A}.`; bien = !!n }
@@ -189,14 +195,14 @@ function anota(g: Estado, c: Caso, txt: string, ok: boolean, jefe?: Jefe, id?: s
 }
 const quita = (g: Estado, c: Caso) => { g.rh.casos = g.rh.casos.filter(x => x !== c && x.id !== c.id) }
 
-/** Un gerente decide con criterio: habla primero, levanta actas si se repite y despide con causa. */
-function gestionar(g: Estado, c: Caso, jefe: Jefe) {
-  if (externo(c)) { const e = empresaDe(g, c)!; decidir(g, c, I.sensata(g, e, c), jefe); if (c.fallo) decidir(g, c, 'dejar', jefe); return }
-  if (c.tipo === 'demanda') { avisar(g, `${c.nombre} te demandó. ${jefe.nombre} llevó el caso: ${decidir(g, c, L.sensataDemanda(g, c), jefe)}`, 'mal'); return }
+/** Cuando le sale bien, decide con criterio: habla primero, levanta actas si se repite y despide con causa. */
+function gestionar(g: Estado, c: Caso, jefe: Jefe): string | null {
+  if (externo(c)) { const e = empresaDe(g, c)!; return decidir(g, c, I.sensata(g, e, c), jefe) }
+  if (c.tipo === 'demanda') { const t = decidir(g, c, L.sensataDemanda(g, c), jefe); avisar(g, `${c.nombre} te demandó. ${jefe.nombre} llevó el caso: ${t}`, 'mal'); return t }
   if (c.tipo === 'romance') {
     const id = L.sensata(g, c), e = empresaDe(g, c)!, t = decidir(g, c, id, jefe)
     if (t && id !== 'hablar' && id !== 'dejar') { avisar(g, `${jefe.nombre} atendió una relación entre empleados en ${e.nombre}. ${t}`, 'info'); if (id !== 'separar' && R.enEmpresa(g, e).length < R.necesita(g, e) && g.co[0].caja > costoReemplazo(g) * 5) reemplaza(g, e, !R.conMando(g, e)) }
-    return
+    return t
   }
   const a = persona(g, c.a), e = empresaDe(g, c)!, puede = new Set(opciones(g, c).filter(o => !o.no).map(o => o.id))
   let id = 'hablar'
@@ -207,6 +213,27 @@ function gestionar(g: Estado, c: Caso, jefe: Jefe) {
   const nombre = a?.nombre ?? c.nombre, t = decidir(g, c, id, jefe)
   if (c.tipo === 'abandono') avisar(g, `${nombre} dejó ${e.nombre} sin avisar. ${jefe.nombre} se hizo cargo: ${t}`, 'mal')
   else if (id === 'despedir') { avisar(g, `${jefe.nombre} despidió a ${nombre} en ${e.nombre} por acumular actas.`, 'mal'); if (R.enEmpresa(g, e).length < R.necesita(g, e) && g.co[0].caja > costoReemplazo(g) * 5) reemplaza(g, e) }
+  return t
+}
+/** Cuando le sale mal: castiga a quien tenía razón, no convence o se tarda. */
+function tropezar(g: Estado, c: Caso, jefe: Jefe): string | null {
+  const ex = externo(c), id = c.tipo === 'equipo' ? 'normal' : c.tipo === 'cliente' ? 'escuchar' : c.tipo === 'proveedor' ? (c.sub === 'exhibicion' ? 'explicar' : 'reclamar') : c.tipo === 'demanda' || c.tipo === 'abandono' || (c.tipo === 'romance' && c.evid) ? 'dejar' : c.justo ? 'acta' : 'hablar'
+  let t = decidir(g, c, id, jefe) ?? decidir(g, c, 'dejar', jefe); if (!t) return null
+  if (c.tipo === 'equipo') { const k = Math.round(c.monto! / 2); R.gasto(g, k); t = `Se tardó en llamar al técnico y salió más caro: ${pesos(k)} de más. ${t}` } else if (!ex && c.tipo !== 'demanda') animo(g, -1.5)
+  const x = g.rh.resueltos[0]; x.txt = t; x.ok = false; return t
+}
+/** Le pasa el asunto a alguien de tu equipo. Puede salir mal. */
+export function delegar(g: Estado, c: Caso, jefe: Jefe): { t: string; bien: boolean } {
+  const bien = R.dado(g) < acierto(g, c, jefe), j = { ...jefe, bien }
+  sumar(jefe.quien, PESO[c.tipo] / (0.6 + jefe.hab / 125))
+  const t = bien ? gestionar(g, c, j) : tropezar(g, c, j)
+  quita(g, c); if (t && !bien) sumar(g.rh.dir, 2)
+  return { t: t ?? 'Ya no hizo falta: la situación cambió.', bien: bien || !t }
+}
+/** Sin preguntarte: porque ya confías en esa persona o porque acabas de atender otra cosa. */
+function solo(g: Estado, c: Caso, jefe: Jefe) {
+  const e = empresaDe(g, c)!, r = delegar(g, c, jefe)
+  if (!r.bien && g.dia - (g.rh.ultimoFallo ?? -99) >= 15) { g.rh.ultimoFallo = g.dia; avisar(g, `A ${jefe.nombre} le salió mal un problema en ${e.nombre}. ${r.t}`, 'mal') }
 }
 
 /** Lo que cansa resolver un caso: menos a quien tiene más habilidad. */
@@ -215,7 +242,10 @@ function nuevo(g: Estado, x: Omit<Caso, 'id' | 'dia'>) {
   const c: Caso = { ...x, id: ++g.rh.numCaso, dia: g.dia }, jefe = responsable(g, c)
   if (externo(c)) I.golpe(g, empresaDe(g, c)!, c)
   for (const id of [c.a, c.b]) { const q = persona(g, id); if (q) q.inc = (q.inc ?? 0) + 1 }
-  if (jefe) { sumar(jefe.quien, PESO[c.tipo] / (0.6 + jefe.hab / 125)); return gestionar(g, c, jefe) }
+  if (jefe) {
+    if (g.rh.delega || jefe.quien.solo || (c.tipo === 'abandono' && g.rh.reponer) || g.rh.casos.length || g.dia - g.rh.ultimoCaso < RESPIRO) return solo(g, c, jefe)
+    c.libre = true; g.rh.ultimoCaso = g.dia; g.rh.casos.push(c); return
+  }
   sumar(g.rh.dir, PESO[c.tipo])
   g.rh.ultimoCaso = g.dia
   if (c.tipo === 'abandono' && g.rh.reponer) { const e = empresaDe(g, c)!, t = R.enEmpresa(g, e).length < R.necesita(g, e) ? decidir(g, c, 'reemplazar') : decidir(g, c, 'dejar'); if (t) { avisar(g, `${c.nombre} dejó ${e.nombre} sin avisar. ${t}`, 'mal'); return } }
@@ -228,7 +258,8 @@ export function dia(g: Estado) {
   if (otra) { for (const c of r.casos) if (c.tipo === 'demanda') c.emp = sigue(c.emp); for (const x of L.demandas(g)) nuevo(g, { ...x, emp: sigue(x.emp) }) }
   if (r.casos.length) {
     r.casos = r.casos.filter(c => empresaDe(g, c) && (c.tipo === 'abandono' || c.tipo === 'demanda' || externo(c) || (c.tipo === 'romance' && !!L.pareja(g, c) && persona(g, c.a)!.emp === c.emp) || (c.tipo !== 'romance' && (persona(g, c.a)?.emp === c.emp && (c.b === undefined || persona(g, c.b)?.emp === c.emp)))))
-    for (const c of [...r.casos]) if (g.dia - c.dia >= PLAZO) { const e = empresaDe(g, c)!, t = decidir(g, c, 'dejar'); sumar(g.rh.dir, 4); if (t) avisar(g, `No atendiste un problema en ${e.nombre}. ${t}`, 'mal') }
+    for (const c of [...r.casos]) if (g.dia - c.dia >= PLAZO) { const e = empresaDe(g, c)!, j = responsable(g, c); if (j) { const r = delegar(g, c, j); avisar(g, `No decidiste a tiempo y ${j.nombre} atendió un problema en ${e.nombre}. ${r.t}`, r.bien ? 'info' : 'mal'); continue }
+      const t = decidir(g, c, 'dejar'); sumar(g.rh.dir, 4); if (t) avisar(g, `No atendiste un problema en ${e.nombre}. ${t}`, 'mal') }
   }
   for (const e of g.emp) if (e.mal) { e.mal = e.mal.filter(x => x.hasta >= g.dia); if (!e.mal.length) delete e.mal }
   if (g.dia % 30 === 0) return // el cierre de mes ya trae consejos y avisos
@@ -299,7 +330,7 @@ export function dificil(g: Estado, e: Empresa) {
 }
 /** Lo que haría una persona sensata; para simulaciones. */
 export function atender(g: Estado) {
-  for (const c of [...g.rh.casos]) { const e = empresaDe(g, c); if (!e) continue; if (externo(c)) { decidir(g, c, I.sensata(g, e, c)); continue }
+  for (const c of [...g.rh.casos]) { const e = empresaDe(g, c); if (!e) continue; const j = responsable(g, c); if (j && acierto(g, c, j) >= 0.6) { delegar(g, c, j); continue } if (externo(c)) { decidir(g, c, I.sensata(g, e, c)); continue }
     if (c.tipo === 'demanda') { decidir(g, c, L.sensataDemanda(g, c)); continue }
     if (c.tipo === 'romance') { decidir(g, c, L.sensata(g, c)); continue }
     const o = opciones(g, c).filter(x => !x.no), a = persona(g, c.a)

@@ -71,7 +71,7 @@ export type Quien = 'dir' | Puesto
 export const persona = (g: Estado, q: Quien) => (q === 'dir' ? g.rh.dir : g.rh.ej[q])
 export function dia(g: Estado) {
   const r = g.rh, d = r.dir, antes = de(d)
-  d.estres = tope(antes + (metaDueno(g) - antes) * RITMO + 0.5 * r.casos.length)
+  d.estres = tope(antes + (metaDueno(g) - antes) * RITMO + 0.5 * r.casos.filter(c => !c.libre).length)
   r.grave = d.estres >= GRAVE ? r.grave + 1 : Math.max(0, r.grave - 3)
   if (antes < GRAVE && d.estres >= GRAVE) { avisar(g, 'Tu estrés pasó de 95 %. Si no delegas, cada día venderás menos y el negocio puede quebrar.', 'mal'); alertar(g, 'dir', true) }
   else if (d.estres >= ALTO) alertar(g, 'dir')
@@ -118,17 +118,17 @@ export interface Salida { id: string; nombre: string; efecto: string; no?: strin
 export function dondeDelegar(g: Estado): Puesto {
   const n: Record<string, number> = { comercial: 0.5 + mias(g).filter(e => e.tipo === 'tienda').length, operaciones: 2 * mias(g).filter(e => e.tipo !== 'tienda').length }
   for (const x of g.rh.resueltos) if (x.dia > g.dia - 360 && x.quien === g.rh.dir.nombre) { const k = x.tipo === 'proveedor' ? 'compras' : x.tipo === 'equipo' ? 'operaciones' : 'comercial'; n[k] = (n[k] ?? 0) + 1 }
-  return (Object.keys(n).filter(k => !R.cubierto(g, k as Puesto)).sort((a, b) => n[b] - n[a])[0] ?? 'rh') as Puesto
+  return (Object.keys(n).filter(k => !g.rh.ej[`jef:${k}` as Puesto]).sort((a, b) => n[b] - n[a])[0] ?? 'rh') as Puesto
 }
 export function salidas(g: Estado, q: Quien): Salida[] {
   const l: Salida[] = [], r = g.rh, caja = g.co[0].caja
   const nuevo = (p: Puesto, efecto: string) => { const k = R.sueldoMercado(g, p, 55); l.push({ id: 'nuevo:' + p, nombre: `${r.ej[R.base(p)] || R.nivel(p) ? 'Crear' : 'Contratar'} la ${R.datosPuesto(p).nombre}`, efecto: `${efecto} Cerca de ${pesos(k)} al mes.`, ver: p, no: caja < k ? 'No te alcanza para su primer sueldo.' : undefined }) }
   if (q === 'dir') {
     const sin = mias(g).filter(e => !enc(g, e) && R.enEmpresa(g, e).length)
-    if (sin.length) l.push({ id: 'supervisor', nombre: sin.length === 1 ? `Ascender a alguien en ${sin[0].nombre}` : `Ascender supervisores en ${sin.length} locales`, efecto: 'La persona más hábil de cada local atenderá a su gente y a los clientes. Gana un poco más.', hacer: () => { for (const e of sin) R.ascender(g, R.enEmpresa(g, e).sort((a, b) => b.hab - a.hab)[0]); return sin.length === 1 ? `${enc(g, sin[0])!.nombre} supervisa ${sin[0].nombre}.` : `Ya hay supervisores en ${sin.length} locales más.` } })
+    if (sin.length) l.push({ id: 'supervisor', nombre: sin.length === 1 ? `Ascender a alguien en ${sin[0].nombre}` : `Ascender supervisores en ${sin.length} locales`, efecto: 'La persona más hábil de cada local podrá atender los problemas que le delegues. Gana un poco más.', hacer: () => { for (const e of sin) R.ascender(g, R.enEmpresa(g, e).sort((a, b) => b.hab - a.hab)[0]); return sin.length === 1 ? `${enc(g, sin[0])!.nombre} supervisa ${sin[0].nombre}.` : `Ya hay supervisores en ${sin.length} locales más.` } })
     if (r.presi && !r.ej.dg) nuevo('dg', 'Lleva la operación diaria y te deja la presidencia.')
     const v = r.abiertos.find(p => !R.cubierto(g, p)); if (v) nuevo(v, R.datosPuesto(v).texto)
-    const p = dondeDelegar(g); if (v !== p && !R.cubierto(g, p)) nuevo(`jef:${p}`, 'Atiende los problemas de esa área antes de que te lleguen.')
+    const p = dondeDelegar(g); if (v !== p && !r.ej[`jef:${p}`]) nuevo(`jef:${p}`, 'Podrás delegarle los problemas operativos de esa área.')
     if (r.dir.energia < 65 && R.sueldoDirector(g) < R.sueldoSugerido(g) * 0.9) l.push({ id: 'sueldo', nombre: 'Pagarte el sueldo sugerido', efecto: `Cobrar poco también te desgasta. Son ${pesos(R.sueldoSugerido(g))} al mes.`, hacer: () => { r.dir.auto = true; return 'Ahora cobras el sueldo sugerido.' } })
     return l
   }

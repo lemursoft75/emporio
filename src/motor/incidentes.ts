@@ -121,7 +121,7 @@ const fama = (g: Estado, e: Empresa, m: number) => pon(g, e, { k: 'venta', m, tx
 
 /** Resultado de una decisión. `sigue` deja el asunto abierto. */
 export function decidir(g: Estado, e: Empresa, c: Caso, id: string, jefe?: Jefe): { t: string; ok: boolean; sigue?: boolean } {
-  const z = R.dado(g), mano = destreza(g, jefe), n = c.p ? producto(c.p) : ''
+  const z = jefe?.bien === undefined ? R.dado(g) : jefe.bien ? 0 : 0.999, mano = destreza(g, jefe), n = c.p ? producto(c.p) : ''
   if (c.tipo === 'equipo') {
     if (id === 'conocido') { pagar(g, e, barato(c)); if (z >= 0.55) { c.fallo = true; c.dia = g.dia; return { t: 'No quedó: sigue descompuesto. Tienes que decidir otra vez.', ok: false, sigue: true } } quitaEfectos(e, c); return { t: 'Quedó funcionando y salió barato.', ok: true } }
     const hasta = id === 'normal' ? 4 : id === 'dejar' ? 30 : -1

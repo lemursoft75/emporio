@@ -15,6 +15,7 @@ import * as BI from '../src/motor/bitacora'
 import { aCodigo, aTexto, deTexto, nombreArchivo } from '../src/ui/formato'
 import { describe, expect, it } from 'vitest'
 import * as M from '../src/motor/motor'
+import * as AM from '../src/motor/amor'
 import * as CP from '../src/motor/cambios'
 import * as R from '../src/motor/rh'
 import * as D from '../src/motor/datos'
@@ -1069,5 +1070,18 @@ describe('cambio de puesto', () => {
       bien++; expect(q).toMatchObject({ oficio: 'recepcion', emp: 901 }); expect(r.oficio).toBe(de); expect(R.plantillaTotal(g)).toBe(n); if (de === 'aux') expect(R.auxDe(g, 'ger:finanzas')).toEqual([r]); else expect(R.huecos(g, o)).toEqual([]) }
       expect(bien).toBeGreaterThan(0); expect(fue).toBeGreaterThan(0) }
     const { g, q } = base(); expect(CP.destinos(g, q).some(x => x.grupo === 'Corporativo')).toBe(false)
+  })
+})
+
+describe('relación con el asistente', () => {
+  const base = (k: number) => { const g = M.nuevaPartida('merida', 'X', 9), s = M.sitio(g, 'tienda')!; g.co[0].caja += 9e6; g.co[0].capital += 9e6; const e = M.construir(g, 0, 'tienda', s.x, s.y, ['pan'])!, o: M.Empresa = { ...JSON.parse(JSON.stringify(e)), id: 901, tipo: 'oficina', nombre: 'Corporativo', u: Array(9).fill(null) }; g.emp.push(o); R.contratarVarios(g, e, 2); R.contratarVarios(g, o, 8); g.rh.clima = 70; for (let j = 0; j < k; j++) R.dado(g); return { g, o, q: R.enEmpresa(g, o).find(x => x.oficio === 'asistente')! } }
+  it('dice que sí 8 de cada 10 veces y pesa en toda la empresa', () => {
+    let si = 0, fue = 0; for (let k = 0; k < 400; k++) { const { g, q, o } = base(k), meta = R.climaMeta(g), n = g.rh.gente.length; expect(AM.puede(g, R.enEmpresa(g, o).find(x => x.oficio === 'limpieza')!)).toBe(false); const r = AM.declararse(g, q)!
+      if (r.si) { si++; expect(g.rh.clima).toBe(58); expect(meta - R.climaMeta(g)).toBeCloseTo(24); expect(R.conDueno(g)).toBe(q); q.oficio = 'limpieza'; expect(R.pesoAmor(g)).toBe(12) } else { expect(g.rh.clima).toBe(65); expect(R.conDueno(g)).toBeUndefined(); expect(AM.puede(g, q)).toBe(false); if (r.fue) { fue++; expect(g.rh.gente).toHaveLength(n - 1) } } }
+    expect(si / 400).toBeGreaterThan(0.74); expect(si / 400).toBeLessThan(0.86); expect(fue).toBeGreaterThan(0)
+  })
+  it('al terminar o irse la persona, el clima se puede recuperar', () => {
+    let fue = 0, queda = 0; for (let k = 0; k < 60; k++) { const { g, q } = base(k); if (!AM.declararse(g, q)!.si) continue; const r = AM.terminar(g)!; r.fue ? fue++ : queda++; expect(R.pesoAmor(g)).toBe(0); expect(AM.terminar(g)).toBeNull(); expect(AM.declararse(g, q)).toBeNull() } expect(fue).toBeGreaterThan(0); expect(queda).toBeGreaterThan(0)
+    const { g, q } = base(0); g.rh.amor = { id: q.id, desde: 0 }; expect(L.crear(g, { ...g.emp.find(e => e.id === 901)! } as never, q)).toBeNull(); R.salir(g, q, 'renuncia'); expect(R.pesoAmor(g)).toBe(0)
   })
 })

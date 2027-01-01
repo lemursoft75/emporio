@@ -1,4 +1,5 @@
 import { Fragment, useState } from 'react'
+import * as AM from '../motor/amor'
 import * as CP from '../motor/cambios'
 import * as COR from '../motor/corporativo'
 import { CARGA, esPlanta, nombreOficio } from '../motor/datos'
@@ -26,6 +27,7 @@ export function Equipo({ ini, pestana = 0, ...c }: Ctx & { ini?: Puesto; pestana
   return <>
     <h2>Recursos humanos</h2>
     <div className="cifras"><div><b>{R.plantillaTotal(g)}</b><span>personas</span></div><div><b>{corta(nomina)}</b><span>nómina al mes</span></div><div><b>{Math.round(r.clima)}</b><span>clima laboral{Math.abs(meta - r.clima) > 1.5 ? (meta > r.clima ? ', subiendo' : ', bajando') : ' de 100'}</span></div></div>
+    {R.pesoAmor(g) > 0 && <p className="mal">Tu relación con {R.conDueno(g)!.nombre} le quita {R.pesoAmor(g)} puntos al clima laboral.</p>}
     <div className="seg">{['Organigrama', 'Nómina', `Problemas${r.casos.length ? ` (${r.casos.length})` : ''}`].map((t, i) => <button key={i} aria-pressed={tab === i} onClick={() => setTab(i)}>{t}</button>)}</div>
     {tab === 2 && <Conflictos {...c} />}
     {tab === 1 && <Nomina {...c} />}
@@ -88,6 +90,21 @@ function Expediente({ g, q, p }: { g: M.Estado; q: R.Empleado | R.Ejecutivo; p?:
       <ul className="not">{(todo ? l : l.slice(0, 4)).map((r, i) => <li key={i}><small>{M.fecha(r.dia)}</small><b>{r.tit}</b>{r.acta && r.tit !== 'Acta levantada' && <span className="mal"> · {r.susp ? 'Acta y suspensión' : 'Acta'}</span>}{r.txt && <span className="bloque">{r.txt}</span>}{r.res && <span className="bloque">{r.res}</span>}{r.quien && <small>Lo atendió {r.quien}</small>}</li>)}</ul>
       {l.length > 4 && !todo && <button onClick={() => setTodo(true)}>Ver los {l.length} reportes</button>}</>}</>
 }
+/** La relación del dueño con su asistente: se avisa el riesgo, se confirma y se ve la respuesta. */
+function Relacion({ g, q, cambio, aviso }: Pick<Ctx, 'g' | 'cambio' | 'aviso'> & { q: R.Empleado }) {
+  const [ask, setAsk] = useState(false), con = R.conDueno(g) === q, n = q.nombre.split(' ')[0], caro = plata(R.finiquito(g, q)), de10 = (v: number) => `${Math.round(v * 10)} de cada 10 veces`
+  const fin = (r: AM.Respuesta | null) => { setAsk(false); cambio(); if (r) aviso(r.t) }
+  if (con) return <div className="opina op-acepta" role="status"><b>{n} te dijo que sí. Tienen una relación</b><p>Toda la empresa lo sabe y teme favoritismos. Mientras siga, el clima laboral tiende a {R.pesoAmor(g)} puntos menos.</p>
+    {q.oficio === 'asistente' && <p>Si pasa a un puesto que no dependa directamente de ti, el daño baja a la mitad.</p>}
+    {ask ? <><p>Al terminar, el clima se recupera poco a poco. {n} puede renunciar: ocurre {de10(AM.AMOR.rompe)}. Pagarías {caro} de finiquito y podría demandarte.</p><div className="fila"><button className="principal" onClick={() => fin(AM.terminar(g))}>Sí, terminar</button><button onClick={() => setAsk(false)}>Cancelar</button></div></>
+      : <div className="fila"><button onClick={() => setAsk(true)}>Terminar la relación</button></div>}</div>
+  if (q.dueno) return <p className="nota">{q.dueno === 'no' ? `${n} te dijo que no. Su trato es solo de trabajo y no puedes volver a preguntarle.` : `Tu relación con ${n} terminó.`}</p>
+  if (!AM.puede(g, q)) return null
+  return ask ? <div className="opina op-no"><b>¿Iniciar una relación con {n}?</b><p>Trabaja directamente para ti, así que hay un conflicto de interés.</p>
+    <ul><li>Te dirá que sí {de10(AM.AMOR.si)}.</li><li>Si dice que sí, cae de golpe el clima laboral de toda la empresa y seguirá bajo mientras dure. Con mal clima hay más renuncias, faltantes y conflictos.</li><li>Si dice que no, el ambiente queda tenso y puede renunciar, con riesgo de demanda.</li></ul>
+    <div className="fila"><button className="peligro" onClick={() => fin(AM.declararse(g, q))}>Sí, decírselo</button><button onClick={() => setAsk(false)}>Cancelar</button></div></div>
+    : <div className="fila"><button onClick={() => setAsk(true)}>Iniciar una relación</button></div>
+}
 /** Elige otro puesto, se ve qué opina la persona y se confirma o no. */
 function CambiarPuesto({ g, q, cambio, aviso }: Pick<Ctx, 'g' | 'cambio' | 'aviso'> & { q: R.Empleado }) {
   const [id, setId] = useState(''), l = CP.destinos(g, q), d = l.find(x => x.id === id), o = d && CP.opinion(g, q, d), va = d?.con && CP.suPuesto(g, q), ov = d?.con && va && CP.opinion(g, d.con, va), n = q.nombre.split(' ')[0]; if (!l.length) return null
@@ -110,6 +127,7 @@ function FilaAux({ g, q, cambio, aviso }: Pick<Ctx, 'g' | 'cambio' | 'aviso'> & 
   return <div><button aria-expanded={on} onClick={() => { setOn(!on); setAsk(false) }}><span className="fila izq"><Iniciales n={q.nombre} img={q.img} /><span>{q.nombre}<small className="bloque">Auxiliar, {R.datosPuesto(p).nombre}</small></span></span><b>{plata(q.sueldo)}</b></button>
     {on && <div className="ficha"><Identidad g={g} q={q} id={`aux-${q.id}`} cambio={cambio} aviso={aviso} /><h4>Perfil laboral</h4><dl><dt>Habilidad</dt><dd>{Math.round(q.hab)} / 100</dd><dt>Antigüedad</dt><dd>{antig(g, q.desde)}</dd><dt>Riesgo de que renuncie este mes</dt><dd className={alto > 0.04 ? 'mal' : ''}>{pct(alto)}</dd><dt>Incidentes</dt><dd>{q.inc ?? 0}</dd><dt>Actas en 12 meses</dt><dd className={R.actas(g, q) ? 'mal' : ''}>{R.actas(g, q)} de {R.ACTAS}</dd>{R.ausente(g, q) && <><dt>Hoy</dt><dd className="mal">no vino</dd></>}<dt>Si renuncia pagas</dt><dd>{plata(R.finiquito(g, q))}</dd><dt>Si lo despides pagas</dt><dd className={R.conCausa(g, q) ? '' : 'mal'}>{plata(R.costoDespido(g, q))}</dd></dl><Expediente g={g} q={q} />
       <CambiarPuesto key={p} g={g} q={q} cambio={cambio} aviso={aviso} />
+      <Relacion key={`r${q.id}`} g={g} q={q} cambio={cambio} aviso={aviso} />
       {ask ? <><p>Despedir a {q.nombre} cuesta {plata(R.costoDespido(g, q))} y baja el clima laboral.{R.conCausa(g, q) && ' Tiene tres actas: no hay indemnización.'}</p><div className="fila"><button className="peligro" onClick={() => { R.despedirEmpleado(g, q); cambio(); aviso(`${q.nombre} ya no trabaja aquí.`) }}>Sí, despedir</button><button onClick={() => setAsk(false)}>Cancelar</button></div></>
         : <div className="fila"><button onClick={() => { E.aumento(g, q, 0.05); cambio() }}>Subir sueldo 5 %</button><button onClick={() => setAsk(true)}>Despedir</button></div>}</div>}</div>
 }
@@ -130,6 +148,7 @@ function Nomina({ g, cambio, aviso, abrir }: Ctx) {
       {lista.map(p => { const e = es.find(x => x.id === p.emp)!, on = q === p.id, alto = R.riesgo(g, p); return <div key={p.id}><button aria-expanded={on} onClick={() => { setQ(on ? null : p.id); setAsk(false) }}><span className="fila izq"><Iniciales n={p.nombre} img={p.img} /><span>{p.nombre}<small className="bloque">{nombreOficio(p.oficio, e.tipo)}, {e.nombre}{donde(g, e) && `, ${donde(g, e)}`}</small>{p.oficio === 'encargado' && <BarraEstres x={p} />}</span></span><b>{plata(p.sueldo)}</b></button>
         {on && <div className="ficha"><Identidad g={g} q={p} id="retoque" cambio={cambio} aviso={aviso} /><h4>Perfil laboral</h4><dl><dt>Habilidad</dt><dd>{Math.round(p.hab)} / 100</dd><dt>Antigüedad</dt><dd>{antig(g, p.desde)}</dd><dt>Riesgo de que renuncie este mes</dt><dd className={alto > 0.04 ? 'mal' : ''}>{pct(alto)}</dd><dt>Incidentes</dt><dd>{p.inc ?? 0}</dd><dt>Actas en 12 meses</dt><dd className={R.actas(g, p) ? 'mal' : ''}>{R.actas(g, p)} de {R.ACTAS}</dd>{R.ausente(g, p) && <><dt>Hoy</dt><dd className="mal">no vino</dd></>}<dt>Si renuncia pagas</dt><dd>{plata(R.finiquito(g, p))}</dd><dt>Si lo despides pagas</dt><dd className={R.conCausa(g, p) ? '' : 'mal'}>{plata(R.costoDespido(g, p))}</dd></dl><Expediente g={g} q={p} />
           <CambiarPuesto key={p.emp} g={g} q={p} cambio={cambio} aviso={aviso} />
+          <Relacion key={`r${p.id}`} g={g} q={p} cambio={cambio} aviso={aviso} />
           {ask ? <><p>Despedir a {p.nombre} cuesta {plata(R.costoDespido(g, p))} y baja el clima laboral.{R.conCausa(g, p) && ' Tiene tres actas: no hay indemnización.'}</p><div className="fila"><button className="peligro" onClick={() => { R.despedirEmpleado(g, p); setQ(null); setAsk(false); cambio(); aviso(`${p.nombre} ya no trabaja aquí.`) }}>Sí, despedir</button><button onClick={() => setAsk(false)}>Cancelar</button></div></>
             : <div className="fila"><button onClick={() => { E.aumento(g, p, 0.05); cambio() }}>Subir sueldo 5 %</button>{p.oficio !== 'encargado' && R.supervisable(e) && <button onClick={() => { R.ascender(g, p); cambio(); aviso(`${p.nombre} ya supervisa ${e.nombre}.`) }}>Ascender a supervisor</button>}<button onClick={() => setAsk(true)}>Despedir</button></div>}</div>}</div> })}</div>
     {!r.gente.length && <p>Todavía no tienes empleados: solo estás tú.</p>}

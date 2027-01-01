@@ -47,6 +47,8 @@ Una partida incluye las cuatro ciudades. `Estado.ciudad` es la que está en uso 
 
 ## Estrés y jerarquía
 
+`src/motor/amor.ts` es la relación del dueño con su asistente: 80 % de que acepte, golpe al clima de toda la empresa y la mitad del daño si la persona cambia de puesto.
+
 `src/motor/cambios.ts` mueve a alguien de puesto o departamento sin ascenderlo (`destinos`). `opinion` dice antes de confirmar si quiere, si aceptaría de mala gana o si no quiere, con el riesgo de renuncia y de demanda; `cambiar` lo aplica y mueve el clima.
 
 `src/motor/estres.ts` calcula el estrés del dueño, la dirección, las gerencias, las jefaturas y los supervisores: de dónde viene, qué provoca arriba de 85 % y de 95 %, y qué salidas hay. Los puestos de apoyo son `ger:<departamento>` y `jef:<departamento>`; Marketing y TI no tienen jefatura (`sinJef`); Auditoría (de Contraloría) y Mantenimiento (de Finanzas) solo son gerencias (`debajo`). `con` abre una dirección al tener cierto edificio, y las `opcional` no penalizan si están vacantes (`pendientes`). Cada tipo de negocio reporta a las áreas de `areas`. `dg` es la Dirección General, que se abre al llegar a la presidencia (10 tiendas o 3 fábricas).

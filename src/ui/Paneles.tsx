@@ -24,7 +24,7 @@ import { esPlanta } from '../motor/industrial'
 import { Oficina } from './Oficina'
 import { Aspira } from './Personas'
 import { Apoyo, Bolsa } from './Bolsa'
-import { cuentasCedis, esApoyo } from '../motor/corporativo'
+import { cuentasCedis, esApoyo, oficina } from '../motor/corporativo'
 
 const { P } = D
 export interface Ctx { g: Estado; cambio: () => void; abrir: (e: Empresa) => void; aviso: (t: string) => void; cerrar: () => void; /** abre un lugar del mapa con el negocio ya elegido */ lote?: (x: number, y: number, tipo: Tipo) => void }
@@ -51,6 +51,7 @@ export function Plaza({ g, cambio, aviso, cerrar }: Ctx) {
 // ---------- Terreno o local ----------
 export function Terreno({ x, y, ini, ...c }: Ctx & { x: number; y: number; ini?: { tipo: Tipo; ps: string[] } }) {
   const { g } = c, t = g.mapa[M.idx(x, y)], ci = M.ciudad(g), renta = M.seRenta(g, x, y)
+  const atiende = g.emp.find(e => e.co === 0 && e.id === g.rh.dueno)
   const tipos = (['tienda', 'taller', 'oficina', 'fabrica', 'granja', 'cedis'] as Tipo[]).filter(k => M.permitido(g, k, x, y))
   const [tipo, setTipo] = useState<Tipo | undefined>(ini && tipos.includes(ini.tipo) ? ini.tipo : g.inicio === 'taller' && tipos.includes('taller') && !g.emp.some(e => e.co === 0) ? 'taller' : tipos[0]), [ps, setPs] = useState<string[]>(ini?.ps ?? [])
   const cabeSuper = t.t === 'lote' && tipos.includes('tienda'), [sup, setSup] = useState(cabeSuper && ini?.tipo === 'tienda' && !ini.ps.length)
@@ -77,9 +78,10 @@ export function Terreno({ x, y, ini, ...c }: Ctx & { x: number; y: number; ini?:
       {tipo === 'taller' && ps[0] && <NotaTaller g={g} p={ps[0]} />}
       {tipo === 'granja' && <p className="nota">Todo lo que cosechas se queda en tus negocios. La verdura va directo a tus tiendas; lo demás lo usan tus talleres y fábricas. En cada casilla de ventas puedes permitir que también le venda a otros.</p>}
       <dl><dt>{renta ? `Depósito, ${D.DEPOSITO} meses de renta` : 'Terreno'}</dt><dd>{plata(renta ? mes * D.DEPOSITO : M.precioSuelo(g, x, y))}</dd><dt>{tipo === 'taller' ? 'Equipo y adaptación' : tipo === 'oficina' && renta ? 'Adaptar y amueblar' : renta ? 'Adaptar: enfriadores, estantes y caja' : 'Construcción'}</dt><dd>{plata(M.costoObra(g, tipo, x, y, ps))}</dd>{max > 0 && <><dt>Equipar {n} departamentos</dt><dd>{plata(n * M.costoDepto(g, tipo))}</dd></>}<dt>Te queda en caja</dt><dd className={caja < total + res ? 'mal' : ''}>{plata(caja - total)}</dd>{res > 0 && <><dt>De eso, reserva que pide tu banco</dt><dd>{plata(res)}</dd></>}</dl>
+      {tipo === 'oficina' && atiende && <p className="nota">Al abrirla trabajarás aquí y dejarás de atender {atiende.nombre}. Asegúrate de tener ahí personal completo y a alguien que supervise.</p>}
       {tipo === 'tienda' && <p className="nota">Guarda dinero para mercancía, sueldos y la renta de los primeros meses.</p>}
       <div className="pie"><button className="principal" disabled={(max > 0 && !ps.length) || caja < total + res} onClick={() => {
-        const e = M.construir(g, 0, tipo, x, y, ps); if (e) { c.cambio(); c.abrir(e); c.aviso(g.rh.dueno === e.id && tipo === 'taller' ? `Abriste ${e.nombre}. Tú trabajas ahí; contrata a una persona más.` : g.rh.dueno === e.id ? `${e.nombre} abierta. Tú la atiendes; contrata cuando lo necesites.` : `${e.nombre} lista. Falta contratar personal.`) }
+        const e = M.construir(g, 0, tipo, x, y, ps); if (e) { c.cambio(); c.abrir(e); c.aviso(tipo === 'oficina' ? g.avisos.find(a => a.dia === g.dia && a.txt.startsWith(`Ya trabajas en ${e.nombre}`))?.txt ?? `${e.nombre} lista. Ahí trabajas tú; falta contratar personal.` : g.rh.dueno === e.id && tipo === 'taller' ? `Abriste ${e.nombre}. Tú trabajas ahí; contrata a una persona más.` : g.rh.dueno === e.id ? `${e.nombre} abierta. Tú la atiendes; contrata cuando lo necesites.` : `${e.nombre} lista. Falta contratar personal.`) }
       }}>{renta ? 'Rentar y abrir' : 'Construir'} por {corta(total)}</button>{caja < total + res && <p className="mal">Te faltan {corta(total + res - caja)}{res > 0 && `, contando los ${corta(res)} de reserva que pide tu banco`}.</p>}</div></>}
     </>}
   </>
@@ -168,7 +170,7 @@ function Personal({ g, cambio, aviso, e }: Ctx & { e: Empresa }) {
     {!q.length && !soy ? <p className="mal">Nadie atiende aquí: no {e.tipo === 'tienda' ? 'vende' : esApoyo(e) ? 'trabaja' : 'produce'}.</p> : faltan > 0 ? <p className="mal">{faltan === 1 ? 'Falta 1 persona' : `Faltan ${faltan} personas`} para {e.tipo === 'tienda' ? 'atender a todos los clientes' : esApoyo(e) ? 'que trabaje completo' : 'producir a toda su capacidad'}.</p> : <p>{esApoyo(e) ? 'El personal está completo.' : `El personal alcanza para lo que se ${e.tipo === 'tienda' ? 'vende' : 'produce'}.`}</p>}
     {!esApoyo(e) && !RH.conMando(g, e) && q.length > 0 && <p className="nota">Sin ti y sin supervisor se atiende 12 % peor y sube la merma. Asciende a alguien en Equipo, Nómina.</p>}
     <Aspirantes g={g} cambio={cambio} aviso={aviso} e={e} />
-    <div className="fila">{e.tipo === 'tienda' && !soy && <button onClick={() => { g.rh.dueno = e.id; cambio(); aviso(`Ahora atiendes ${e.nombre}.`) }}>Atender yo esta tienda</button>}{e.tipo === 'taller' && !soy && <button onClick={() => { g.rh.dueno = e.id; cambio(); aviso(`Ahora trabajas en ${e.nombre}: necesita una persona menos.`) }}>Trabajar yo en este taller</button>}</div>
+    <div className="fila">{e.tipo === 'tienda' && !soy && !oficina(g) && <button onClick={() => { g.rh.dueno = e.id; cambio(); aviso(`Ahora atiendes ${e.nombre}.`) }}>Atender yo esta tienda</button>}{e.tipo === 'taller' && !soy && !oficina(g) && <button onClick={() => { g.rh.dueno = e.id; cambio(); aviso(`Ahora trabajas en ${e.nombre}: necesita una persona menos.`) }}>Trabajar yo en este taller</button>}</div>
     {e.tipo === 'tienda' && <><h3>Seguridad</h3>{e.seguro ? <p>Con cámaras y control de inventario pierdes {pct(RH.merma(g, e))} de la venta en merma y robo.</p> : <><p>Se estima que pierdes {pct(RH.merma(g, e))} de la venta en merma, robo y limpieza. Con cámaras, rejas y conteo bajaría a {pct(RH.merma(g, { ...e, seguro: true }))}, por {plata(D.SEGURIDAD.mes * g.pl)} al mes.</p><button disabled={caja < D.SEGURIDAD.costo * g.pl} onClick={() => { if (M.asegurar(g, e)) { cambio(); aviso('Seguridad instalada.') } }}>Instalar por {corta(D.SEGURIDAD.costo * g.pl)}</button></>}</>}
     {e.tipo === 'tienda' && <><h3>Trastienda</h3>{e.empaca ? <p>Empacas granos y botanas a granel: te cuestan {pct(D.EMPACAR.ahorro)} menos.</p> : <><p>Con selladora, báscula y bolsas empacas tú los granos y las botanas, y te cuestan {pct(D.EMPACAR.ahorro)} menos.</p>{e.u.some(u => u?.t === 'venta' && u.p && D.EMPACAR.productos.includes(u.p)) ? <button disabled={caja < D.EMPACAR.costo * g.pl} onClick={() => { if (M.empacar(g, e)) { cambio(); aviso('Ya empacas en la trastienda.') } }}>Equipar por {corta(D.EMPACAR.costo * g.pl)}</button> : <p className="nota">Esta tienda no vende ninguno de los dos.</p>}</>}</>}
     {e.rentado && <><h3>Local rentado</h3><p>Pagas {plata(M.rentaMes(g, e.x, e.y))} al mes. Comprarlo cuesta {corta(valor)} menos tu depósito.</p>{caja >= D.CAJA_COMPRAR ? <button disabled={caja < valor - e.suelo} onClick={() => { if (M.comprarLocal(g, e)) { cambio(); aviso('El local ya es tuyo: no pagas más renta.') } }}>Comprar por {corta(valor - e.suelo)}</button> : <p className="nota">Podrás comprar cuando tengas 1.5 millones de pesos en caja.</p>}</>}

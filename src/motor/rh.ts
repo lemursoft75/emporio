@@ -200,7 +200,7 @@ export const costoVacante = (g: Estado) => Math.round(D.COSTO_VACANTE * g.pl)
 export const costoAlta = (g: Estado) => Math.round(D.COSTO_ALTA * g.pl)
 function aspirante(g: Estado, o: Oficio, ci: string): Aspirante {
   const de = (a: string[]) => a[Math.floor(azar(g) * a.length)], hab = Math.round(Math.max(15, Math.min(85, 25 + azar(g) * 45 + (g.rh.politica - 1) * 80)))
-  const nombre = `${de(PERSONAS)} ${de(APELLIDOS)} ${de(APELLIDOS)}`, edu = estudios(`${nombre}·${hab}·${g.dia}`)
+  const nombre = `${sinTocayo(PERSONAS, de(PERSONAS), ejes(g).map(e => e.nombre))} ${de(APELLIDOS)} ${de(APELLIDOS)}`, edu = estudios(`${nombre}·${hab}·${g.dia}`)
   return { nombre, hab, edu, pide: Math.round((sueldoOficio(g, o, ci) * g.rh.politica * (0.94 + hab / 800) * efecto(edu).pide) / 50) * 50 }
 }
 /** Publica `n` vacantes: llegan dos aspirantes más que lugares. Los de otras empresas siguen esperando. */
@@ -285,15 +285,18 @@ export const rotacion = (g: Estado) => g.rh.bajas.filter(b => b.dia > g.dia - 36
 // ---------- Contratación ----------
 const NOMBRES = ['Andrés', 'Lucía', 'Rodrigo', 'Ximena', 'Gerardo', 'Paola', 'Joaquín', 'Carmen', 'Óscar', 'Daniela', 'Sergio', 'Karla']
 const PERSONAS = ['Lucía', 'Andrés', 'Ximena', 'Mateo', 'Rosa', 'Emilio', 'Itzel', 'Gerardo', 'Carmen', 'Iván', 'Nayeli', 'Tomás', 'Paola', 'Marcos', 'Jimena', 'Raúl', 'Yazmín', 'Óscar', 'Daniela', 'Sergio', 'Abril', 'Hugo', 'Karla', 'Noé']
+/** El siguiente nombre de la lista que nadie lleva, para no confundir a la dirección con el personal. */
+const sinTocayo = (l: string[], n: string, usan: string[]) => { const v = new Set(usan.map(x => x.split(' ')[0])), i = l.indexOf(n); return l.map((_, k) => l[(i + k) % l.length]).find(x => !v.has(x)) ?? n }
 const MUJERES = ['Lucía', 'Ximena', 'Rosa', 'Itzel', 'Carmen', 'Nayeli', 'Paola', 'Jimena', 'Yazmín', 'Daniela', 'Abril', 'Karla']
 /** Sale del nombre con el que llegó, salvo que el jugador elija otra cosa. */
 export const esMujer = (q: { nombre: string; orig?: string; gen?: 'm' | 'h' }) => (q.gen ? q.gen === 'm' : MUJERES.includes((q.orig ?? q.nombre).split(' ')[0]))
 const APELLIDOS = ['Canul', 'Pech', 'Dzul', 'Cámara', 'Peniche', 'Chan', 'Herrera', 'Góngora', 'Ku', 'Medina', 'Solís', 'Uc', 'Zapata', 'Balam', 'Rosado', 'Montes', 'Cauich']
 export function buscar(g: Estado, p: Puesto) {
   const de = (a: string[]) => a[Math.floor(azar(g) * a.length)]
+  const mandan = ejes(g).map(e => e.nombre), otros: string[] = [...mandan, ...g.rh.gente.map(q => q.nombre)]
   g.rh.cand[p] = [0, 1, 2].map(k => {
     const hab = Math.round(32 + k * 16 + azar(g) * 16)
-    const nombre = `${de(NOMBRES)} ${de(APELLIDOS)}`, edu = estudios(`${nombre}·${hab}·${g.dia}`, true)
+    const nombre = `${sinTocayo(NOMBRES, de(NOMBRES), otros)} ${de(APELLIDOS)}`, edu = estudios(`${nombre}·${hab}·${g.dia}`, true)
     return { nombre, hab, edu, pide: Math.round((sueldoMercado(g, p, hab) * (0.94 + azar(g) * 0.14) * efecto(edu).pide / efecto('Licenciatura').pide) / 100) * 100 }
   })
 }

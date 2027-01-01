@@ -367,7 +367,7 @@ export function construir(g: Estado, co: number, tipo: Tipo, x: number, y: numbe
   for (const [i, t, p] of plantilla(tipo, ps)) ponerDepto(g, e, i, t, p)
   if (tipo === 'granja' && co === 0) for (const u of e.u) if (u?.t === 'venta') u.interno = true
   if (co === 0) anotar(g, 'Crecimiento', `abre:${e.id}`, suelo + e.obra, (_, t) => `Apertura de ${e.nombre} en ${ciudad(g).nombre}, ${pesos(t)}${ps.length ? `: ${ps.slice(0, 4).map(p => D.P[p].nombre.toLowerCase()).join(', ')}` : ''}`)
-  if (co === 0) { if (tipo === 'tienda' && [3, 4, 5, 8].includes(tiendasDe(g, 0).length)) avisar(g, tiendasDe(g, 0).length === 4 ? 'Con 4 tiendas ya necesitas reparto y contador: es un gasto central nuevo cada mes.' : `Con ${tiendasDe(g, 0).length} tiendas compras en volumen: los mayoristas te dan ${(D.volumen(tiendasDe(g, 0).length) * 100).toLocaleString('es-MX')} % de descuento.`, 'info'); if (!g.emp.some(f => f.id === g.rh.dueno)) g.rh.dueno = e.id; RH.abrirPuestos(g) }
+  if (co === 0) { if (tipo === 'tienda' && [3, 4, 5, 8].includes(tiendasDe(g, 0).length)) avisar(g, tiendasDe(g, 0).length === 4 ? 'Con 4 tiendas ya necesitas reparto y contador: es un gasto central nuevo cada mes.' : `Con ${tiendasDe(g, 0).length} tiendas compras en volumen: los mayoristas te dan ${(D.volumen(tiendasDe(g, 0).length) * 100).toLocaleString('es-MX')} % de descuento.`, 'info'); if (!g.emp.some(f => f.id === g.rh.dueno)) g.rh.dueno = e.id; if (tipo === 'oficina') COR.mudarDueno(g); RH.abrirPuestos(g) }
   return e
 }
 export const costoPlaza = (g: Estado, id = g.ciudad) => Math.round((D.PLAZA.costo * ciudadId(id).inversion * g.pl) / 1000) * 1000

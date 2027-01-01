@@ -17,6 +17,7 @@ export function marcha(g: Estado, e: Empresa) {
 }
 type Reparto = { gente: Persona[]; fuera: number }
 const mandos = (l: Empleado[]) => { const m = l.find(q => q.oficio === 'encargado'); return { m, resto: l.filter(q => q !== m) } }
+import { rotular } from './rotulo'
 
 /** Primero las máquinas y el empaque; con una avería, alguien del personal la revisa. */
 export function reparteFabrica(l: Empleado[], falla: boolean): Reparto {
@@ -82,7 +83,7 @@ export function Planta({ g, e }: { g: Estado; e: Empresa }) {
     : tal ? (!hoy.length && !soy ? 'El taller está solo: nadie produce.' : !m.p ? 'Falta elegir qué producir.' : m.falla ? 'Hay un equipo descompuesto: se produce menos hasta que lo resuelvas.' : !m.anda ? m.sobra ? 'Ayer no se produjo: ya hay producto de sobra sin vender.' : 'Ayer no se produjo. Revisa que haya materia prima y dinero.' : '')
     : !fab ? (hoy.length ? '' : 'El centro está solo: nadie recibe ni reparte.') : !hoy.length ? 'La fábrica está sola: nadie produce.' : m.falla ? (anda ? 'Hay una máquina descompuesta: la banda avanza despacio hasta que lo resuelvas.' : 'Hay una máquina descompuesta y la banda está parada.') : !m.p ? 'La banda está parada: falta elegir qué producir.' : !anda ? m.sobra ? 'La banda está parada: ya hay producto de sobra sin vender.' : 'La banda está parada: ayer no se produjo. Revisa que haya materia prima y dinero.' : ''
   return <div className="interior">
-    <Escenario key={m.giro} lugar={l} fondo={fab ? 'f-' + m.giro : tal ? 't-' + cuarto : gra ? 'granja' : 'cedis'} gente={gente} ver={ver} tocar={id => setVer(ver === id ? null : id)} alt={`Interior de ${e.nombre}: ${hoy.length} ${hoy.length === 1 ? 'persona trabajando' : 'personas trabajando'}.`}>
+    <Escenario key={m.giro} lugar={l} fondo={fab ? 'f-' + m.giro : tal ? 't-' + cuarto : gra ? 'granja' : 'cedis'} gente={rotular(g, gente)} ver={ver} tocar={id => setVer(ver === id ? null : id)} alt={`Interior de ${e.nombre}: ${hoy.length} ${hoy.length === 1 ? 'persona trabajando' : 'personas trabajando'}.`}>
       {fab && m.p && <Banda l={l} p={m.p} insumo={m.insumo} sola={SIN_ENTRADA.includes(m.giro)} paso={!anda ? 'parada' : m.falla ? 'lenta' : 'anda'} />}
     </Escenario>
     <p aria-live="polite">{ver === 'tu' && soy ? oficina ? <>Estás en tu oficina: {jefe!.nombre.split(' ')[0]} supervisa el taller.</> : <>Aquí trabajas tú: ahorras un sueldo.</> : q ? <><b>{q.nombre}</b>, {D.OFICIOS[q.oficio].nombre.toLowerCase()}. Habilidad {Math.round(q.hab)} de 100{(q.tenso ?? 0) > g.dia ? '. Sigue de malas' : ''}.</> : <>{estado}{hoy.length > 0 && ' Toca a alguien de tu personal para ver quién es.'}

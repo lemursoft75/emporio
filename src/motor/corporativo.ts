@@ -1,6 +1,6 @@
 // Lo que llega con las diez tiendas: oficina corporativa y centro de distribución con reparto propio.
 import * as D from './datos'
-import { cuantas, tiendasDe, type Empresa, type Estado } from './motor'
+import { avisar, cuantas, tiendasDe, type Empresa, type Estado } from './motor'
 import * as R from './rh'
 
 const mias = (g: Estado, t: D.Tipo) => g.emp.filter(e => e.co === 0 && e.tipo === t)
@@ -17,6 +17,13 @@ export function reparto(g: Estado, e: Empresa) {
   const cs = mias(g, 'cedis'); if (!cs.length) return 0
   const cap = cs.reduce((a, c) => a + D.CEDIS.tiendas * R.rendimiento(g, c), 0)
   return Math.min(1, cap / cuantas(g, 0)) * (cs.some(c => c.ci === e.ci) ? 1 : D.CEDIS.lejos)
+}
+/** Con corporativo, el dueño trabaja ahí y deja de atender la tienda o el taller donde estaba. */
+export function mudarDueno(g: Estado) {
+  const o = oficina(g); if (!o || g.rh.dueno === o.id) return
+  const e = g.emp.find(q => q.id === g.rh.dueno && q.co === 0); g.rh.dueno = o.id; if (!e) return
+  const n = Math.max(0, R.necesita(g, e) - R.enEmpresa(g, e).length), sin = !R.conMando(g, e)
+  avisar(g, `Ya trabajas en ${o.nombre} y dejaste de atender ${e.nombre}.${n || sin ? ` Ahí te falta ${[n && (n === 1 ? 'contratar a 1 persona' : `contratar a ${n} personas`), sin && 'ascender a alguien a supervisor'].filter(Boolean).join(' y ')}.` : ''}`, n || sin ? 'mal' : 'info')
 }
 /** Cuánto trabaja hoy el corporativo, de 0 a 1. */
 export const apoyo = (g: Estado) => { const o = oficina(g); return o ? R.rendimiento(g, o) : 0 }

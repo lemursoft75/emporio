@@ -6,7 +6,7 @@ import { MAX, useZoom } from './zoom'
 const DIBUJOS = Object.fromEntries(Object.entries(import.meta.glob<string>('../interior/*.webp', { eager: true, query: '?no-inline', import: 'default' })).map(([k, v]) => [k.split('/').pop()!.replace('.webp', ''), v]))
 export interface Persona extends Quien {
   /** dibujo de frente */ img: string; /** de espaldas, si hay */ atras?: string; /** en su escritorio, y hacia dónde mira ese dibujo */ silla?: string
-  /** con nombre se puede tocar */ nombre?: string; /** letrero o retrato que lo acompaña */ cara?: ReactNode; sentado?: boolean; /** cuánto más alto es su dibujo, por ejemplo con carrito */ talla?: number
+  /** con nombre se puede tocar */ nombre?: string; /** lo que dice su letrero */ rotulo?: string; /** letrero o retrato que lo acompaña */ cara?: ReactNode; sentado?: boolean; /** cuánto más alto es su dibujo, por ejemplo con carrito */ talla?: number
 }
 /** Un local visto desde arriba con su gente caminando. */
 export function Escenario({ lugar: l, fondo, alt, gente, ver, tocar, children }: { lugar: Lugar; fondo: string; alt: string; gente: Persona[]; ver?: string | null; tocar?: (id: string) => void; /** lo que se mueve sin ser gente */ children?: ReactNode }) {
@@ -31,7 +31,7 @@ export function Escenario({ lugar: l, fondo, alt, gente, ver, tocar, children }:
   }, [])
   const { nivel, acerca, aleja } = useZoom(lupa, local)
   // Cada quien lleva su nombre: en letra chica si son muchos, y normal al acercarse o al tocar a alguien.
-  const muchos = gente.filter(p => p.nombre).length > 4 && nivel < 1.5, letrero = (p: Persona) => p.cara ?? (p.nombre && <b className={muchos && ver !== p.id ? 'nombre chico' : 'nombre'}>{p.nombre.split(' ')[0]}</b>)
+  const muchos = gente.filter(p => p.nombre).length > 4 && nivel < 1.5, letrero = (p: Persona) => p.cara ?? (p.nombre && <b className={muchos && ver !== p.id ? 'nombre chico' : 'nombre'}>{p.rotulo ?? p.nombre.split(' ')[0]}</b>)
   const alto = (s?: boolean, t = 1) => ({ height: u(l.alto * t * (s ? 0.913 : 1)) })
   return <div className="marco"><div className={nivel > 1 ? 'lupa cerca' : 'lupa'} ref={lupa}><div className={llego === fondo ? 'local' : 'local espera'} ref={local} style={{ aspectRatio: `${w}/${h}` }}><img key={mal ? 'mal' : vez} className="piso" src={DIBUJOS[fondo]} alt={alt} draggable={false} onLoad={() => setLlego(fondo)} onError={() => setMal(fondo)} />{llego !== fondo && <p className="llega" role="status">{mal === fondo ? 'Este dibujo todavía no se descarga. Aparecerá cuando tengas internet; el juego sigue funcionando.' : 'Cargando el local…'}</p>}
     {l.muebles.map((m, i) => <img key={fondo + i} className="mueble" src={DIBUJOS[fondo]} alt="" draggable={false} style={{ zIndex: m.z, clipPath: recorte(m.p) }} />)}

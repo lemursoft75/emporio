@@ -1,7 +1,8 @@
 import { camino, Escena, type Quien } from '../src/ui/andar'
 import * as LU from '../src/ui/lugares'
 import { pisos, reparteOficina } from '../src/ui/Oficina'
-import { compradores, reparte, reparteSuper } from '../src/ui/Interior'
+import { rotular } from '../src/ui/rotulo'
+import { compradores, jefeEn, reparte, reparteSuper } from '../src/ui/Interior'
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { marcha, Planta, reparteCedis, reparteFabrica, reparteGranja, reparteTaller, tuLugar } from '../src/ui/Planta'
@@ -256,6 +257,14 @@ describe('cuatro ciudades en una partida', () => {
   }, 60000)
 })
 describe('diez direcciones', () => {
+  it('con corporativo, el dueño trabaja solo ahí y nadie parece estar en dos lugares', () => {
+    const g = M.nuevaPartida('merida', 'X', 9); g.co[0].caja += 5e6; g.co[0].capital += 5e6; const t = M.sitio(g, 'tienda')!, e = M.construir(g, 0, 'tienda', t.x, t.y, ['pan'])!; expect(g.rh.dueno).toBe(e.id)
+    g.rh.ej.operaciones = { nombre: 'Daniela Ku', foto: -1, hab: 60, sueldo: 1e4, desde: 0, quejas: 0 }; g.rh.ej['jef:comercial'] = { ...g.rh.ej.operaciones, nombre: 'Óscar Uc' }; expect(jefeEn(g, e)).toBeTruthy()
+    for (let i = 0; i < 40; i++) { R.publicar(g, e); expect(R.aspirantes(g, e).some(q => /^(Daniela|Óscar) /.test(q.nombre))).toBe(false) }
+    const s = M.sitio(g, 'oficina')!, o = M.construir(g, 0, 'oficina', s.x, s.y, [])!; expect(g.rh.dueno).toBe(o.id); expect(R.necesita(g, e)).toBeGreaterThan(0); expect(jefeEn(g, e)).toBeUndefined(); expect(g.avisos.some(a => a.txt.includes(`dejaste de atender ${e.nombre}`))).toBe(true)
+    expect(reparteOficina(g, 'direccion').gente.filter(p => p.id === 'tu')).toHaveLength(1); const l = rotular(g, [{ id: 'a', nombre: 'Daniela Pech Chan' }, { id: 'b', nombre: 'Hugo Ku Uc' }] as never); expect(l.map(p => p.rotulo)).toEqual(['Daniela Pech', 'Hugo'])
+    g.rh.dueno = e.id; COR.mudarDueno(g); expect(g.rh.dueno).toBe(o.id); M.venderEmpresa(g, o); expect(g.rh.dueno).toBe(e.id); correr(g, 30); cuadra(g)
+  })
   it('nadie recibe foto sin que la elijas, y una dirección abre el corporativo', () => {
     const g = M.nuevaPartida('merida', 'X', 9); g.co[0].caja += 5e6; g.co[0].capital += 5e6; const t = M.sitio(g, 'tienda')!; M.construir(g, 0, 'tienda', t.x, t.y, ['pan'])
     const ya = (p: R.Puesto) => { if (!g.rh.abiertos.includes(p)) g.rh.abiertos.push(p); R.buscar(g, p); g.rh.cand[p]!.forEach(c => { c.gen = 'h' }) }, ok = () => M.requisitos(g, 0, 'oficina', true)[0].ok
@@ -862,7 +871,7 @@ describe('la tienda por dentro', () => {
     const antes = E.metaPuesto(g, p, g.rh.ej[p]!), ideal = E.auxIdeal(g, p), n = R.nominaDireccion(g), t = R.plantillaTotal(g); expect(ideal).toBeGreaterThanOrEqual(1); expect(ideal).toBeLessThanOrEqual(5)
     const caja = g.co[0].caja; expect(R.contratarAux(g, p)).toBeTruthy(); expect(g.co[0].caja).toBeLessThan(caja); expect(R.nominaDireccion(g)).toBe(n + R.costoAux(g)); expect(R.plantillaTotal(g)).toBe(t + 1); expect(E.metaPuesto(g, p, g.rh.ej[p]!)).toBeLessThan(antes)
     while (R.contratarAux(g, p)); expect(R.auxDe(g, p).length).toBe(5); expect(R.quitarAux(g, p)).toBeTruthy(); expect(R.auxDe(g, p).length).toBe(4)
-    expect(pisos(g)).toEqual(['gerencias']); const r = reparteOficina(g, 'gerencias'); expect(r.gente.length).toBe(6); expect(new Set(r.gente.map(x => x.id)).size).toBe(6)
+    expect(pisos(g)).toEqual(['gerencias']); const r = reparteOficina(g, 'gerencias'); expect(r.gente.length).toBe(5); expect(new Set(r.gente.map(x => x.id)).size).toBe(5); expect(r.gente.some(x => x.id === 'tu')).toBe(false)
   })
 })
 

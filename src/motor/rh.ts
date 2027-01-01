@@ -354,7 +354,9 @@ export function abrirPuestos(g: Estado) {
     g.rh.abiertos.push(p); buscar(g, p)
     avisar(g, `Tus empresas de ${ciudadId(c).nombre} necesitan una dirección regional: sin ella venden 12 % menos y pierden más mercancía. Hay candidatos en Equipo.`, 'info')
   }
-  for (const p of PUESTOS) if (n >= p.desde && !g.rh.abiertos.includes(p.id)) {
+  // Con corporativo ya se puede contratar Finanzas: la auditoría de la Bolsa pide a alguien ahí.
+  const corp = mias(g).some(e => e.tipo === 'oficina')
+  for (const p of PUESTOS) if ((n >= p.desde || (corp && p.id === 'finanzas')) && !g.rh.abiertos.includes(p.id)) {
     g.rh.abiertos.push(p.id); buscar(g, p.id)
     avisar(g, `Tu negocio creció: ya necesitas una ${p.nombre}. Hay candidatos en Equipo.`, 'info')
   }

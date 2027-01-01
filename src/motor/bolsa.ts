@@ -1,7 +1,7 @@
 // Cotizar en Bolsa: transformar la sociedad, gobierno corporativo, oferta de acciones y vida de emisora.
 // Umbrales legales tomados de la Ley del Mercado de Valores y del reglamento de la Bolsa; costos y plazos son del juego.
 import * as D from './datos'
-import { avisar, balance, gastar, sanas, type Estado } from './motor'
+import { avisar, balance, gastar, tamano, type Estado } from './motor'
 import { oficina } from './corporativo'
 import * as R from './rh'
 import * as SOC from './socios'
@@ -49,8 +49,7 @@ export function revision(g: Estado): Requisito[] {
 // ---------- Transformar la sociedad ----------
 export const costoTransformar = (g: Estado, r: Ruta) => Math.round((D.BOLSA[r].legal * g.pl) / 1000) * 1000
 export function paraTransformar(g: Estado): Requisito[] {
-  const n = sanas(g, 0)
-  return [{ txt: `Tener ${D.GRANDE} tiendas con ganancias (llevas ${n})`, ok: n >= D.GRANDE }, { txt: 'Tener oficina corporativa', ok: !!oficina(g) }]
+  return [tamano(g, 0, true), { txt: 'Tener oficina corporativa', ok: !!oficina(g) }]
 }
 export function transformar(g: Estado, r: Ruta) {
   const b = de(g), k = costoTransformar(g, r), c = g.co[0]

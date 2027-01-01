@@ -329,6 +329,12 @@ export const tiendasDe = (g: Estado, co: number) => g.emp.filter(e => e.co === c
 export const cuantas = (g: Estado, co: number) => tiendasDe(g, co).reduce((a, e) => a + (e.sup ? D.SUPER.tiendas : 1), 0)
 /** Las que ganan dinero. Los primeros tres meses, el supermercado vale por las que ganaban al entregarlas. */
 export const sanas = (g: Estado, co: number) => tiendasDe(g, co).reduce((a, e) => a + (e.sup ? (e.hist.length < 3 ? e.sup.sanas : rentable(e) ? D.SUPER.tiendas : 0) : +rentable(e)), 0)
+/** Tamaño para el corporativo y la Bolsa: 10 tiendas, 3 supermercados o una fábrica. Para la Bolsa, solo cuentan los que ganan dinero. */
+export function tamano(g: Estado, co: number, ganan: boolean) {
+  const l = g.emp.filter(e => e.co === co && (!ganan || rentable(e) || (!!e.sup && e.hist.length < 3 && e.sup.sanas >= D.SUPER.tiendas))), t = l.filter(e => e.tipo === 'tienda' && !e.sup).length, s = l.filter(e => e.sup).length, f = l.filter(e => e.tipo === 'fabrica').length, x = D.TAMANO
+  const va = [[t, 'tienda'], [s, 'supermercado'], [f, 'fábrica']].filter(([n]) => n).map(([n, q]) => `${n} ${q}${n === 1 ? '' : 's'}`), lleva = va.length > 1 ? `${va.slice(0, -1).join(', ')} y ${va.at(-1)}` : va[0] ?? 'ninguno'
+  return { ok: t / x.tiendas + s / x.supers + f / x.fabricas >= 1 - 1e-9, txt: `Tener ${x.tiendas} tiendas, ${x.supers} supermercados o una fábrica${ganan ? ', con ganancias en los últimos 3 meses' : ''} (llevas ${lleva})` }
+}
 export function requisitos(g: Estado, co: number, tipo: Tipo, rentado: boolean): { txt: string; ok: boolean }[] {
   const c = g.co[co], mias = g.emp.filter(e => e.co === co)
   if (tipo === 'tienda') return rentado ? [] : [{ txt: 'Tener 1.5 millones de pesos en caja', ok: c.caja >= D.CAJA_COMPRAR }]
@@ -336,7 +342,7 @@ export function requisitos(g: Estado, co: number, tipo: Tipo, rentado: boolean):
   if (tipo === 'taller') return co === 0 && g.inicio === 'taller' && !mias.length ? [] : [{ txt: 'Tener una tienda o un taller con ganancias en los últimos 3 meses', ok: mias.some(e => (e.tipo === 'tienda' || e.tipo === 'taller') && rentable(e)) }]
   if (tipo === 'granja') return [{ txt: 'Tener una tienda o un supermercado con ganancias', ok: sanas(g, co) > 0 }]
   if (tipo === 'cedis' || tipo === 'oficina') {
-    const k = cuantas(g, co), l = [{ txt: `Tener ${D.GRANDE} tiendas (llevas ${k})`, ok: k >= D.GRANDE }]
+    const k = cuantas(g, co), z = tamano(g, co, false), l = [tipo === 'oficina' ? { ...z, ok: z.ok || k >= D.GRANDE } : { txt: `Tener ${D.GRANDE} tiendas (llevas ${k})`, ok: k >= D.GRANDE }]
     return tipo === 'oficina' && mias.some(e => e.tipo === 'oficina') ? [...l, { txt: 'Solo puedes tener una', ok: false }] : l
   }
   // La tuya depende del producto: ver `requisitosFabrica`.

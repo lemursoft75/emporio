@@ -12,8 +12,8 @@ const Lista = ({ r }: { r: B.Requisito[] }) => <ul className="reqs">{r.map(q => 
 const parte = (v: number) => Math.round(v * 100) + ' %'
 
 export function Bolsa({ g, cambio, aviso, Linea }: P & { Linea: (p: { v: number[]; que?: string; ver?: (n: number) => string }) => React.ReactNode }) {
-  const b = g.bolsa, c = b?.cotiza, caja = g.co[0].caja, ts = M.cuantas(g, 0), [pc, setPc] = useState(0.15), [ask, setAsk] = useState(false), [ve, setVe] = useState(false)
-  if (ts < D.GRANDE && !b?.gobierno && !b?.ruta && !c) return <><h3>Cotizar en Bolsa</h3><p className="nota">Con {D.GRANDE} tiendas podrás abrir tu oficina corporativa, preparar la compañía y vender acciones. Llevas {ts}.</p></>
+  const b = g.bolsa, c = b?.cotiza, caja = g.co[0].caja, tam = M.requisitos(g, 0, 'oficina', true)[0], [pc, setPc] = useState(0.15), [ask, setAsk] = useState(false), [ve, setVe] = useState(false)
+  if (!tam.ok && !COR.oficina(g) && !b?.gobierno && !b?.ruta && !c) return <><h3>Cotizar en Bolsa</h3><p>Para abrir tu oficina corporativa, preparar la compañía y vender acciones, primero necesitas tamaño:</p><Lista r={[tam]} /><p className="nota">También puedes combinar: por ejemplo, 5 tiendas y 2 supermercados. Después tendrás que cumplir todos los requisitos de ley.</p></>
   const ruta = b?.ruta ?? null, x = ruta && B.RUTAS[ruta], para = B.paraOfrecer(g), listo = para.every(q => q.ok), o = ruta ? B.oferta(g, pc) : null, gob = B.costoGobierno(g)
   const Figura = ({ r }: { r: B.Ruta }) => { const f = B.RUTAS[r], k = B.costoTransformar(g, r), no = B.paraTransformar(g).some(q => !q.ok)
     return <section className="via"><h4>{f.nombre}</h4><p>{r === 'simple' ? `Menos trámites y costos. Le vendes solo a grandes inversionistas y el público puede tener hasta ${parte(f.tope)}.` : `Le vendes a todo el público, hasta ${parte(f.tope)}, y pagan más por tu compañía. Pide capital contable de 20 millones de UDIS (hoy ${corta(f.udis * B.udi(g))}) y vender al menos ${parte(f.minimo)}.`}</p>
@@ -35,7 +35,7 @@ export function Bolsa({ g, cambio, aviso, Linea }: P & { Linea: (p: { v: number[
     {ruta && x ? <><p>{b!.meses >= x.meses ? `Ya eres ${x.figura}.` : `En proceso: ${x.figura}, ${b!.meses} de ${x.meses} meses auditados.${b!.gobierno ? '' : ' Está detenido: falta tu gobierno corporativo.'}`}</p>
       {ruta === 'simple' && !ve && <button onClick={() => setVe(true)}>Ver la oferta clásica</button>}{ve && ruta === 'simple' && <><p className="nota">Cambiar de figura reinicia los meses de auditoría.{c ? ' Tus acciones siguen operando mientras tanto.' : ''}</p><Figura r="clasica" /></>}
       {ruta === 'clasica' && !c && <button disabled={caja < B.costoTransformar(g, 'simple')} onClick={() => { if (B.transformar(g, 'simple')) { cambio(); aviso('Cambiaste a emisora simplificada.') } }}>Cambiar a simplificada por {corta(B.costoTransformar(g, 'simple'))}</button>}</>
-      : <><Lista r={B.paraTransformar(g)} /><Figura r="simple" /><Figura r="clasica" /></>}
+      : <><Lista r={B.paraTransformar(g)} /><p className="nota">También cuenta una combinación, por ejemplo 5 tiendas y 2 supermercados.</p><Figura r="simple" /><Figura r="clasica" /></>}
     {ruta && x && o && <><h4>4. {c ? 'Vender más acciones' : 'Salir a Bolsa'}</h4><Lista r={para} />
       <div className="seg" role="group" aria-label="Parte de la compañía que vendes">{[0.05, 0.1, 0.15, 0.25, ...(ruta === 'clasica' ? [0.35] : [])].map(v => <button key={v} aria-pressed={pc === v} onClick={() => { setPc(v); setAsk(false) }}>{parte(v)}</button>)}</div>
       <dl><dt>Pagarían</dt><dd>{plata(o.bruto)}</dd><dt>Casa de bolsa, abogados y registro</dt><dd>{plata(-o.costo)}</dd><dt>Entra a tu caja</dt><dd className={o.neto > 0 ? '' : 'mal'}>{plata(o.neto)}</dd><dt>Te quedas con</dt><dd>{parte(o.tuya)}</dd></dl>

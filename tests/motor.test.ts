@@ -1061,4 +1061,13 @@ describe('cambio de puesto', () => {
     for (let k = 0; k < 400 && CP.opinion(g, q, d).renuncia > 0; k++) q.id++; expect(CP.cambiar(g, q, d.id)!.renuncio).toBe(false); expect(R.auxDe(g, 'ger:finanzas')).toEqual([q]); expect(g.rh.gente).toHaveLength(n - 1); expect(q.sueldo).toBeGreaterThanOrEqual(s)
     g.dia += 400; d = CP.destinos(g, q).find(x => x.e === a)!; for (let k = 0; k < 400 && CP.opinion(g, q, d).renuncia > 0; k++) q.id++; expect(CP.cambiar(g, q, d.id)!.renuncio).toBe(false); expect(q).toMatchObject({ oficio: 'ventas', emp: a.id }); expect(R.auxDe(g, 'ger:finanzas')).toHaveLength(0); expect(g.rh.gente).toHaveLength(n); expect(CP.cambiar(g, q, 'nada')).toBeNull()
   })
+  it('en el corporativo se intercambia con recepción y asistente', () => {
+    for (const de of ['limpieza', 'aux', 'asistente'] as const) { let bien = 0, fue = 0; for (let k = 0; k < 30; k++) {
+      const { g, a } = base(), o: M.Empresa = { ...JSON.parse(JSON.stringify(a)), id: 901, tipo: 'oficina', nombre: 'Corporativo', u: Array(9).fill(null) }; g.emp.push(o); R.contratarVarios(g, o, 8); R.publicarAux(g, 'ger:finanzas'); R.contratarAux(g, 'ger:finanzas'); g.rh.clima = k % 2 ? 90 : 20; for (let j = 0; j < k; j++) R.dado(g)
+      const q = de === 'aux' ? R.auxDe(g, 'ger:finanzas')[0] : R.enEmpresa(g, o).find(x => x.oficio === de)!, r = R.enEmpresa(g, o).find(x => x.oficio === 'recepcion')!, d = CP.destinos(g, q).find(x => x.id === 'orecepcion')!; expect(d.con).toBe(r); expect(CP.destinos(g, q).some(x => x.id === 'oasistente')).toBe(de !== 'asistente')
+      const n = R.plantillaTotal(g), z = CP.cambiar(g, q, d.id)!; if (z.renuncio) { fue++; expect(R.plantillaTotal(g)).toBe(n - 1); expect(R.enEmpresa(g, o).filter(x => x.oficio === 'recepcion')).toHaveLength(1); continue }
+      bien++; expect(q).toMatchObject({ oficio: 'recepcion', emp: 901 }); expect(r.oficio).toBe(de); expect(R.plantillaTotal(g)).toBe(n); if (de === 'aux') expect(R.auxDe(g, 'ger:finanzas')).toEqual([r]); else expect(R.huecos(g, o)).toEqual([]) }
+      expect(bien).toBeGreaterThan(0); expect(fue).toBeGreaterThan(0) }
+    const { g, q } = base(); expect(CP.destinos(g, q).some(x => x.grupo === 'Corporativo')).toBe(false)
+  })
 })

@@ -10,7 +10,7 @@ import * as R from './rh'
 import type { Empleado, Puesto } from './rh'
 import { quiza, riesgoDemanda } from './romances'
 
-export interface Destino { id: string; grupo: string; nombre: string; oficio: D.Oficio; e?: Empresa; ger?: Puesto; /** cuántas personas faltan ahí */ faltan?: number }
+export interface Destino { id: string; grupo: string; nombre: string; oficio: D.Oficio; e?: Empresa; ger?: Puesto; /** cuántas personas faltan ahí */ faltan?: number; /** quien ocupa ese puesto: se cambian entre sí */ con?: Empleado }
 export interface Opinion { como: 'gusto' | 'acepta' | 'no'; motivo: string; /** sueldo en el puesto nuevo */ sueldo: number; /** de 0 a 1, si no quiere */ renuncia: number; demanda: number }
 
 const sedeDe = (g: Estado) => oficina(g)?.ci ?? g.sede
@@ -26,8 +26,15 @@ export function destinos(g: Estado, q: Empleado): Destino[] {
     l.push({ id: `e${e.id}`, grupo: 'Negocios', nombre: `${D.nombreOficio(oficio, e.tipo)}, ${e.nombre}`, oficio, e, faltan: Math.max(0, R.necesita(g, e) - R.enEmpresa(g, e).length) })
   }
   const o = oficina(g); if (o && o.ci === ci) for (const x of new Set(R.huecos(g, o))) if (x !== q.oficio) l.push({ id: `o${x}`, grupo: 'Corporativo', nombre: D.OFICIOS[x].nombre, oficio: x, e: o, faltan: R.huecos(g, o).filter(y => y === x).length })
+  // Recepción y asistente son de una sola persona: desde el corporativo se intercambia con quien esté.
+  if (o && o.ci === ci && (q.oficio === 'aux' || q.emp === o.id)) for (const x of ['recepcion', 'asistente'] as const) { const con = x !== q.oficio && !R.huecos(g, o).includes(x) && R.enEmpresa(g, o).find(y => y.oficio === x); if (con) l.push({ id: `o${x}`, grupo: 'Corporativo', nombre: D.OFICIOS[x].nombre, oficio: x, e: o, con }) }
   if (ci === sedeDe(g)) for (const p of Object.keys(g.rh.ej) as Puesto[]) if (R.cabeAux(g, p) && R.gerenciaDe(g, q) !== p) l.push({ id: p, grupo: 'Auxiliar de gerencia', nombre: R.datosPuesto(p).nombre, oficio: 'aux', ger: p })
   return l
+}
+/** El puesto que deja esta persona, para quien se intercambia con ella. */
+export function suPuesto(g: Estado, q: Empleado): Destino {
+  const p = R.gerenciaDe(g, q), e = casa(g, q)
+  return p ? { id: p, grupo: 'Auxiliar de gerencia', nombre: R.datosPuesto(p).nombre, oficio: 'aux', ger: p } : { id: `o${q.oficio}`, grupo: 'Corporativo', nombre: D.OFICIOS[q.oficio].nombre, oficio: q.oficio, e }
 }
 const mercado = (g: Estado, o: D.Oficio, ci: string) => D.OFICIOS[o].sueldo * g.pl * ciudadId(ci).salarios
 /** Días en los que otro cambio le cae mal. */
@@ -60,6 +67,10 @@ export interface Resultado { t: string; renuncio: boolean; bien: boolean }
 /** Confirma el cambio. Devuelve null si el lugar ya no está disponible. */
 export function cambiar(g: Estado, q: Empleado, id: string): Resultado | null {
   const d = destinos(g, q).find(x => x.id === id); if (!d) return null
+  const otro = d.con, va = otro && suPuesto(g, q), r = mueve(g, q, d); if (!otro || !va || r.renuncio) return r
+  const s = mueve(g, otro, va); return { t: `${r.t} ${s.t}`, renuncio: s.renuncio, bien: r.bien && s.bien }
+}
+function mueve(g: Estado, q: Empleado, d: Destino): Resultado {
   const o = opinion(g, q, d), de = lugarDe(g, q), emp = q.emp, a = d.e && d.grupo === 'Corporativo' ? `${d.nombre}, ${d.e.nombre}` : d.ger ? `Auxiliar, ${d.nombre}` : d.nombre
   anotar(g, 'Personal', 'puesto', 1, (_, t) => (t === 1 ? 'Un cambio de puesto' : `${t} cambios de puesto`))
   if (R.dado(g) < o.renuncia) {

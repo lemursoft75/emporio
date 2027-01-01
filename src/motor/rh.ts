@@ -59,7 +59,7 @@ export interface Equipo {
   /** versión anterior: una sola relación del dueño */ amor?: { id: number; desde: number }
   /** demandas que están por llegar */ demandas: Demanda[]
   /** auxiliares de cada gerencia */ aux?: Partial<Record<Puesto, Empleado[]>>; /** quienes piden trabajo de auxiliar en cada gerencia */ candAux?: Partial<Record<Puesto, Aspirante[]>>
-  /** puestos de apoyo creados */ creados: Puesto[]; /** ya eres presidente de la compañía */ presi: boolean; /** lo delegable se resuelve sin preguntar */ delega?: boolean; /** último tropiezo de tu equipo que se avisó */ ultimoFallo?: number
+  /** puestos de apoyo creados */ creados: Puesto[]; /** ya eres presidente de la compañía */ presi: boolean; /** lo delegable se resuelve sin preguntar */ delega?: boolean; /** último tropiezo de tu equipo que se avisó */ ultimoFallo?: number; /** los que siguieron, sin avisar todavía */ fallos?: number
   /** días con el dueño al límite */ grave: number; /** mandos que piden una decisión */ alertas: ('dir' | Puesto)[]
   /** empresas con horas extra y hasta qué día */ extra: Record<number, number>; /** azar propio de los conflictos */ sem: number
 }
@@ -368,7 +368,7 @@ export function promover(g: Estado, q: Empleado | Ejecutivo, a: Puesto | 'encarg
   if (!a) return null
   if (a === 'encargado') { ascender(g, q as Empleado); return q }
   let e: Ejecutivo
-  if ('id' in q) { const i = g.rh.gente.indexOf(q); if (i >= 0) g.rh.gente.splice(i, 1); else sacarAux(g, q); e = { nombre: q.nombre, foto: -1, hab: q.hab, sueldo: q.sueldo, desde: q.desde, quejas: 0, estres: 30, hist: q.hist, edu: perfil(g, q).educacion, dueno: q.dueno, favores: q.favores, ...(q.lazo ? { lazo: q.lazo } : {}), ...(q.gen ? { gen: q.gen } : {}), ...(q.img ? { img: q.img } : {}), ...(q.fijo ? { fijo: true } : {}) } }
+  if ('id' in q) { const i = g.rh.gente.indexOf(q); if (i >= 0) g.rh.gente.splice(i, 1); else sacarAux(g, q); e = { nombre: q.nombre, foto: -1, hab: q.hab, sueldo: q.sueldo, desde: q.desde, quejas: 0, estres: 30, ...(q.solo ? { solo: true } : {}), hist: q.hist, edu: perfil(g, q).educacion, dueno: q.dueno, favores: q.favores, ...(q.lazo ? { lazo: q.lazo } : {}), ...(q.gen ? { gen: q.gen } : {}), ...(q.img ? { img: q.img } : {}), ...(q.fijo ? { fijo: true } : {}) } }
   else { e = q; const p = (Object.keys(g.rh.ej) as Puesto[]).find(x => g.rh.ej[x] === q)!; delete g.rh.ej[p]; buscar(g, p) }
   g.rh.ej[a] = e; delete g.rh.cand[a]; e.sueldo = Math.max(e.sueldo, sueldoMercado(g, a, e.hab)); e.sube = g.dia; return e
 }
@@ -526,13 +526,14 @@ export function cierre(g: Estado, inflacion: number) {
     const nuevo = repone(g) && enEmpresa(g, e).length < necesita(g, e) && contratarVarios(g, e, 1, true) === 1
     if (nuevo && q.oficio === 'jefe') ponerJefe(g, e)
     else if (nuevo && q.oficio === 'encargado') ascender(g, enEmpresa(g, e).sort((a, b) => b.hab - a.hab)[0])
-    avisar(g, `${q.nombre} renunció en ${e.nombre}. Finiquito: ${Math.round(pago).toLocaleString('es-MX')} pesos.${nuevo ? ' Ya contrataste reemplazo.' : ''}`, 'mal')
+    // Con Recursos Humanos, una renuncia ya cubierta queda en Nómina y no interrumpe.
+    if (!nuevo || !cubreRH(g)) avisar(g, `${q.nombre} renunció en ${e.nombre}. Finiquito: ${Math.round(pago).toLocaleString('es-MX')} pesos.${nuevo ? ' Ya contrataste reemplazo.' : ''}`, 'mal')
   }
   for (const p of Object.keys(r.aux ?? {}) as Puesto[]) for (const q of auxDe(g, p)) {
     q.sueldo *= inflacion; q.hab = Math.min(90, q.hab + 0.35 * efecto(perfil(g, q).educacion).ritmo); if (dado(g) >= riesgo(g, q) || q.seVa) continue
     if (dado(g) < 0.3) { q.seVa = g.dia + 1 + Math.floor(dado(g) * 28); continue }
     const pago = finiquito(g, q); salir(g, q, 'renuncia'); const n = repone(g) ? contratarAux(g, p) : null
-    avisar(g, `${q.nombre}, auxiliar de la ${datosPuesto(p).nombre}, renunció. Finiquito: ${Math.round(pago).toLocaleString('es-MX')} pesos.${n ? ` ${n.nombre} toma su lugar.` : ''}`, 'mal')
+    if (!n || !cubreRH(g)) avisar(g, `${q.nombre}, auxiliar de la ${datosPuesto(p).nombre}, renunció. Finiquito: ${Math.round(pago).toLocaleString('es-MX')} pesos.${n ? ` ${n.nombre} toma su lugar.` : ''}`, 'mal')
   }
   r.clima += (climaMeta(g) - r.clima) * 0.25
   for (const p of (Object.keys(r.ej) as Puesto[]).map(datosPuesto)) {

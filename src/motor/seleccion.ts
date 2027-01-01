@@ -32,16 +32,12 @@ export function dia(g: Estado) {
   if (!R.cubreRH(g)) { if (g.rh.propone?.length) g.rh.propone = []; return }
   if (g.dia % RH.cada) return
   const hizo: string[] = [], mias = g.emp.filter(e => e.co === 0)
-  let n = 0; const donde = new Set<string>()
-  for (const e of mias) for (let k = R.necesita(g, e) - R.enEmpresa(g, e).length; k > 0 && alcanza(g, R.costoVacante(g) + R.costoAlta(g)); k--) { R.reclutar(g, e); n++; donde.add(e.nombre) }
-  if (n) hizo.push(`contrató a ${n === 1 ? '1 persona' : `${n} personas`} para ${donde.size > 2 ? `${donde.size} negocios` : [...donde].join(' y ')}`)
-  // Mandos de cada negocio: siempre sube alguien de ahí mismo.
-  let m = 0
+  for (const e of mias) for (let k = R.necesita(g, e) - R.enEmpresa(g, e).length; k > 0 && alcanza(g, R.costoVacante(g) + R.costoAlta(g)); k--) { R.reclutar(g, e) }
+  // Mandos de cada negocio: siempre sube alguien de ahí mismo. Como la contratación de rutina, queda en Nómina sin avisar.
   for (const e of mias) if (!esApoyo(e) && R.enEmpresa(g, e).length) {
-    if (R.incompleta(g, e)) { const x = R.ponerJefe(g, e); m += +!!x.jefe + +!!x.supervisor }
-    else if (!R.conMando(g, e)) { R.ascender(g, R.enEmpresa(g, e).sort((a, b) => b.hab - a.hab)[0]); m++ }
+    if (R.incompleta(g, e)) { R.ponerJefe(g, e) }
+    else if (!R.conMando(g, e)) { R.ascender(g, R.enEmpresa(g, e).sort((a, b) => b.hab - a.hab)[0]) }
   }
-  if (m) hizo.push(`cubrió ${m === 1 ? 'un mando' : `${m} mandos`} en tus negocios`)
   // Jefaturas y gerencias que ya existen. Se da unos días, por si el dueño prefiere resolverlo.
   const libres = (g.rh.libres ??= {}), cargos = g.rh.creados.filter(p => vacante(g, p))
   for (const p of Object.keys(libres) as Puesto[]) if (!cargos.includes(p)) delete libres[p]
@@ -51,8 +47,7 @@ export function dia(g: Estado) {
     if (l.length && gerencia) { proponer(g, p); continue }
     const e = l.length ? subir(g, l[0].q, p) : deFuera(g, p); if (e) hizo.push(`${l.length ? 'ascendió' : 'contrató'} a ${e.nombre} en la ${R.datosPuesto(p).nombre}`)
   }
-  let a = 0; for (const p of Object.keys(g.rh.ej) as Puesto[]) if (de(g.rh.ej[p]) >= RH.carga) for (let k = auxIdeal(g, p) - R.auxDe(g, p).length; k > 0 && alcanza(g, R.costoVacante(g) + R.costoAlta(g)) && R.contratarAux(g, p); k--) a++
-  if (a) hizo.push(`contrató a ${a === 1 ? '1 auxiliar' : `${a} auxiliares`}`)
+  for (const p of Object.keys(g.rh.ej) as Puesto[]) if (de(g.rh.ej[p]) >= RH.carga) for (let k = auxIdeal(g, p) - R.auxDe(g, p).length; k > 0 && alcanza(g, R.costoVacante(g) + R.costoAlta(g)) && R.contratarAux(g, p); k--);
   if (hizo.length) avisar(g, `${quien(g)}, de Recursos Humanos, ${hizo.length > 1 ? `${hizo.slice(0, -1).join(', ')} y ${hizo.at(-1)}` : hizo[0]}.`, 'info')
   // Direcciones: solo propone. Una a la vez y sin insistir.
   if (!g.rh.propone?.length && g.dia - (g.rh.propuso ?? -99) >= RH.entre) { const p = [...g.rh.abiertos, ...(R.disponible(g, 'dg') ? ['dg' as Puesto] : [])].find(x => esDireccion(x) && vacante(g, x) && !enEspera(g, x) && prospectos(g, x).length); if (p) proponer(g, p) }

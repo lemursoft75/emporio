@@ -1138,6 +1138,14 @@ describe('relaciones del dueño', () => {
     const e = R.promover(g, x)!; expect(g.rh.ej['jef:finanzas']).toBe(e); expect(e).toMatchObject({ nombre: x.nombre, dueno: 'no', desde: x.desde }); expect(e.sueldo).toBeGreaterThanOrEqual(s); expect(R.auxDe(g, 'ger:finanzas')).toHaveLength(0); expect(R.plantillaTotal(g)).toBe(n)
     const ger = g.rh.ej['ger:finanzas']!; expect(R.ascensoDe(g, ger)).toBe('finanzas'); R.promover(g, ger); expect(g.rh.ej.finanzas).toBe(ger); expect(g.rh.ej['ger:finanzas']).toBeUndefined(); expect(R.ascensoDe(g, e)).toBe('ger:finanzas'); arreglar(g); for (let d = 0; d < 60; d++) M.dia(g); expect(o.id).toBe(901)
   })
+  it('quien tiene permiso resuelve sin preguntar, y solo avisa lo que no pudo', () => {
+    const { g } = base(3), e = g.emp.find(x => x.co === 0 && x.tipo === 'tienda')!; g.co[0].caja = 5e6; R.contratarVarios(g, e, 7 - R.enEmpresa(g, e).length); for (const q of R.enEmpresa(g, e)) q.oficio = 'ventas'; R.ponerJefe(g, e)
+    const s = R.supervisorDe(g, e)!, j = R.jefeDe(g, e)!, c = { id: 0, tipo: 'cliente', emp: e.id, a: -1, dia: g.dia, txt: '', justo: true } as C.Caso; g.rh.ej['jef:compras'] = jefe('Compra'); g.rh.creados.push('jef:compras')
+    expect(C.responsable(g, c)!.nombre).toBe(j.nombre); s.solo = true; expect(C.responsable(g, c)!.nombre).toBe(s.nombre); expect(C.responsable(g, { ...c, tipo: 'proveedor', sub: 'impuntual' } as C.Caso)!.nombre).toBe(s.nombre)
+    const corre = (hab: number) => { let casos = 0, avisos = 0, mal = 0; for (let k = 0; k < 40; k++) { s.hab = hab; s.estres = 10; g.dia += 30; g.rh.casos = []; g.avisos = []; delete g.rh.ultimoFallo; const n = g.rh.resueltos.length; C.dificil(g, e); casos += g.rh.casos.filter(x => !C.estrategico(g, x)).length; avisos += g.avisos.filter(a => a.txt.includes('no pudo resolver')).length; mal += g.rh.resueltos.slice(0, g.rh.resueltos.length - n).filter(x => !x.ok).length ? 1 : 0; g.rh.resueltos = [] } return { casos, avisos, mal } }
+    for (const hab of [20, 90]) { const x = corre(hab); expect(x.casos).toBe(0); expect(x.avisos).toBeLessThanOrEqual(x.mal); expect(x.mal - x.avisos).toBeLessThanOrEqual(2) }
+    g.rh.creados.push('jef:operaciones'); expect(AS.subir(g, s, 'jef:operaciones')!.solo).toBe(true)
+  })
   it('Recursos Humanos cubre vacantes y pide visto bueno para gerencias y direcciones', () => {
     const { g } = base(0), e = g.emp.find(x => x.co === 0 && x.tipo === 'tienda')!, pasa = (n: number) => { for (let i = 0; i < n; i++) { g.co[0].caja = Math.max(g.co[0].caja, 5e6); M.dia(g) } }; g.rh.reponer = false; e.pot = 40000
     g.rh.gente = g.rh.gente.filter(q => q.emp !== e.id); g.rh.dueno = -1; g.dia = Math.floor(g.dia / 5) * 5; const k0 = g.rh.gente.length; SE.dia(g); expect(g.rh.gente).toHaveLength(k0)

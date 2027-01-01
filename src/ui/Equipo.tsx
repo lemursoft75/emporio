@@ -38,7 +38,7 @@ export function Equipo({ ini, pestana = 0, ...c }: Ctx & { ini?: Puesto; pestana
     {tab === 1 && <Nomina {...c} />}
     {tab === 0 && <>
     <Corporativo {...c} />
-    <Oficina g={g} ficha={c.ficha} />
+    {COR.oficina(g) && <Oficina g={g} ficha={c.ficha} />}
     <div className="organigrama">
       <button className="puesto jefe" aria-pressed={sel === 'dir'} onClick={() => toca('dir')}><Retrato n={r.dir.foto} img={r.dir.img} de={r.dir.nombre} s={84} /><b>{r.dir.nombre}</b>{r.dir.nombre !== 'Dirección general' && <span>{R.cargoDueno(g)}</span>}<BarraEstres x={r.dir} corta /></button>
       {r.presi && <div className="regs solo">{nodo('dg')}</div>}
@@ -62,12 +62,12 @@ export function Equipo({ ini, pestana = 0, ...c }: Ctx & { ini?: Puesto; pestana
     </>}
   </>
 }
-/** El corporativo no aparece solo: con alguien en una dirección ya se puede abrir, y de aquí se llega al mapa. */
+/** El corporativo no aparece solo: con alguien en una gerencia o dirección ya se puede abrir, y de aquí se llega al mapa. */
 function Corporativo({ g, abrir, aviso, lote }: Ctx) {
   const o = COR.oficina(g); if (o) return <button className="ancho" onClick={() => abrir(o)}>Ver {o.nombre} en el mapa</button>
-  if (!R.hayDireccion(g)) return null
+  if (!R.pideOficina(g)) return null
   const ve = () => { M.ir(g, g.sede); const s = g.semilla, l = M.sitio(g, 'oficina', true) ?? M.sitio(g, 'oficina', false); g.semilla = s; if (l) lote?.(l.x, l.y, 'oficina'); else aviso('No hay locales ni terrenos libres en tu ciudad.') }
-  return <div className="editor"><h3>Tu dirección no tiene oficina corporativa</h3><p>El edificio no aparece solo en el mapa: hay que rentar un local o comprar un terreno. Ahí trabajarán tus direcciones. Alivia su carga y baja el gasto central, pero necesita {COR.GENTE_OFICINA} empleados y se paga cada mes.</p><button className="principal" onClick={ve}>Buscar dónde abrirla</button></div>
+  return <div className="editor"><h3>Ya puedes abrir tu oficina</h3><p>Renta un local o compra un terreno: ahí trabajarán tus gerencias y direcciones. Mientras tanto no tienen oficina. Alivia su carga y baja el gasto central, pero necesita {COR.GENTE_OFICINA} empleados y se paga cada mes.</p><button className="principal" onClick={ve}>Buscar dónde abrirla</button></div>
 }
 function MiSueldo({ g, cambio, aviso }: Ctx) {
   const d = g.rh.dir, s = R.sueldoDirector(g), sug = R.sueldoSugerido(g), meta = R.energiaMeta(g, s), soc = g.soc.socio, parte = (1 - (soc?.pct ?? 0)) * M.balance(g, 0).patrimonio, [m, setM] = useState('')

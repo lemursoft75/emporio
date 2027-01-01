@@ -38,7 +38,7 @@ export const TIENDA: Lugar = {
     manda: [['mando', -1], ['centro', 1], ['pasillo', 1], ['patio', 1], ['derecha', 1], ['izq', 1]],
   },
 }
-export const COBRA: Punto = [392, 1104], RECLAMA: Punto = [560, 1272], JEFE: Punto = [706, 906], DE_PIE: Punto = [682, 902], JUNTO: Punto = [798, 972]
+export const COBRA: Punto = [392, 1104], RECLAMA: Punto = [560, 1272], JEFE: Punto = [706, 906], DE_PIE: Punto = [682, 902], JUNTO: Punto = [864, 1050]
 
 // ---------- Gerencias: cuatro grupos de cubículos iguales ----------
 const GRUPOS: Punto[] = [[0, 0], [290, 173], [610, -27], [890, 145]]

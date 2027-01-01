@@ -310,10 +310,10 @@ describe('diez direcciones', () => {
     const g = M.nuevaPartida('merida', 'X', 9), s = M.sitio(g, 'tienda')!; g.co[0].caja += 9e6; g.co[0].capital += 9e6; const e = M.construir(g, 0, 'tienda', s.x, s.y, ['pan'])!, o: M.Empresa = { ...JSON.parse(JSON.stringify(e)), id: 901, tipo: 'oficina', u: Array(9).fill(null) }; g.emp.push(o); R.publicar(g, o, 8)
     expect(R.aspirantes(g, o)).toHaveLength(10); R.contratarVarios(g, o, 8); expect(R.huecos(g, o)).toEqual([])
   })
-  it('nadie recibe foto sin que la elijas, y una dirección abre el corporativo', () => {
+  it('nadie recibe foto sin que la elijas, y una gerencia abre el corporativo, no una jefatura', () => {
     const g = M.nuevaPartida('merida', 'X', 9); g.co[0].caja += 5e6; g.co[0].capital += 5e6; const t = M.sitio(g, 'tienda')!; M.construir(g, 0, 'tienda', t.x, t.y, ['pan'])
     const ya = (p: R.Puesto) => { if (!g.rh.abiertos.includes(p)) g.rh.abiertos.push(p); R.buscar(g, p); g.rh.cand[p]!.forEach(c => { c.gen = 'h' }) }, ok = () => M.requisitos(g, 0, 'oficina', true)[0].ok
-    R.crearPuesto(g, 'ger:operaciones'); R.contratar(g, 'ger:operaciones', 0); const e = g.rh.ej['ger:operaciones']!; expect(e.foto).toBe(-1); expect(e.fijo).toBeUndefined(); expect(ok()).toBe(false)
+    R.crearPuesto(g, 'ger:operaciones'); R.contratar(g, 'ger:operaciones', 0); const e = g.rh.ej['ger:operaciones']!; expect(e.foto).toBe(-1); expect(e.fijo).toBeUndefined(); expect(ok()).toBe(true); g.rh.ej = { 'jef:operaciones': e }; expect(ok()).toBe(false); g.rh.ej = { 'ger:operaciones': e }
     expect(R.fijar(g, e, { nombre: e.nombre, foto: 2 })).toBe(true); expect(e.foto).toBe(2); expect(R.fijar(g, e, { nombre: 'Otra' })).toBe(false)
     ya('operaciones'); g.rh.cand.operaciones![0].foto = 3; const hay = R.disponible(g, 'operaciones'); if (hay) { R.contratar(g, 'operaciones', 0); expect(g.rh.ej.operaciones).toMatchObject({ foto: 3, fijo: true }) } else g.rh.ej.operaciones = { ...e, foto: 3, fijo: true }
     expect(ok()).toBe(true); const s = M.sitio(g, 'oficina')!; expect(M.construir(g, 0, 'oficina', s.x, s.y, [])).toBeTruthy()
@@ -651,18 +651,19 @@ describe('estudios y contratación personalizada', () => {
 
 describe('compañía grande', () => {
   const grande = (n = 10) => { const g = M.nuevaPartida('merida', 'X', 5); g.modo = 'experto'; for (let i = 0; i < n; i++) abrir(g, 'tienda', ['pan', 'granos', 'refresco']).hist = [9e3, 9e3, 9e3]; g.co[0].caja += 9e6; g.co[0].capital += 9e6; return g }
+  const gerente = (g: M.Estado) => { g.rh.ej['ger:rh'] = { nombre: 'G', foto: -1, hab: 60, sueldo: 2e4, desde: 0, quejas: 0 }; return g }
   /** Meses cerrados con buenos números, sin simularlos. */
   const historia = (g: M.Estado, n: number, neta = 5e5) => { const c = g.co[0]; correr(g, 30); const m = c.hist[0]; c.hist = Array.from({ length: n }, () => ({ ...m, neta, merma: 0, l: { ...m.l, ventas: 3e6 } })) }
   it('el centro pide 10 tiendas, y solo hay un corporativo', () => {
     const g = grande(9), s = lote(g, 'cedis'), o = lote(g, 'oficina'); expect(M.construir(g, 0, 'cedis', s.x, s.y, [])).toBeNull(); expect(M.construir(g, 0, 'oficina', o.x, o.y, [])).toBeNull()
-    abrir(g, 'tienda', ['pan']); expect(M.construir(g, 0, 'cedis', s.x, s.y, [])).toBeTruthy(); const q = lote(g, 'oficina'); expect(M.construir(g, 0, 'oficina', q.x, q.y, [])).toBeTruthy(); const p = lote(g, 'oficina'); expect(M.construir(g, 0, 'oficina', p.x, p.y, [])).toBeNull(); correr(g, 95); cuadra(g)
+    abrir(g, 'tienda', ['pan']); expect(M.construir(g, 0, 'cedis', s.x, s.y, [])).toBeTruthy(); expect(M.requisitos(g, 0, 'oficina', true)[0].ok).toBe(false); gerente(g); const q = lote(g, 'oficina'); expect(M.construir(g, 0, 'oficina', q.x, q.y, [])).toBeTruthy(); const p = lote(g, 'oficina'); expect(M.construir(g, 0, 'oficina', p.x, p.y, [])).toBeNull(); correr(g, 95); cuadra(g)
   })
   it('el centro abarata el surtido según su personal y la ciudad', () => {
     const g = grande(), t = M.tiendasDe(g, 0)[0], antes = M.proveedores(g, t, 'pan').find(o => !o.e)!, s = lote(g, 'cedis'), c = M.construir(g, 0, 'cedis', s.x, s.y, [])!; expect(COR.reparto(g, t)).toBe(0)
     R.contratarVarios(g, c, R.necesita(g, c)); const k = COR.reparto(g, t), hoy = M.proveedores(g, t, 'pan').find(o => !o.e)!; expect(k).toBeGreaterThan(0.8); expect(hoy.precio / antes.precio).toBeCloseTo(1 - 0.08 * k, 5); expect(hoy.flete).toBeLessThan(antes.flete)
     c.ci = 'cancun'; expect(COR.reparto(g, t)).toBeCloseTo(k * 0.5, 1); cuadra(g)
   })
-  const lista = (r: B.Ruta) => { const g = grande(), o = abrir(g, 'oficina', []); historia(g, 40); R.crearPuesto(g, 'control'); g.rh.abiertos.includes('control') || g.rh.abiertos.push('control'); g.rh.ej.control = { nombre: 'C', foto: -1, hab: 70, sueldo: 3e4, desde: 0, quejas: 0 }; expect(B.transformar(g, r)).toBe(true); expect(B.gobernar(g, true)).toBe(true); Object.assign(B.de(g), { meses: 24, limpios: 4 }); return { g, o } }
+  const lista = (r: B.Ruta) => { const g = gerente(grande()), o = abrir(g, 'oficina', []); historia(g, 40); R.crearPuesto(g, 'control'); g.rh.abiertos.includes('control') || g.rh.abiertos.push('control'); g.rh.ej.control = { nombre: 'C', foto: -1, hab: 70, sueldo: 3e4, desde: 0, quejas: 0 }; expect(B.transformar(g, r)).toBe(true); expect(B.gobernar(g, true)).toBe(true); Object.assign(B.de(g), { meses: 24, limpios: 4 }); return { g, o } }
   it('la simplificada sale a Bolsa: cuadra, diluye y respeta sus topes', () => {
     const { g } = lista('simple'); expect(B.paraOfrecer(g).filter(q => !q.ok)).toEqual([]); g.soc.socio = { nombre: 'S', pct: 0.3, puso: 1, desde: 0, recibido: 0 }
     const o = B.oferta(g, 0.2), caja = g.co[0].caja; expect(B.ofrecer(g, 0.35)).toBe(false); expect(B.ofrecer(g, 0.2)).toBe(true); expect(g.co[0].caja).toBeCloseTo(caja + o.neto, 3); expect(B.partePublico(g)).toBeCloseTo(0.2); expect(B.parteSocio(g)).toBeCloseTo(0.24); expect(B.parteTuya(g)).toBeCloseTo(0.56); cuadra(g)
@@ -686,7 +687,7 @@ describe('compañía grande', () => {
   })
   it('con una sola fábrica se completa todo el camino a la Bolsa', () => {
     const g = M.nuevaPartida('merida', 'X', 5); g.modo = 'experto'; g.co[0].caja += 4e7; g.co[0].capital += 4e7; const s0 = lote(g, 'oficina'); expect(M.construir(g, 0, 'oficina', s0.x, s0.y, [])).toBeNull()
-    const f = abrir(g, 'fabrica', ['pan']); f.hist = [9e4, 9e4, 9e4]; const s = lote(g, 'oficina'); expect(M.construir(g, 0, 'oficina', s.x, s.y, [])).toBeTruthy(); historia(g, 14); expect(R.disponible(g, 'finanzas')).toBe(true)
+    const f = abrir(g, 'fabrica', ['pan']); f.hist = [9e4, 9e4, 9e4]; gerente(g); const s = lote(g, 'oficina'); expect(M.construir(g, 0, 'oficina', s.x, s.y, [])).toBeTruthy(); historia(g, 14); expect(R.disponible(g, 'finanzas')).toBe(true)
     f.hist = [9e4, 9e4, 9e4]; expect(B.transformar(g, 'simple')).toBe(true); expect(B.ofrecer(g, 0.1)).toBe(false); B.gobernar(g, true); expect(E.contratarEn(g, 'finanzas')).toBeTruthy(); expect(B.revision(g).filter(q => !q.ok)).toEqual([]); Object.assign(B.de(g), { meses: 12, limpios: 2 }); expect(B.ofrecer(g, 0.1)).toBe(true); cuadra(g)
   })
   it('atender el estrés de alguien que ya se fue no truena', () => { const g = grande(1); g.rh.alertas.push('control'); expect(() => E.atender(g)).not.toThrow() })

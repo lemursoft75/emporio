@@ -1,6 +1,7 @@
 {
-  "id": "2027-01-03d",
+  "id": "2027-01-03e",
   "lista": [
-    "Tú decides cuándo salen en pantalla los resultados de inventario y merma: cada mes o solo cuando haya desviaciones. Se cambia en Finanzas, Control."
+    "Las jefaturas ya no salen en una oficina que no tienes: la jefatura de Operaciones trabaja en tu tienda.",
+    "La oficina se abre cuando ya tienes a alguien en una gerencia o dirección, y hay que rentarla o comprarla."
   ]
 }

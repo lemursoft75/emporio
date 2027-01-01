@@ -140,7 +140,8 @@ export function ordenarAuditoria(g: Estado) {
   if (r.creados.includes('ger:auditoria') && !r.ej['ger:auditoria'] && !r.cand['ger:auditoria']) buscar(g, 'ger:auditoria')
 }
 /** Ya hay alguien en una dirección, no solo gerencias o jefaturas. */
-export const hayDireccion = (g: Estado) => (Object.keys(g.rh.ej) as Puesto[]).some(p => g.rh.ej[p] && !nivel(p))
+/** Alguien en una gerencia o dirección: con una jefatura todavía no hace falta oficina. */
+export const pideOficina = (g: Estado) => (Object.keys(g.rh.ej) as Puesto[]).some(p => g.rh.ej[p] && nivel(p) < 2)
 /** Antes el juego ponía retratos por su cuenta: una sola vez, deja cambiar los que ya están. */
 export function soltarRetratos(g: Estado) { if (g.rh.elige) return; g.rh.elige = true; for (const e of ejes(g)) if (e.foto >= 0) delete e.fijo }
 /** Ciudad donde está el dueño: la de la tienda que atiende. */

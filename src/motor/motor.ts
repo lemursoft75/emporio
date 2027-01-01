@@ -348,7 +348,7 @@ export function requisitos(g: Estado, co: number, tipo: Tipo, rentado: boolean):
   if (tipo === 'taller') return co === 0 && g.inicio === 'taller' && !mias.length ? [] : [{ txt: 'Tener una tienda o un taller con ganancias en los últimos 3 meses', ok: mias.some(e => (e.tipo === 'tienda' || e.tipo === 'taller') && rentable(e)) }]
   if (tipo === 'granja') return [{ txt: 'Tener una tienda o un supermercado con ganancias', ok: sanas(g, co) > 0 }]
   if (tipo === 'cedis' || tipo === 'oficina') {
-    const k = cuantas(g, co), z = tamano(g, co, false), l = [tipo === 'oficina' ? { txt: z.txt.replace(' o una fábrica', ', una fábrica o a alguien en una dirección'), ok: z.ok || k >= D.GRANDE || (co === 0 && RH.hayDireccion(g)) } : { txt: `Tener ${D.GRANDE} tiendas o ${D.GRANDE / D.SUPER.tiendas} supermercados (${z.lleva})`, ok: k >= D.GRANDE }]
+    const k = cuantas(g, co), z = tamano(g, co, false), l = [tipo === 'oficina' ? { txt: 'Tener a alguien en una gerencia o dirección', ok: co === 0 ? RH.pideOficina(g) : z.ok || k >= D.GRANDE } : { txt: `Tener ${D.GRANDE} tiendas o ${D.GRANDE / D.SUPER.tiendas} supermercados (${z.lleva})`, ok: k >= D.GRANDE }]
     return tipo === 'oficina' && mias.some(e => e.tipo === 'oficina') ? [...l, { txt: 'Solo puedes tener una', ok: false }] : l
   }
   // La tuya depende del producto: ver `requisitosFabrica`.

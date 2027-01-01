@@ -27,7 +27,7 @@ export function Bolsa({ g, cambio, aviso, Linea }: P & { Linea: (p: { v: number[
     </> : <p>Vender acciones nuevas trae capital sin deuda. A cambio compartes las ganancias y rindes cuentas cada trimestre.</p>}
     {(c || g.soc.socio) && <p>De la compañía, <b>{parte(B.parteTuya(g))} es tuyo</b>{g.soc.socio && <>, {parte(B.parteSocio(g))} de {g.soc.socio.nombre}</>}{c && <> y {parte(B.partePublico(g))} del público</>}.</p>}
 
-    <h4>1. Oficina corporativa</h4><p className={COR.oficina(g) ? 'nota' : ''}>{COR.oficina(g) ? 'Lista.' : 'Renta un local o compra un terreno en el mapa y elige «Oficina corporativa».'}</p>
+    <h4>1. Oficina corporativa</h4><p className={COR.oficina(g) ? 'nota' : ''}>{COR.oficina(g) ? 'Lista.' : `${RH.pideOficina(g) ? '' : 'Primero necesitas a alguien en una gerencia o dirección. '}Renta un local o compra un terreno en el mapa y elige «Oficina corporativa».`}</p>
     <h4>2. Gobierno corporativo</h4><p>Pagas {plata(gob)} al mes por {B.RUTAS[ruta ?? 'simple'].consejo}. Baja {parte(1 - B.RUTAS[ruta ?? 'simple'].merma)} la merma y el robo interno.</p>
     {b?.gobierno ? <><p>Para que tu próximo reporte trimestral salga limpio:</p><Lista r={B.revision(g)} />{!c && <button onClick={() => { B.gobernar(g, false); cambio() }}>Detener y dejar de pagar</button>}{c && <p className="nota">Mientras cotices no se puede detener.</p>}</>
       : <button disabled={!COR.oficina(g)} onClick={() => { if (B.gobernar(g, true)) { cambio(); aviso('Tu consejo ya sesiona. El primer reporte llega al cierre del trimestre.') } }}>Instalar gobierno corporativo</button>}

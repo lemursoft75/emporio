@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import * as E from '../motor/estres'
 import * as M from '../motor/motor'
 import type { Estado } from '../motor/motor'
@@ -16,7 +16,8 @@ const Botones = ({ l, hacer, ver }: { l: E.Salida[]; hacer: (s: E.Salida) => voi
 /** Con el juego en pausa: alguien rebasó el límite y hay que decidir. */
 export function AvisoEstres({ g, cambio, ver, seguir }: { g: Estado; cambio: () => void; ver: (p: Puesto) => void; seguir: () => void }) {
   const [q] = useState(() => g.rh.alertas[0]), [res, setRes] = useState(''), x = q && E.persona(g, q)
-  if (!q || (!x && !res)) return null
+  const nada = !q || (!x && !res); useEffect(() => { if (nada) seguir() }, [nada, seguir])
+  if (nada) return null
   const yo = q === 'dir', v = Math.round(E.de(x)), grave = v >= E.GRAVE
   return <div className="velo"><div className="consejos" role="dialog" aria-modal="true" aria-labelledby="t-estres"><h2 id="t-estres">{yo ? (grave ? 'Estás al límite' : 'Tienes demasiado estrés') : 'Alguien de tu equipo no puede más'}</h2><p className="nota">{M.fecha(g.dia)}. El juego está en pausa.</p>
     <section>{res ? <p role="status">{res}</p> : <>

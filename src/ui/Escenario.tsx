@@ -26,7 +26,7 @@ export function Escenario({ lugar: l, fondo, alt, gente, ver, tocar, children }:
   useLayoutEffect(() => { escena.current!.pon(vivos.current); pinta() }, [quienes, l])
   useEffect(() => {
     if (matchMedia('(prefers-reduced-motion:reduce)').matches) return
-    let id = 0, antes = 0; const paso = (t: number) => { const dt = Math.min(0.1, (t - (antes || t)) / 1000); antes = t; escena.current!.avanza(vivos.current, dt); pinta(); id = requestAnimationFrame(paso) }
+    let id = 0, antes = 0; const paso = (t: number) => { const dt = Math.min(0.1, (t - (antes || t)) / 1000); antes = t; id = requestAnimationFrame(paso); escena.current!.avanza(vivos.current, dt); pinta() }
     id = requestAnimationFrame(paso); return () => cancelAnimationFrame(id)
   }, [])
   const { nivel, acerca, aleja } = useZoom(lupa, local)

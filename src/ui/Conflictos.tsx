@@ -1,4 +1,4 @@
-import { Fragment, useState } from 'react'
+import { Fragment, useEffect, useState } from 'react'
 import * as C from '../motor/conflictos'
 import type { Caso, Jefe } from '../motor/conflictos'
 import * as M from '../motor/motor'
@@ -32,6 +32,8 @@ export function VerCaso({ g, c, hecho, ficha }: { g: Estado; c: Caso; ficha?: Ab
 /** Aviso con el juego en pausa: tú decides si lo resuelves o lo delegas. */
 export function Conflicto({ g, cambio, seguir }: { g: Estado; cambio: () => void; seguir: () => void }) {
   const [c, setC] = useState(() => g.rh.casos[0]), [res, setRes] = useState<{ t: string; antes: number; j?: Jefe } | null>(null), e = c && C.empresaDe(g, c)
+  // Sin nada que mostrar, el juego sigue: nunca se queda en pausa por una ventana vacía.
+  useEffect(() => { if (!c) seguir() }, [c, seguir])
   if (!c) return null
   const antes = Math.round(g.rh.clima), ahora = Math.round(g.rh.clima), otro = g.rh.casos.find(x => x.id !== c.id) ?? g.rh.casos.find(x => x.id === c.id), dificil = g.rh.racha === g.dia
   return <div className="velo"><div className="consejos" role="dialog" aria-modal="true" aria-labelledby="t-conf"><h2 id="t-conf">{e?.nombre ?? 'Personal'}</h2><p className="nota">{M.fecha(g.dia)}. El juego está en pausa.</p>{dificil && !res && g.rh.casos.length > 1 && <p><b>Día difícil: se juntaron {g.rh.casos.length} problemas.</b></p>}

@@ -18,8 +18,9 @@ import { Buzon, Conflicto } from './ui/Conflictos'
 import { AvisoEstres } from './ui/Estres'
 import { aspirantes, publicar, crearPuesto, type Puesto } from './motor/rh'
 import { Consejos, Tablero, type Fallo } from './ui/Asesor'
-import { MODOS, consejos, tocaConsejo, type Consejo, type Destino, type Modo } from './motor/asesor'
+import { MODOS, consejos, omitir, tocaConsejo, type Consejo, type Destino, type Modo } from './motor/asesor'
 import { Ciudades, Empresas, Finanzas, Mercado, Objetivos, Plaza, Terreno, Vacantes, VistaEmpresa } from './ui/Paneles'
+import { Falla } from './ui/Falla'
 import { Exportar, Importar } from './ui/Copia'
 import { Reporte } from './ui/Reporte'
 import { avanceClase, Docente, EntrarClase, FinClase } from './ui/Clase'
@@ -116,6 +117,10 @@ function arma(id: string, p: Perfil, modo: Modo) {
 
 function Juego({ g, salir, cerrar, otra }: { g: Estado; salir: () => void; cerrar: () => void; otra: (id: string) => void }) {
   const [quitar, setQuitar] = useState(false), [copia, setCopia] = useState(false), [rep, setRep] = useState(false), eliminada = useRef(false), avisado = useRef(false)
+  // Un error al pasar el día se muestra en pantalla; si no, el reloj se quedaría parado sin explicación.
+  const [falla, setFalla] = useState<unknown>(null); if (falla) throw falla
+  // Panel al que te llevó un aviso: sigue en pausa, así que ofrece continuar ahí mismo.
+  const [vino, setVino] = useState(false)
   const [tic, setTic] = useState(0), [vel, setVel] = useState(0), [vista, ponVista] = useState<Vista>(null), [msg, setMsg] = useState<string | null>(null), hoja = useRef<HTMLElement>(null)
   // Las fichas abiertas van encima del panel. Quien deja la empresa cierra la suya.
   const [fichas, setFichas] = useState<Persona[]>([]), vivas = fichas.flatMap(q => vigente(g, q) ?? []), persona = vivas.at(-1), altos = useRef<number[]>([]), hondo = useRef(0), refF = useRef(vivas); refF.current = vivas
@@ -127,14 +132,14 @@ function Juego({ g, salir, cerrar, otra }: { g: Estado; salir: () => void; cerra
   useEffect(() => { if (!termino) return; guardarAvance(CA.sumar(cargarAvance(), g)); eliminada.current = true; borrar(g) }, [termino, g])
   const aconseja = useCallback(() => { setVel(0); setMsg(null); setCons({ lista: consejos(g), hechos: {}, abierto: true }) }, [g])
   useEffect(() => { if (g.dia === 0 && g.modo === 'aprendiz' && !g.emp.some(e => e.co === 0)) aconseja() }, [g, aconseja])
-  useEffect(() => { if (vel) ultima.current = vel }, [vel])
+  useEffect(() => { if (vel) { ultima.current = vel; setVino(false) } }, [vel])
   const cambio = useCallback(() => setTic(t => t + 1), [])
   useEffect(() => { if (!msg) return; const t = setTimeout(() => setMsg(null), Math.max(3800, msg.length * 60)); return () => clearTimeout(t) }, [msg])
   useEffect(() => {
     if (!vel || g.fin || g.mision?.fin || g.clase?.fin) return
     // El reloj se detiene aquí mismo: si esperara a que se redibuje, podría pasar otro día y abrir dos ventanas.
     const alto = () => { clearInterval(t); setVel(0) }
-    const t = setInterval(() => {
+    const t = setInterval(() => { try {
       const a0 = g.avisos[0], gano = g.gano; M.dia(g); if (g.dia % 10 === 0 && !g.mision?.fin && !guardar(g) && !avisado.current) { avisado.current = true; M.avisar(g, 'No se está guardando tu partida: este dispositivo ya no tiene espacio. Expórtala desde Metas y elimina otra en el menú.', 'mal') }
       if (g.avisos[0] !== a0) setMsg(g.avisos[0].txt)
       if (g.clase?.fin) guardar(g)
@@ -147,7 +152,7 @@ function Juego({ g, salir, cerrar, otra }: { g: Estado; salir: () => void; cerra
       else if (tocaConsejo(g)) { previo.current = vel; alto(); aconseja() }
       else if (g.dia % 30 === 15 || g.dia % 30 === 22) { const k = GU.aviso(g); if (k) { GU.visto(g, k); previo.current = vel; alto(); setMsg(null); setGusto(k) } }
       cambio()
-    }, RITMO[vel]); return () => clearInterval(t)
+    } catch (e) { alto(); setFalla(e) } }, RITMO[vel]); return () => clearInterval(t)
   }, [vel, g, cambio, aconseja])
   useEffect(() => {
     const f = () => { if (!eliminada.current) guardar(g); if (document.hidden) setVel(0) }
@@ -177,8 +182,8 @@ function Juego({ g, salir, cerrar, otra }: { g: Estado; salir: () => void; cerra
   const sel = e ?? (vista && typeof vista === 'object' && 'x' in vista ? vista : null)
   const viaja = (id: string) => { M.ir(g, id); setVista(v => (v && typeof v === 'object') || v === 'plaza' ? null : v); cambio() }, abierta = g.abiertas.includes(g.ciudad)
   const lleva = (d: Destino, id: string) => {
-    cons!.hechos[id] = 'Te llevé a decidirlo.'; setCons({ ...cons!, abierto: false })
-    if (d.t === 'empresa') { const f = g.emp.find(q => q.id === d.id); if (f) { abrir(f); if (d.vacantes && !aspirantes(g, f).length && publicar(g, f, d.vacantes)) setMsg(`Llegaron ${d.vacantes + 2} candidatos para ${f.nombre}. Están en Personal.`) } } else if (d.t === 'panel') { if (d.ci) M.ir(g, d.ci); setPesta(0); setVista(d.panel) } else { M.ir(g, d.ci); setVista({ x: d.x, y: d.y, ini: { tipo: d.tipo, ps: d.ps } }) }
+    omitir(g, id); setVino(true); cons!.hechos[id] = 'Te llevé a decidirlo.'; setCons({ ...cons!, abierto: false })
+    if (d.t === 'empresa') { const f = g.emp.find(q => q.id === d.id); if (f) { abrir(f); if (d.vacantes) { const ya = aspirantes(g, f).length; setMsg(ya ? `Ya tienes ${ya} candidatos para ${f.nombre}. Elige a quién contratar.` : publicar(g, f, d.vacantes) ? `Llegaron ${d.vacantes + 2} candidatos para ${f.nombre}. Elige a quién contratar.` : 'No alcanza la caja para publicar la vacante.'); setTimeout(() => document.getElementById('candidatos')?.scrollIntoView({ block: 'start' }), 80) } } } else if (d.t === 'panel') { if (d.ci) M.ir(g, d.ci); setPesta(0); setVista(d.panel) } else { M.ir(g, d.ci); setVista({ x: d.x, y: d.y, ini: { tipo: d.tipo, ps: d.ps } }) }
     cambio()
   }, quedan = cons && !cons.abierto ? cons.lista.filter(k => !cons.hechos[k.id]).length : 0
   // Se guarda antes de salir: la pantalla de inicio lee la partida al abrirse.
@@ -201,19 +206,19 @@ function Juego({ g, salir, cerrar, otra }: { g: Estado; salir: () => void; cerra
       {!vista && !quedan && abierta && <button className="mision" onClick={() => setVista('objetivos')}><Glifo n="objetivos" /><span>{g.clase ? avanceClase(g) : g.mision ? pendiente(g) : pend?.txt ?? metaLibre(g)}</span></button>}
       {parado && <button className={vista ? 'reanuda chica' : 'reanuda'} onClick={reanuda}><span className="disco"><Glifo n="play" s={vista ? 20 : 34} /></span><span><b>Juego en pausa</b>{g.dia ? 'Toca para continuar' : 'Toca para empezar'}</span></button>}
       <div className={'toast' + (vista ? ' sobre' : '')} role="status">{msg && <p>{msg}</p>}</div><button className="menu" onClick={alMenu}><Glifo n="inicio" s={20} /><span>Menú</span></button><Musica /></main>
-    {vista && <aside ref={hoja}><button className="cerrar" aria-label="Cerrar" onClick={() => setVista(null)}><Glifo n="x" /></button>
+    {vista && <aside ref={hoja}>{vino && parado && <div className="vino"><button className="principal" onClick={reanuda}><Glifo n="play" s={16} /> Seguir jugando</button></div>}<button className="cerrar" aria-label="Cerrar" onClick={() => { setVista(null); if (vino && parado && !quedan) reanuda() }}><Glifo n="x" /></button>
       {persona && <Ficha key={persona.nombre + persona.desde} {...ctx} q={persona} volver={cierraFicha} ver={p => { crearPuesto(g, p); alPuesto(p) }} />}
       <div className="capa" hidden={!!persona}>{vista === 'vacantes' ? <Vacantes {...ctx} puesto={alPuesto} /> : vista === 'plaza' ? <Plaza {...ctx} /> : vista === 'equipo' ? <Equipo key={`${ini}${buzon}-${salto}`} {...ctx} ini={ini} pestana={buzon ? 2 : 0} /> : vista === 'empresas' ? <Empresas {...ctx} /> : vista === 'mercado' ? <Mercado {...ctx} /> : vista === 'finanzas' ? <Finanzas key={pesta} {...ctx} reporte={reporte} pestana={pesta ? hojaF : 0} /> : vista === 'objetivos' ? <Objetivos {...ctx} reporte={reporte} pedir={() => { previo.current = vel; aconseja() }} salir={alMenu} cerrarJuego={() => { setVel(0); guardar(g); cerrar() }} exportar={() => { setVel(0); guardar(g); setCopia(true) }} eliminar={() => { setVel(0); setQuitar(true) }} /> : e ? <VistaEmpresa key={clave} {...ctx} e={e} /> : 'x' in vista ? <Terreno key={clave} {...ctx} {...vista} /> : <p>Esta empresa ya no existe.</p>}</div></aside>}
     <nav>{NAV.map(([k, t]) => <button key={k} aria-pressed={k === 'mapa' ? !vista : vista === k} onClick={() => { setIni(undefined); setBuzon(0); setPesta(0); setVista(k === 'mapa' ? null : k) }}><Glifo n={k} /><span>{t}</span></button>)}</nav>
     {encargo && <Encargo g={g} empezar={() => setEncargo(false)} />}
     {cons?.abierto && !encargo && !acabo && !quitar && <Consejos g={g} lista={cons.lista} hechos={cons.hechos} cambio={cambio} ir={lleva} seguir={() => { setCons(null); setVel(previo.current); previo.current = 0 }} />}
-    {tenso && !conf && !cons?.abierto && !acabo && !quitar && <AvisoEstres g={g} cambio={cambio} ver={p => { crearPuesto(g, p); g.rh.alertas.shift(); setTenso(false); setBuzon(0); setIni(p); setVista('equipo'); cambio() }} seguir={() => { g.rh.alertas.shift(); setTenso(false); setVel(previo.current); previo.current = 0; cambio() }} />}
+    {tenso && !conf && !cons?.abierto && !acabo && !quitar && <AvisoEstres g={g} cambio={cambio} ver={p => { crearPuesto(g, p); g.rh.alertas.shift(); setTenso(false); setVino(true); setBuzon(0); setIni(p); setVista('equipo'); cambio() }} seguir={() => { g.rh.alertas.shift(); setTenso(false); setVel(previo.current); previo.current = 0; cambio() }} />}
     {conf && !acabo && !quitar && <Conflicto g={g} cambio={cambio} seguir={() => { setConf(false); setVel(previo.current); previo.current = 0; cambio() }} />}
-    {conteo && !acabo && !quitar && <AvisoInventario g={g} control={() => { delete g.ctl!.ver; setConteo(false); setHoja(2); setPesta(n => n + 1); setVista('finanzas') }} seguir={() => { delete g.ctl!.ver; setConteo(false); setVel(previo.current); previo.current = 0; cambio() }} />}
+    {conteo && !acabo && !quitar && <AvisoInventario g={g} control={() => { delete g.ctl!.ver; setConteo(false); setVino(true); setHoja(2); setPesta(n => n + 1); setVista('finanzas') }} seguir={() => { delete g.ctl!.ver; setConteo(false); setVel(previo.current); previo.current = 0; cambio() }} />}
     {/* El consejo cae el mismo día: sale al cerrar la merma. */}
-    {merma && !conteo && !acabo && !quitar && <AvisoMerma g={g} control={() => { delete g.ctl!.verMerma; setMerma(false); setHoja(2); setPesta(n => n + 1); setVista('finanzas'); previo.current = 0; if (tocaConsejo(g)) setCons({ lista: consejos(g), hechos: {}, abierto: false }) }} seguir={() => { delete g.ctl!.verMerma; setMerma(false); if (tocaConsejo(g)) aconseja(); else { setVel(previo.current); previo.current = 0 } cambio() }} />}
+    {merma && !conteo && !acabo && !quitar && <AvisoMerma g={g} control={() => { delete g.ctl!.verMerma; setMerma(false); setVino(true); setHoja(2); setPesta(n => n + 1); setVista('finanzas'); previo.current = 0; if (tocaConsejo(g)) setCons({ lista: consejos(g), hechos: {}, abierto: false }) }} seguir={() => { delete g.ctl!.verMerma; setMerma(false); if (tocaConsejo(g)) aconseja(); else { setVel(previo.current); previo.current = 0 } cambio() }} />}
     {fiesta && !acabo && !quitar && <AvisoPosada g={g} cambio={cambio} seguir={() => { setFiesta(false); setVel(previo.current); previo.current = 0; cambio() }} />}
-    {gusto && !acabo && !quitar && <AvisoGusto g={g} k={gusto} cambio={cambio} invertir={() => { setGusto(null); setHoja(3); setPesta(n => n + 1); setVista('finanzas') }} seguir={() => { setGusto(null); setVel(previo.current); previo.current = 0; cambio() }} />}
+    {gusto && !acabo && !quitar && <AvisoGusto g={g} k={gusto} cambio={cambio} invertir={() => { setGusto(null); setVino(true); setHoja(3); setPesta(n => n + 1); setVista('finanzas') }} seguir={() => { setGusto(null); setVel(previo.current); previo.current = 0; cambio() }} />}
     {copia && <Exportar g={g} cerrar={() => setCopia(false)} />}
     {quitar && <Confirmar g={g} boton={g.clase ? 'Eliminar actividad' : g.mision ? 'Eliminar misión' : 'Eliminar partida'} no={() => setQuitar(false)} si={() => { eliminada.current = true; borrar(g); salir() }} />}
     {termino && <Resultado g={g} avance={cargarAvance()} otra={otra} reporte={reporte} menu={salir} />}
@@ -228,6 +233,6 @@ function App() {
   const otra = (v: Estado, id: string) => { const d = v.rh.dir, p = arma(id, { dir: d.fijo ? d.nombre : '', foto: d.foto, img: d.img, nombre: v.co[0].nombre, logo: v.logo ? { n: v.logo.n, img: v.logo.img } : { n: 0 } }, v.modo); abrirPartida(p); vez.current++; setG(p) }
   if (fuera === 'sale') return <Saliendo volver={() => setFuera('')} />
   if (intro) return <Intro g={g} fin={() => setIntro(false)} />
-  return <><AvisoVersion />{fuera && <SeguroSalir guardada={!!g || partidas().length > 0} si={() => { setG(null); setFuera('sale') }} no={() => setFuera('')} />}{g ? <Juego key={vez.current} g={g} otra={id => otra(g, id)} salir={() => setG(null)} cerrar={() => setFuera('pregunta')} /> : <Inicio cerrar={() => setFuera('pregunta')} verIntro={() => setIntro(true)} jugar={(p, nueva) => { if (!abrirPartida(p)) return false; setG(p); if (nueva) setIntro(true); return true }} />}</>
+  return <><AvisoVersion />{fuera && <SeguroSalir guardada={!!g || partidas().length > 0} si={() => { setG(null); setFuera('sale') }} no={() => setFuera('')} />}{g ? <Falla key={vez.current} menu={() => setG(null)}><Juego g={g} otra={id => otra(g, id)} salir={() => setG(null)} cerrar={() => setFuera('pregunta')} /></Falla> : <Inicio cerrar={() => setFuera('pregunta')} verIntro={() => setIntro(true)} jugar={(p, nueva) => { if (!abrirPartida(p)) return false; setG(p); if (nueva) setIntro(true); return true }} />}</>
 }
 createRoot(document.getElementById('root')!).render(<App />)

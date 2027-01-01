@@ -59,7 +59,7 @@ export interface Equipo {
   /** versión anterior: una sola relación del dueño */ amor?: { id: number; desde: number }
   /** demandas que están por llegar */ demandas: Demanda[]
   /** auxiliares de cada gerencia */ aux?: Partial<Record<Puesto, Empleado[]>>; /** quienes piden trabajo de auxiliar en cada gerencia */ candAux?: Partial<Record<Puesto, Aspirante[]>>
-  /** puestos de apoyo creados */ creados: Puesto[]; /** ya eres presidente de la compañía */ presi: boolean; /** lo delegable se resuelve sin preguntar */ delega?: boolean; /** último tropiezo de tu equipo que se avisó */ ultimoFallo?: number; /** los que siguieron, sin avisar todavía */ fallos?: number
+  /** puestos de apoyo creados */ creados: Puesto[]; /** ya eres presidente de la compañía */ presi: boolean; /** lo delegable se resuelve sin preguntar */ delega?: boolean; /** último tropiezo de tu equipo que se avisó */ ultimoFallo?: number; /** los que siguieron, sin avisar todavía */ fallos?: number; /** direcciones que siguen en tensión y cuándo vuelve a salir */ roce?: { pu: Puesto[]; dia: number }
   /** días con el dueño al límite */ grave: number; /** mandos que piden una decisión */ alertas: ('dir' | Puesto)[]
   /** empresas con horas extra y hasta qué día */ extra: Record<number, number>; /** azar propio de los conflictos */ sem: number
 }

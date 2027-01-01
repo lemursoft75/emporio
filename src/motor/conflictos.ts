@@ -59,7 +59,7 @@ const equipo = (g: Estado, e: Sitio) => (e.ger ? R.auxDe(g, e.ger) : R.enEmpresa
 const falta = (g: Estado, e: Sitio) => equipo(g, e).length < (e.ger ? auxIdeal(g, e.ger) : R.necesita(g, e))
 const elige = <T,>(g: Estado, l: T[]) => l[Math.floor(R.dado(g) * l.length)]
 /** En un equipo grande, un solo caso pesa menos en el ánimo de todos. */
-const animo = (g: Estado, v: number) => { g.rh.clima = Math.max(0, Math.min(100, g.rh.clima + v * Math.min(1, 6 / (g.rh.gente.length + 2)))) }
+export const animo = (g: Estado, v: number) => { g.rh.clima = Math.max(0, Math.min(100, g.rh.clima + v * Math.min(1, 6 / (g.rh.gente.length + 2)))) }
 /** Una de cada cinco personas da bastante más lata que las demás. */
 const caracter = (q: Empleado) => (((q.id * 7919) % 97) % 5 === 0 ? 2.6 : 0.6)
 const tenso = (g: Estado, q: Empleado) => (q.tenso ?? 0) > g.dia

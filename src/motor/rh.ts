@@ -23,7 +23,7 @@ export interface Ejecutivo extends Presion { nombre: string; gen?: 'm' | 'h'; fo
 export interface Candidato { nombre: string; /** cómo se dibuja, si no basta el nombre */ gen?: 'm' | 'h'; hab: number; pide: number; edu?: string; img?: string; /** retrato elegido, solo mandos */ foto?: number; /** empresa que publicó la vacante */ en?: number; /** puesto al que aspira, en el corporativo */ ofi?: Oficio }
 export interface Empleado extends Presion { id: number; nombre: string; gen?: 'm' | 'h'; oficio: Oficio; emp: number; sueldo: number; hab: number; desde: number
   /** días en que se le levantó un acta */ actas?: number[]; /** conflictos en los que ha participado */ inc?: number
-  /** último día que no viene */ ausente?: number; /** hasta cuándo sigue de malas */ tenso?: number; /** día en que se irá sin avisar */ seVa?: number; /** faltantes por descontar de su sueldo */ debe?: number; /** ya aprovechó sus estudios al ascender */ prep?: boolean; /** nombre con el que entró, si se lo cambiaron */ orig?: string
+  /** último día que no viene */ ausente?: number; /** hasta cuándo sigue de malas */ tenso?: number; /** día en que se irá sin avisar */ seVa?: number; /** faltantes por descontar de su sueldo */ debe?: number; /** día de su último cambio de puesto */ cambio?: number; /** ya aprovechó sus estudios al ascender */ prep?: boolean; /** nombre con el que entró, si se lo cambiaron */ orig?: string
   /** relación sin resolver y cuándo vuelve a dar problemas */ amor?: { b?: number; pu?: Puesto; nombre?: string; dia: number } }
 export type Aspirante = Candidato
 export interface Baja { nombre: string; motivo: 'renuncia' | 'despido' | 'abandono' | 'causa' | 'interes'; pago: number; dia: number }
@@ -494,7 +494,8 @@ export function contratarAux(g: Estado, p: Puesto) {
   gasto(g, costoVacante(g)); return entraAux(g, p, aspirante(g, 'aux', g.sede, dado))
 }
 export const gerenciaDe = (g: Estado, q: Empleado) => (Object.keys(g.rh.aux ?? {}) as Puesto[]).find(p => auxDe(g, p).includes(q))
-const sacarAux = (g: Estado, q: Empleado) => { const p = gerenciaDe(g, q); if (p) g.rh.aux![p] = auxDe(g, p).filter(x => x !== q) }
+export const ponerAux = (g: Estado, q: Empleado, p: Puesto) => { q.oficio = 'aux'; q.emp = -1; (g.rh.aux ??= {})[p] = [...auxDe(g, p), q] }
+export const sacarAux = (g: Estado, q: Empleado) => { const p = gerenciaDe(g, q); if (p) g.rh.aux![p] = auxDe(g, p).filter(x => x !== q) }
 export function moverAux(g: Estado, q: Empleado, p: Puesto) { if (!cabeAux(g, p)) return false; sacarAux(g, q); g.rh.aux![p] = [...auxDe(g, p), q]; return true }
 /** Partidas anteriores: los auxiliares solo tenían nombre. Su antigüedad cuenta desde hoy. */
 export function completarAux(g: Estado) {

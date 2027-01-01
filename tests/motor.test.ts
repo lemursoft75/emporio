@@ -15,6 +15,7 @@ import * as BI from '../src/motor/bitacora'
 import { aCodigo, aTexto, deTexto, nombreArchivo } from '../src/ui/formato'
 import { describe, expect, it } from 'vitest'
 import * as M from '../src/motor/motor'
+import * as CP from '../src/motor/cambios'
 import * as R from '../src/motor/rh'
 import * as D from '../src/motor/datos'
 import * as S from '../src/motor/socios'
@@ -1035,4 +1036,29 @@ it('con supervisor te vas a la oficina; sin él atiendes la caja o el mostrador'
     l(g, e)[0].oficio = 'encargado'; expect(tuLugar(giro, l(g, e)).en).toBe(en.oficina)
     expect(ver()).toContain('Tú'); { const [x, y] = en.oficina; expect(y).toBeLessThan(1691 - Math.abs(x - 966) * 0.56) }
   }
+})
+
+describe('cambio de puesto', () => {
+  const base = () => { const g = M.nuevaPartida('merida', 'X', 9); g.co[0].caja += 9e6; g.co[0].capital += 9e6
+    const abre = () => { const s = M.sitio(g, 'tienda')!; return M.construir(g, 0, 'tienda', s.x, s.y, ['pan'])! }, a = abre(), b = abre(); R.contratarVarios(g, a, 4)
+    g.rh.ej.finanzas = { nombre: 'F', foto: -1, hab: 70, sueldo: 3e4, desde: 0, quejas: 0 }; g.rh.abiertos.push('finanzas'); g.rh.creados.push('ger:finanzas'); g.rh.ej['ger:finanzas'] = { nombre: 'G', foto: -1, hab: 70, sueldo: 2e4, desde: 0, quejas: 0 }
+    return { g, a, b, q: R.enEmpresa(g, a)[0] } }
+  /** Busca un caso en el que opine así. */
+  const caso = (como: CP.Opinion['como'], clima: number) => { for (let k = 0; k < 60; k++) { const x = base(); x.g.rh.clima = clima; x.q.id = 5000 + k; const d = CP.destinos(x.g, x.q).find(y => y.e === x.b)!; if (CP.opinion(x.g, x.q, d).como === como) return { ...x, d } } throw new Error('sin caso ' + como) }
+  it('con gusto mejora el clima y de mala gana lo baja', () => {
+    const x = caso('gusto', 80), c = x.g.rh.clima, o = CP.opinion(x.g, x.q, x.d); expect(CP.opinion(x.g, x.q, x.d)).toEqual(o); expect(o.renuncia).toBe(0); const r = CP.cambiar(x.g, x.q, x.d.id)!; expect(r).toMatchObject({ renuncio: false, bien: true }); expect(x.g.rh.clima).toBeGreaterThan(c); expect(x.q.emp).toBe(x.b.id); expect(x.q.hist![0].tit).toBe('Cambio de puesto')
+    // otro cambio enseguida ya no le gusta
+    const de = CP.destinos(x.g, x.q).find(y => y.e === x.a)!; expect(CP.opinion(x.g, x.q, de).como).not.toBe('gusto')
+    const y = caso('acepta', 45), k = y.g.rh.clima; expect(CP.cambiar(y.g, y.q, y.d.id)).toMatchObject({ renuncio: false, bien: false }); expect(y.g.rh.clima).toBeLessThan(k); expect(y.q.emp).toBe(y.b.id); expect(y.q.tenso).toBeGreaterThan(y.g.dia)
+  })
+  it('si no quiere puede renunciar con finiquito, o quedarse a disgusto', () => {
+    let fue = 0, queda = 0; for (let k = 0; k < 40; k++) { const x = caso('no', 15); x.g.semilla = k * 7919 + 1; for (let j = 0; j < k; j++) R.dado(x.g); const o = CP.opinion(x.g, x.q, x.d), caja = x.g.co[0].caja, f = R.finiquito(x.g, x.q), n = x.g.rh.gente.length, c = x.g.rh.clima; expect(o.renuncia).toBeGreaterThan(0.3); expect(o.demanda).toBeGreaterThan(0)
+      const r = CP.cambiar(x.g, x.q, x.d.id)!; expect(x.g.rh.clima).toBeLessThan(c); if (r.renuncio) { fue++; expect(x.g.rh.gente).toHaveLength(n - 1); expect(x.g.co[0].caja).toBeCloseTo(caja - f, 0) } else { queda++; expect(x.q.emp).toBe(x.b.id) } }
+    expect(fue).toBeGreaterThan(0); expect(queda).toBeGreaterThan(0)
+  })
+  it('pasa de tienda a gerencia y de regreso sin perder a nadie ni bajar sueldo', () => {
+    const { g, a, q } = base(), n = g.rh.gente.length, s = q.sueldo; g.rh.clima = 100; let d = CP.destinos(g, q).find(x => x.id === 'ger:finanzas')!; expect(d).toBeTruthy()
+    for (let k = 0; k < 400 && CP.opinion(g, q, d).renuncia > 0; k++) q.id++; expect(CP.cambiar(g, q, d.id)!.renuncio).toBe(false); expect(R.auxDe(g, 'ger:finanzas')).toEqual([q]); expect(g.rh.gente).toHaveLength(n - 1); expect(q.sueldo).toBeGreaterThanOrEqual(s)
+    g.dia += 400; d = CP.destinos(g, q).find(x => x.e === a)!; for (let k = 0; k < 400 && CP.opinion(g, q, d).renuncia > 0; k++) q.id++; expect(CP.cambiar(g, q, d.id)!.renuncio).toBe(false); expect(q).toMatchObject({ oficio: 'ventas', emp: a.id }); expect(R.auxDe(g, 'ger:finanzas')).toHaveLength(0); expect(g.rh.gente).toHaveLength(n); expect(CP.cambiar(g, q, 'nada')).toBeNull()
+  })
 })

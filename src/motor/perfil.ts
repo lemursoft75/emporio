@@ -11,7 +11,7 @@ export interface Reporte { dia: number; tit: string; /** qué pasó */ txt: stri
 /** Reportes que se conservan por persona. */
 export const TOPE = 20
 
-function serie(clave: string) {
+export function serie(clave: string) {
   let h = 2166136261; for (let i = 0; i < clave.length; i++) h = Math.imul(h ^ clave.charCodeAt(i), 16777619)
   return () => { let t = (h = (h + 0x6d2b79f5) | 0); t = Math.imul(t ^ (t >>> 15), 1 | t); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296 }
 }

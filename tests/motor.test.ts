@@ -555,6 +555,9 @@ describe('compañía grande', () => {
     const va = (t: number, s: number, f: number, gana = 9e3) => { const g = grande(t + s); M.tiendasDe(g, 0).slice(0, s).forEach(e => { e.sup = { sanas: 5 } as M.Empresa['sup'] }); for (let i = 0; i < f; i++) { g.co[0].caja += 2e7; g.co[0].capital += 2e7; abrir(g, 'fabrica', ['pan']) } for (const e of g.emp) if (e.co === 0) e.hist = [gana, gana, gana]; return B.paraTransformar(g)[0].ok }
     expect([va(10, 0, 0), va(0, 3, 0), va(0, 0, 1), va(5, 2, 0)]).toEqual([true, true, true, true]); expect([va(9, 0, 0), va(0, 2, 0), va(2, 2, 0), va(0, 0, 1, -1), va(0, 3, 0, -1)]).toEqual([false, false, false, false, false])
   })
+  it('el centro de distribución se abre con dos supermercados, no con uno', () => {
+    for (const n of [1, 2]) { const g = grande(n); for (const e of M.tiendasDe(g, 0)) e.sup = { sanas: 5 } as M.Empresa['sup']; const s = lote(g, 'cedis'), q = M.requisitos(g, 0, 'cedis', false)[0]; expect(q.txt).toContain(`llevas ${n} supermercado`); expect(q.ok).toBe(n === 2); expect(!!M.construir(g, 0, 'cedis', s.x, s.y, [])).toBe(n === 2) }
+  })
   it('con una sola fábrica se completa todo el camino a la Bolsa', () => {
     const g = M.nuevaPartida('merida', 'X', 5); g.modo = 'experto'; g.co[0].caja += 4e7; g.co[0].capital += 4e7; const s0 = lote(g, 'oficina'); expect(M.construir(g, 0, 'oficina', s0.x, s0.y, [])).toBeNull()
     const f = abrir(g, 'fabrica', ['pan']); f.hist = [9e4, 9e4, 9e4]; const s = lote(g, 'oficina'); expect(M.construir(g, 0, 'oficina', s.x, s.y, [])).toBeTruthy(); historia(g, 14); expect(R.disponible(g, 'finanzas')).toBe(true)

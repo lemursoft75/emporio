@@ -75,7 +75,7 @@ export const TIPOS: Record<Tipo, { nombre: string; costo: number; depto: number;
   cedis: { nombre: 'Centro de distribución', costo: 1_600_000, depto: 0, nivel: 0, diario: 900, diarioDepto: 0, vida: 240, deptos: [], texto: 'Los grandes proveedores entregan aquí camiones completos y tus propias camionetas surten a tus tiendas.' },
   oficina: { nombre: 'Oficina corporativa', costo: 450_000, depto: 0, nivel: 0, diario: 350, diarioDepto: 0, vida: 120, deptos: [], texto: 'Reúne a la dirección y la administración. No vende: ordena la compañía y es indispensable para cotizar en Bolsa.' },
 }
-/** Desde cuántas tiendas se puede tener centro de distribución. */
+/** Desde cuántas tiendas se puede tener centro de distribución; cada supermercado cuenta como cinco. */
 export const GRANDE = 10
 /** Tamaño para tener corporativo y cotizar en Bolsa: cualquiera de los tres, o una combinación que sume lo mismo. */
 export const TAMANO = { tiendas: 10, supers: 3, fabricas: 1 }

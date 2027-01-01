@@ -24,7 +24,7 @@ export const pareja = (g: Estado, c: Pick<Caso, 'a' | 'b' | 'pu' | 'nombre'>): [
   return j && j.nombre === c.nombre ? [{ x: a, q: a }, { x: j, pu: c.pu }] : null
 }
 /** Una persona está por encima de la otra. */
-export const jerarquia = (p: [Alguien, Alguien]) => !!p[1].pu || (p[0].q!.oficio === 'encargado') !== (p[1].q!.oficio === 'encargado')
+export const jerarquia = (p: [Alguien, Alguien]) => !!p[1].pu || (p[0].q!.oficio !== p[1].q!.oficio && (R.manda(p[0].q!) || R.manda(p[1].q!)))
 
 // ---------- Aparición ----------
 /** Arma el caso con quien se relaciona `a`, o null si no hay con quién. */
@@ -37,7 +37,7 @@ export function crear(g: Estado, e: Sitio, a: Empleado, evid = R.dado(g) < 0.45)
 }
 function armar(g: Estado, e: Sitio, con: Pick<Caso, 'a' | 'b' | 'pu' | 'nombre'>, evid: boolean): Omit<Caso, 'id' | 'dia'> | null {
   const p = pareja(g, con); if (!p) return null
-  const l = evid ? (e.ger ? PRUEBA_OFI : PRUEBA) : RUMOR, [m, n] = [p[0].x.nombre, p[1].x.nombre], jefa = p[1].pu ? `${n} ocupa la ${R.datosPuesto(p[1].pu).nombre}` : jerarquia(p) ? `${p[0].q!.oficio === 'encargado' ? m : n} supervisa el local` : ''
+  const l = evid ? (e.ger ? PRUEBA_OFI : PRUEBA) : RUMOR, [m, n] = [p[0].x.nombre, p[1].x.nombre], jefa = p[1].pu ? `${n} ocupa la ${R.datosPuesto(p[1].pu).nombre}` : jerarquia(p) ? `${p[0].q!.oficio === 'jefe' || (p[1].q!.oficio !== 'jefe' && R.manda(p[0].q!)) ? m : n} tiene mando en el local` : ''
   return { tipo: 'romance', emp: e.id, ...(e.ger ? { ger: e.ger } : {}), justo: false, evid, ...con, txt: `${evid ? 'Hay evidencia de una relación' : 'Se rumora una relación'} entre ${m} y ${n}, de ${e.ger ? 'la ' : ''}${e.nombre}. ${l[Math.floor(R.dado(g) * l.length)]}.${jefa && ` ${jefa}: el equipo teme favoritismos.`}` }
 }
 /** Lo que no se resolvió vuelve a salir, ya con evidencia. */
@@ -53,7 +53,7 @@ function lugar(g: Estado, c: Caso): ReturnType<typeof otraGerencia> {
   const d = g.emp.filter(f => f.co === 0 && f !== e && f.ci === e.ci && R.oficioDe(f) === R.oficioDe(e) && falta(f) > 0).sort((x, y) => falta(y) - falta(x))[0]
   return d && { nombre: d.nombre, mover: q => { q.emp = d.id } }
 }
-const mueve = (p: [Alguien, Alguien]) => [p[1].q, p[0].q].find(q => q && q.oficio !== 'encargado')
+const mueve = (p: [Alguien, Alguien]) => [p[1].q, p[0].q].find(q => q && !R.manda(q))
 const reciente = (p: [Alguien, Alguien]) => (p[0].x.desde >= p[1].x.desde ? 0 : 1)
 const flojo = (p: [Alguien, Alguien]) => (p[0].x.hab <= p[1].x.hab ? 0 : 1)
 const exito = (g: Estado, c: Caso, jefe?: Jefe) => Math.min(0.9, (jefe ? 0.35 + 0.5 * (jefe.hab / 100) : 0.42 + 0.2 * (g.rh.clima / 100) + 0.13 * (g.rh.dir.energia / 100)) - (c.pu ? 0.08 : 0))

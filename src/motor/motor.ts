@@ -521,6 +521,7 @@ export function abrirSuper(g: Estado, x: number, y: number, ids: number[], parte
     for (const u of e.u) if (u?.t === 'venta' && u.p) { const v = s.u.find(w => w?.p === u.p); if (v) v.sal += u.sal }
     RH.pasar(g, e, s); venderEmpresa(g, e)
   }
+  RH.unSoloJefe(g, s)
   anotar(g, 'Crecimiento', `abre:${s.id}`, q.total, (_, t) => `${nombre} en ${ciudad(g).nombre}: cinco tiendas a cambio, e inversión de ${pesos(t)}`)
   avisar(g, `Abriste ${nombre} en ${ciudad(g).nombre}. Todo tu personal de esas cinco tiendas ya trabaja ahí.`, 'bien'); RH.abrirPuestos(g); return s
 }

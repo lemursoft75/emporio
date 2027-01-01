@@ -79,7 +79,7 @@ export function delegados(g: Estado, c: Caso): Jefe[] {
   const ger = gerDe(g, c); if (ger) return ([ger, `jef:${R.base(ger)}`, 'jef:rh'] as Puesto[]).flatMap(de)
   // En el corporativo, recepción y asistente dependen de la Dirección General; limpieza y seguridad, de Mantenimiento.
   if (e.tipo === 'oficina') { const o = persona(g, c.a)?.oficio ?? c.ofi; return ([...(o === 'recepcion' || o === 'asistente' ? ['dg'] : ['ger:mantenimiento', 'jef:finanzas']), 'jef:rh'] as Puesto[]).flatMap(de) }
-  const jef = (ps: Puesto[]) => [...new Set(ps)].flatMap(p => de(`jef:${p}` as Puesto)), enc = (menos = 0): Jefe[] => R.enEmpresa(g, e).filter(q => q.oficio === 'encargado' && q.id !== c.a && q.id !== c.b && !R.ausente(g, q)).map(q => ({ nombre: q.nombre, cargo: `supervisor de ${e.nombre}`, hab: Math.max(10, q.hab - menos), quien: q }))
+  const jef = (ps: Puesto[]) => [...new Set(ps)].flatMap(p => de(`jef:${p}` as Puesto)), enc = (menos = 0): Jefe[] => R.enEmpresa(g, e).filter(q => R.manda(q) && q.id !== c.a && q.id !== c.b && !R.ausente(g, q)).sort((a, b) => +(b.oficio === 'jefe') - +(a.oficio === 'jefe')).map(q => ({ nombre: q.nombre, cargo: `${q.oficio === 'jefe' ? 'jefatura' : 'supervisor'} de ${e.nombre}`, hab: Math.max(10, q.hab - menos), quien: q }))
   if (c.tipo === 'cliente') return [...enc(), ...jef(['operaciones', reg])]
   if (c.tipo === 'equipo') return [...jef(suyas), ...enc()]
   if (c.tipo === 'proveedor') return [...jef(c.sub === 'exhibicion' ? ['operaciones', 'compras'] : ['compras']), ...enc()]
@@ -116,8 +116,8 @@ const destino = (g: Estado, c: Caso): { nombre: string; mover: (q: Empleado) => 
   const d = otroLocal(g, c); return d && { nombre: d.nombre, mover: q => { q.emp = d.id } }
 }
 const otroLocal = (g: Estado, c: Caso) => { const e = empresaDe(g, c)!; return g.emp.filter(f => f.co === 0 && f !== e && f.ci === e.ci && R.oficioDe(f) === R.oficioDe(e)).sort((x, y) => (R.enEmpresa(g, x).length - R.necesita(g, x)) - (R.enEmpresa(g, y).length - R.necesita(g, y)))[0] }
-/** Quién se cambia de lugar: nunca el encargado. */
-const mueve = (g: Estado, c: Caso) => [persona(g, c.b), persona(g, c.a)].find(q => q && q.oficio !== 'encargado')
+/** Quién se cambia de lugar: nunca quien manda. */
+const mueve = (g: Estado, c: Caso) => [persona(g, c.b), persona(g, c.a)].find(q => q && !R.manda(q))
 const pesos = (v: number) => '$' + Math.round(v).toLocaleString('es-MX')
 const costoReemplazo = (g: Estado) => R.costoVacante(g) + R.costoAlta(g)
 const horasExtra = (c: Caso) => Math.round((c.sueldo ?? 0) * 0.4)
@@ -287,11 +287,11 @@ export function dia(g: Estado) {
   for (const q of [...r.gente, ...R.auxiliares(g)]) {
     if (persona(g, q.id) !== q) continue
     const ger = q.oficio === 'aux' ? R.gerenciaDe(g, q) : undefined, e = ger ? gerencia(g, ger) : g.emp.find(x => x.id === q.emp)!
-    if (q.seVa && q.seVa <= g.dia) { const k = { nombre: q.nombre, encargado: q.oficio === 'encargado', sueldo: q.sueldo, ofi: q.oficio }; R.salir(g, q, 'abandono'); nuevo(g, { tipo: 'abandono', emp: e.id, ...(ger ? { ger } : {}), a: q.id, justo: false, txt: `${q.nombre}${ger ? `, auxiliar de la ${e.nombre}, dejó de venir` : ` dejó de venir a ${e.nombre}`} y mandó un mensaje: ya no regresa. Le pagaste lo que se le debía.`, ...k }); continue }
+    if (q.seVa && q.seVa <= g.dia) { const k = { nombre: q.nombre, encargado: R.manda(q), sueldo: q.sueldo, ofi: q.oficio }; R.salir(g, q, 'abandono'); nuevo(g, { tipo: 'abandono', emp: e.id, ...(ger ? { ger } : {}), a: q.id, justo: false, txt: `${q.nombre}${ger ? `, auxiliar de la ${e.nombre}, dejó de venir` : ` dejó de venir a ${e.nombre}`} y mandó un mensaje: ya no regresa. Le pagaste lo que se le debía.`, ...k }); continue }
     if (R.ausente(g, q) || r.casos.some(c => c.a === q.id || c.b === q.id)) continue
     const m = q.amor ? (q.amor.dia <= g.dia ? L.pendiente(g, q, e) : null) : R.dado(g) < ROMANCE / 30 ? L.crear(g, e, q) : null
     if (m) { if ((r.casos.length >= 2 || g.dia - r.ultimoCaso < RESPIRO) && !responsable(g, { ...m, id: 0, dia: 0 })) { if (m.evid) q.amor = { b: m.b, pu: m.pu, nombre: m.nombre, dia: g.dia + 5 } } else nuevo(g, m); continue }
-    const p = (f * caracter(q) * (tenso(g, q) ? 2.5 : 1) * (q.oficio === 'encargado' ? 0.35 : 1)) / 30, z = R.dado(g)
+    const p = (f * caracter(q) * (tenso(g, q) ? 2.5 : 1) * (R.manda(q) ? 0.35 : 1)) / 30, z = R.dado(g)
     let s = 0; const tipo = (Object.keys(TASA) as (keyof typeof TASA)[]).find(t => z < (s += TASA[t] * p)); if (!tipo) continue
     const x = delPersonal(g, e, q, tipo); if (!x) continue
     // Al dueño no se le juntan: como mucho uno por semana, salvo en un día difícil.
@@ -326,7 +326,7 @@ function externos(g: Estado) {
 function toca(g: Estado) {
   const r = g.rh, l = mias(g).filter(e => e.tipo === 'tienda' && e.hist.length)
   if (!l.length || r.casos.length || g.dia - r.ultimoCaso < CALMA || R.dado(g) > 0.12) return
-  const e = elige(g, l), q = R.enEmpresa(g, e).filter(x => !R.ausente(g, x) && x.oficio !== 'encargado' && !x.amor && !x.seVa), z = R.dado(g)
+  const e = elige(g, l), q = R.enEmpresa(g, e).filter(x => !R.ausente(g, x) && !R.manda(x) && !x.amor && !x.seVa), z = R.dado(g)
   if (q.length && z < 0.55) {
     const p = elige(g, q), tipo = elige(g, ['falta', 'retardo', 'retardo', 'pleito', 'insubordinacion'] as const), x = delPersonal(g, e, p, tipo)
     if (x && !responsable(g, { ...x, id: 0, dia: 0 })) { if (tipo === 'falta') p.ausente = g.dia; nuevo(g, x) }
@@ -342,7 +342,7 @@ function racha(g: Estado) {
 export function dificil(g: Estado, e: Empresa) {
   const r = g.rh, antes = r.casos.length; r.racha = g.dia
   for (const t of ['equipo', 'proveedor', 'cliente'] as const) { const x = I.crear(g, e, t); if (x) nuevo(g, x) }
-  const q = R.enEmpresa(g, e).filter(x => !R.ausente(g, x) && x.oficio !== 'encargado')
+  const q = R.enEmpresa(g, e).filter(x => !R.ausente(g, x) && !R.manda(x))
   if (q.length) { const p = elige(g, q), tipo = elige(g, ['falta', 'retardo', 'pleito', 'falta'] as const), x = delPersonal(g, e, p, tipo) ?? delPersonal(g, e, p, 'falta')!; if (x.tipo === 'falta') p.ausente = g.dia + 1; nuevo(g, x) }
   const n = r.casos.length - antes
   avisar(g, `Día difícil en ${e.nombre}: todo se juntó. ${n ? `Te toca resolver ${n === 1 ? 'un problema' : `${n} problemas`}.` : 'Tu equipo lo resolvió sin ti.'}`, n ? 'mal' : 'info')

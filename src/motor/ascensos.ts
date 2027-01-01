@@ -21,7 +21,7 @@ function alcanza(g: Estado, q: Persona, p: Puesto) {
   }
   if (!('id' in q) || !n) return false
   const ger = R.gerenciaDe(g, q); if (ger) return R.base(ger) === b
-  const e = g.emp.find(x => x.id === q.emp); return !!e && q.oficio === 'encargado' && R.areas(e).includes(b)
+  const e = g.emp.find(x => x.id === q.emp); return !!e && R.manda(q) && R.areas(e).includes(b)
 }
 const vacante = (g: Estado, p: Puesto) => !g.rh.ej[p] && (R.disponible(g, p) || R.puedeCrear(g, p))
 export const puede = (g: Estado, q: Persona, p: Puesto) => vacante(g, p) && alcanza(g, q, p) && libre(g, q)

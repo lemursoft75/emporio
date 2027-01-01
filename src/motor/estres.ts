@@ -12,7 +12,7 @@ export const de = (x?: { estres?: number }) => x?.estres ?? INICIO
 const tope = (v: number) => Math.max(0, Math.min(100, v))
 export const sumar = (x: { estres?: number }, v: number) => { x.estres = tope(de(x) + v) }
 const mias = (g: Estado) => g.emp.filter(e => e.co === 0)
-const enc = (g: Estado, e: Empresa) => g.rh.gente.find(q => q.emp === e.id && q.oficio === 'encargado')
+const enc = (g: Estado, e: Empresa) => R.jefeDe(g, e) ?? R.supervisorDe(g, e)
 /** Alguien muy hábil carga con más sin agotarse. */
 const aguante = (hab: number) => 0.6 + hab / 125
 
@@ -51,9 +51,9 @@ export function metaPuesto(g: Estado, p: Puesto, e: Ejecutivo) {
   return tope(18 + (trabajo(g, p) * (1 - OFICINA.carga * apoyo(g)) * parte * (1 - AUX * R.ayuda(g, p, auxIdeal(g, p)))) / aguante(e.hab) + Math.max(-12, Math.min(20, (1 - pago) * 60)))
 }
 export function metaSupervisor(g: Estado, e: Empresa, q: Empleado) {
-  // En un supermercado se reparten el piso entre quienes supervisan.
-  const varios = e.sup ? Math.max(1, R.enEmpresa(g, e).filter(x => x.oficio === 'encargado').length) : 1
-  const n = R.necesita(g, e) / varios, falta = Math.max(0, n - R.enEmpresa(g, e).length / varios), pago = q.sueldo / R.sueldoOficio(g, 'encargado', e.ci)
+  // El trabajo se reparte entre quienes mandan en el local.
+  const varios = Math.max(1, R.enEmpresa(g, e).filter(R.manda).length)
+  const n = R.necesita(g, e) / varios, falta = Math.max(0, n - R.enEmpresa(g, e).length / varios), pago = q.sueldo / R.sueldoOficio(g, q.oficio, e.ci)
   return tope(20 + (6 + 7 * n + 14 * falta) * (aCargo(g, e) ? 0.8 : 1) / aguante(q.hab) + Math.max(-8, Math.min(15, (1 - pago) * 40)) + Math.max(0, 50 - g.rh.clima) * 0.3)
 }
 
@@ -78,10 +78,10 @@ export function dia(g: Estado) {
   else if (d.estres >= ALTO) alertar(g, 'dir')
   for (const p of Object.keys(r.ej) as Puesto[]) { const e = r.ej[p]!; e.estres = tope(de(e) + (metaPuesto(g, p, e) - de(e)) * RITMO); if (e.estres >= ALTO) alertar(g, p) }
   // Los supervisores son muchos: basta con ponerlos al día cada tres días.
-  if (g.dia % 3 === 0) for (const q of r.gente) if (q.oficio === 'encargado') {
+  if (g.dia % 3 === 0) for (const q of r.gente) if (R.manda(q)) {
     const e = g.emp.find(x => x.id === q.emp); if (!e) continue
     const a = de(q); q.estres = tope(a + (metaSupervisor(g, e, q) - a) * RITMO * 3)
-    if (a < ALTO && q.estres >= ALTO) avisar(g, `${q.nombre}, supervisor de ${e.nombre}, pasó de 85 % de estrés. Revisa su caso en Equipo.`, 'mal')
+    if (a < ALTO && q.estres >= ALTO) avisar(g, `${q.nombre}, ${q.oficio === 'jefe' ? 'en la jefatura' : 'supervisor'} de ${e.nombre}, pasó de 85 % de estrés. Revisa su caso en Equipo.`, 'mal')
   }
   r.alertas = r.alertas.filter(q => de(persona(g, q)) >= ALTO - 5 && persona(g, q))
 }

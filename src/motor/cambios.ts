@@ -22,7 +22,7 @@ export const lugarDe = (g: Estado, q: Empleado) => { const e = casa(g, q), p = R
 export function destinos(g: Estado, q: Empleado): Destino[] {
   const ci = ciudad(g, q), l: Destino[] = []
   for (const e of g.emp) if (e.co === 0 && e.ci === ci && e.tipo !== 'oficina' && e.id !== q.emp) {
-    const sigue = q.oficio === 'encargado' && !R.enEmpresa(g, e).some(x => x.oficio === 'encargado'), oficio = sigue ? 'encargado' : R.oficioDe(e)
+    const oficio = q.oficio === 'jefe' && e.tipo === 'tienda' && !R.jefeDe(g, e) && R.enEmpresa(g, e).length + 1 >= D.SUCURSAL.desde ? 'jefe' : R.manda(q) && !R.supervisorDe(g, e) ? 'encargado' : R.oficioDe(e)
     l.push({ id: `e${e.id}`, grupo: 'Negocios', nombre: `${D.nombreOficio(oficio, e.tipo)}, ${e.nombre}`, oficio, e, faltan: Math.max(0, R.necesita(g, e) - R.enEmpresa(g, e).length) })
   }
   const o = oficina(g); if (o && o.ci === ci) for (const x of new Set(R.huecos(g, o))) if (x !== q.oficio) l.push({ id: `o${x}`, grupo: 'Corporativo', nombre: D.OFICIOS[x].nombre, oficio: x, e: o, faltan: R.huecos(g, o).filter(y => y === x).length })
@@ -61,7 +61,7 @@ function coloca(g: Estado, q: Empleado, d: Destino) {
   const r = g.rh
   if (d.ger) { if (q.oficio === 'aux') R.moverAux(g, q, d.ger); else { r.gente.splice(r.gente.indexOf(q), 1); R.ponerAux(g, q, d.ger); delete q.estres; delete q.solo } return }
   if (q.oficio === 'aux') { R.sacarAux(g, q); r.gente.push(q) }
-  q.emp = d.e!.id; if (q.oficio !== d.oficio && q.oficio === 'encargado') { delete q.estres; delete q.solo } q.oficio = d.oficio
+  q.emp = d.e!.id; if (R.manda(q) && !R.manda(d)) { delete q.estres; delete q.solo } q.oficio = d.oficio
 }
 export interface Resultado { t: string; renuncio: boolean; bien: boolean }
 /** Confirma el cambio. Devuelve null si el lugar ya no está disponible. */

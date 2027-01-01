@@ -164,9 +164,9 @@ export const RENTA = 0.004
 export const DEPOSITO = 2
 
 // Personal
-export type Oficio = 'ventas' | 'encargado' | 'obrero' | 'campo' | 'almacen' | 'recepcion' | 'asistente' | 'limpieza' | 'seguridad' | 'aux'
+export type Oficio = 'ventas' | 'encargado' | 'jefe' | 'obrero' | 'campo' | 'almacen' | 'recepcion' | 'asistente' | 'limpieza' | 'seguridad' | 'aux'
 export const OFICIOS: Record<Oficio, { nombre: string; sueldo: number }> = {
-  ventas: { nombre: 'Ventas', sueldo: 11_000 }, encargado: { nombre: 'Supervisión', sueldo: 15_000 },
+  ventas: { nombre: 'Ventas', sueldo: 11_000 }, encargado: { nombre: 'Supervisión', sueldo: 15_000 }, jefe: { nombre: 'Jefatura de sucursal', sueldo: 17_500 },
   obrero: { nombre: 'Producción', sueldo: 12_500 }, campo: { nombre: 'Campo', sueldo: 10_800 },
   almacen: { nombre: 'Almacén y reparto', sueldo: 12_000 }, recepcion: { nombre: 'Recepción', sueldo: 10_500 },
   asistente: { nombre: 'Asistente de Dirección', sueldo: 15_000 }, limpieza: { nombre: 'Limpieza', sueldo: 9_000 }, seguridad: { nombre: 'Seguridad', sueldo: 10_500 },
@@ -177,6 +177,8 @@ export const CARGA = 0.25
 export const esPlanta = (t: Tipo) => t === 'taller' || t === 'fabrica' || t === 'granja'
 /** Nombre del puesto según dónde trabaja: en las plantas se supervisa la producción. */
 export const nombreOficio = (o: Oficio, t: Tipo) => (o === 'encargado' && esPlanta(t) ? 'Supervisión de producción' : OFICIOS[o].nombre)
+/** Desde cuántos empleados una tienda necesita jefe de sucursal además de supervisor, y lo que cuesta no tener a los dos. */
+export const SUCURSAL = { desde: 5, venta: 0.05, merma: 0.005 }
 /** Ventas diarias que atiende bien una persona. */
 export const VENTA_PERSONA = 5680
 export const COSTO_VACANTE = 1500

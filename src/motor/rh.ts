@@ -204,12 +204,21 @@ export function rendimiento(g: Estado, e: Empresa) {
   const tuyo = e.tipo === 'taller' && g.rh.dueno === e.id, n = manos(g, e) + (tuyo ? rindeDueno(g) : 0)
   return Math.min(1, (n / Math.max(1, tuyo ? puestosTaller(e) : necesita(g, e))) * efectos(g, 0).prod) * factor(g, e, 'produccion')
 }
+/** Supervisores y jefes de sucursal. */
+export const manda = (q: { oficio: Oficio }) => q.oficio === 'encargado' || q.oficio === 'jefe'
+export const jefeDe = (g: Estado, e: Empresa) => g.rh.gente.find(q => q.emp === e.id && q.oficio === 'jefe')
+export const supervisorDe = (g: Estado, e: Empresa) => g.rh.gente.find(q => q.emp === e.id && q.oficio === 'encargado')
+const llena = (g: Estado, e: Empresa) => e.co === 0 && e.tipo === 'tienda' && enEmpresa(g, e).length >= D.SUCURSAL.desde
+/** La tienda ya tiene gente suficiente para un jefe de sucursal y el puesto está libre. */
+export const cabeJefe = (g: Estado, e: Empresa) => llena(g, e) && !jefeDe(g, e)
+/** Con cinco empleados o más hacen falta jefe y supervisor. Si la atiendes tú, haces de jefe. */
+export const incompleta = (g: Estado, e: Empresa) => llena(g, e) && g.rh.dueno !== e.id && !(jefeDe(g, e) && supervisorDe(g, e))
 /** Una tienda sin dueño ni encargado atiende peor. */
-export const conMando = (g: Estado, e: Empresa) => e.co !== 0 || g.rh.dueno === e.id || g.rh.gente.some(q => q.emp === e.id && q.oficio === 'encargado')
-export const mando = (g: Estado, e: Empresa) => (e.co === 0 ? atencion(g, e.ci) : 1) * (!conMando(g, e) ? 0.88 : e.co === 0 && g.rh.dueno === e.id ? 0.88 + 0.12 * (g.rh.dir.energia / 100) : e.co === 0 ? E.supervisa(g, e) : 1)
+export const conMando = (g: Estado, e: Empresa) => e.co !== 0 || g.rh.dueno === e.id || g.rh.gente.some(q => q.emp === e.id && manda(q))
+export const mando = (g: Estado, e: Empresa) => (e.co === 0 ? atencion(g, e.ci) : 1) * (incompleta(g, e) ? 1 - D.SUCURSAL.venta : 1) * (!conMando(g, e) ? 0.88 : e.co === 0 && g.rh.dueno === e.id ? 0.88 + 0.12 * (g.rh.dir.energia / 100) : e.co === 0 ? E.supervisa(g, e) : 1)
 
 /** Merma y robo hormiga: suben sin nadie a cargo y con mal clima laboral. */
-export const merma = (g: Estado, e: Empresa) => (D.MERMA + (conMando(g, e) ? 0 : 0.013) + (e.co === 0 && descuidada(g, e.ci) ? 0.008 : 0) + (e.co === 0 && enEmpresa(g, e).length ? Math.max(0, 55 - g.rh.clima) / 55 * 0.015 : 0)) * (e.seguro ? 0.15 + 0.45 * ciudadId(e.ci).robo : ciudadId(e.ci).robo) * efectos(g, e.co).merma * (e.co === 0 ? vigila(g) * (1 - D.OFICINA.merma * apoyo(g)) : 1)
+export const merma = (g: Estado, e: Empresa) => (D.MERMA + (conMando(g, e) ? 0 : 0.013) + (incompleta(g, e) ? D.SUCURSAL.merma : 0) + (e.co === 0 && descuidada(g, e.ci) ? 0.008 : 0) + (e.co === 0 && enEmpresa(g, e).length ? Math.max(0, 55 - g.rh.clima) / 55 * 0.015 : 0)) * (e.seguro ? 0.15 + 0.45 * ciudadId(e.ci).robo : ciudadId(e.ci).robo) * efectos(g, e.co).merma * (e.co === 0 ? vigila(g) * (1 - D.OFICINA.merma * apoyo(g)) : 1)
 
 export const plantillaTotal = (g: Estado) => g.rh.gente.length + 1 + Object.keys(g.rh.ej).length + auxTotal(g)
 /** Costo mensual con prestaciones. */
@@ -300,7 +309,7 @@ export const ocupados = (g: Estado, yo?: Ejecutivo | Dueno) => [g.rh.dir, ...eje
 /** En el corporativo no hay supervisores: ahí mandan las jefaturas, gerencias y direcciones. */
 export const supervisable = (e: { tipo: D.Tipo }) => e.tipo !== 'oficina'
 /** Cambia a alguien de negocio. En la oficina toma el primer puesto libre, con el mismo sueldo. */
-export function trasladar(g: Estado, q: Empleado, e: Empresa) { if (q.emp === e.id && q.oficio !== 'encargado') return; const o = entraDe(g, e); q.emp = e.id; if (q.oficio !== 'encargado' || !supervisable(e)) { q.oficio = o; delete q.estres } }
+export function trasladar(g: Estado, q: Empleado, e: Empresa) { if (q.emp === e.id && !manda(q)) return; const o = entraDe(g, e), sigue = q.oficio === 'jefe' ? e.tipo === 'tienda' && !jefeDe(g, e) : q.oficio === 'encargado' && supervisable(e); q.emp = e.id; if (!sigue) { q.oficio = o; delete q.estres } }
 /** Partidas anteriores: había supervisores en el corporativo. */
 export function sinSupervisorEnOficina(g: Estado) { for (const e of mias(g)) if (!supervisable(e)) for (const q of enEmpresa(g, e)) if (q.oficio === 'encargado') trasladar(g, q, e) }
 /** Partidas anteriores: «Administración» se reparte entre asistente, recepción y auxiliares de Mantenimiento, y el corporativo estrena limpieza y seguridad. */
@@ -318,13 +327,33 @@ export function ascender(g: Estado, q: Empleado) {
   if (!q.prep) { q.prep = true; q.hab = Math.min(90, q.hab + efecto(perfil(g, q).educacion).asc) }
   q.oficio = 'encargado'; q.estres = 40; q.sueldo = Math.max(q.sueldo, Math.round((sueldoOficio(g, 'encargado', ciDe(g, q)) * g.rh.politica) / 50) * 50)
 }
+/** Hace a alguien jefe de sucursal. */
+export function nombrarJefe(g: Estado, q: Empleado) {
+  const e = g.emp.find(x => x.id === q.emp); if (!e || !cabeJefe(g, e)) return false
+  const antes = q.oficio; if (antes !== 'encargado') ascender(g, q)
+  q.oficio = 'jefe'; q.estres = 40; q.sueldo = Math.max(q.sueldo, Math.round((sueldoOficio(g, 'jefe', e.ci) * g.rh.politica) / 50) * 50); return true
+}
+/** Completa los mandos de una tienda: sube quien supervisa y la persona más hábil toma su lugar. */
+export function ponerJefe(g: Estado, e: Empresa) {
+  const mejor = () => enEmpresa(g, e).filter(q => !manda(q)).sort((a, b) => b.hab - a.hab)[0], j = supervisorDe(g, e) ?? mejor()
+  const nuevo = j && nombrarJefe(g, j) ? j : undefined, s = enEmpresa(g, e).length >= D.SUCURSAL.desde && !supervisorDe(g, e) ? mejor() : undefined; if (s) ascender(g, s)
+  return { jefe: nuevo, supervisor: s }
+}
+/** Al juntar tiendas en un supermercado queda un solo jefe; los demás supervisan. */
+export function unSoloJefe(g: Estado, e: Empresa) { enEmpresa(g, e).filter(q => q.oficio === 'jefe').sort((a, b) => b.hab - a.hab).slice(1).forEach(q => { q.oficio = 'encargado' }) }
+/** Busca jefe de sucursal fuera de la compañía: llegan tres candidatos con más experiencia. */
+export function publicarJefe(g: Estado, e: Empresa) {
+  const k = costoVacante(g); if (!cabeJefe(g, e) || g.co[0].caja < k) return false
+  gasto(g, k); const n = [0, 1, 2].map(() => { const a = aspirante(g, 'jefe', e.ci), hab = Math.min(85, a.hab + 15); return { ...a, hab, en: e.id, ofi: 'jefe' as Oficio } })
+  g.rh.aspira = [...n, ...(g.rh.aspira ?? []).filter(a => a.en !== e.id || a.ofi !== 'jefe')]; return true
+}
 /** Puesto de arriba que está vacante para esta persona: 'encargado' en su negocio, o una jefatura, gerencia o dirección de su área. */
 export function ascensoDe(g: Estado, q: Empleado | Ejecutivo): Puesto | 'encargado' | null {
   const libre = (l: Puesto[]) => l.find(p => disponible(g, p) && !g.rh.ej[p]) ?? null
   if (!('id' in q)) { const p = (Object.keys(g.rh.ej) as Puesto[]).find(x => g.rh.ej[x] === q); if (!p || p === 'dg' || plaza(p)) return null; const b = base(p), n = nivel(p); return libre(n === 2 ? [`ger:${b}`, b] : n === 1 ? [b] : ['dg']) }
   const ger = gerenciaDe(g, q); if (ger) return libre([`jef:${base(ger)}`, `ger:${base(ger)}`])
   const e = g.emp.find(x => x.id === q.emp); if (!e) return null
-  if (supervisable(e) && q.oficio !== 'encargado') return enEmpresa(g, e).some(x => x.oficio === 'encargado') ? null : 'encargado'
+  if (supervisable(e) && !manda(q)) return enEmpresa(g, e).some(x => x.oficio === 'encargado') ? null : 'encargado'
   return libre(areas(e).flatMap(a => [`jef:${a}`, `ger:${a}`] as Puesto[]))
 }
 /** Sube a la persona a ese puesto y devuelve su ficha nueva. Conserva antigüedad, expediente y, al menos, su sueldo. */
@@ -378,7 +407,7 @@ export function efectoPolitica(g: Estado, v: number) {
 }
 export const pagoRelativo = (g: Estado) => { const n = g.rh.gente; return n.length ? n.reduce((a, q) => a + q.sueldo / sueldoOficio(g, q.oficio, ciDe(g, q)), 0) / n.length : g.rh.politica }
 /** Probabilidad mensual de que una persona renuncie. */
-export const riesgo = (g: Estado, q: Empleado) => Math.min(0.35, 0.014 * ciudadId(ciDe(g, q)).rotacion * Math.exp((60 - g.rh.clima) / 22) * (q.sueldo < sueldoOficio(g, q.oficio, ciDe(g, q)) * 0.85 ? 1.5 : 1) * (q.oficio === 'encargado' && E.de(q) >= E.ALTO ? 1.8 : 1) * (1 - 0.4 * alMando(g, 'rh')) * RE.efectos(g).renuncias)
+export const riesgo = (g: Estado, q: Empleado) => Math.min(0.35, 0.014 * ciudadId(ciDe(g, q)).rotacion * Math.exp((60 - g.rh.clima) / 22) * (q.sueldo < sueldoOficio(g, q.oficio, ciDe(g, q)) * 0.85 ? 1.5 : 1) * (manda(q) && E.de(q) >= E.ALTO ? 1.8 : 1) * (1 - 0.4 * alMando(g, 'rh')) * RE.efectos(g).renuncias)
 export const rotacion = (g: Estado) => g.rh.bajas.filter(b => b.dia > g.dia - 360).length / Math.max(1, g.rh.gente.length + auxTotal(g))
 
 // ---------- Contratación ----------
@@ -448,7 +477,7 @@ export function despedir(g: Estado, p: Puesto) {
 /** Con quiénes tiene una relación el dueño, mientras trabajen aquí. */
 export const conDueno = (g: Estado): (Empleado | Ejecutivo)[] => [...ejes(g), ...g.rh.gente, ...auxiliares(g)].filter(q => q.dueno === 'si')
 /** Cuánto daña según qué tan cerca trabaja de ti: mandos y asistente, supervisión y el resto. */
-export const pesoDe = (q: Empleado | Ejecutivo) => (!('id' in q) || q.oficio === 'asistente' ? 24 : q.oficio === 'encargado' ? 18 : 12)
+export const pesoDe = (q: Empleado | Ejecutivo) => (!('id' in q) || q.oficio === 'asistente' ? 24 : manda(q) ? 18 : 12)
 /** Lo que tus relaciones le quitan al clima. Cada una a la vez agrava las demás. */
 export const pesoAmor = (g: Estado) => { const l = conDueno(g); return Math.round(l.reduce((a, q) => a + pesoDe(q), 0) * (1 + 0.25 * Math.max(0, l.length - 1))) }
 /** Un favoritismo se recuerda un año. */
@@ -488,7 +517,8 @@ export function cierre(g: Estado, inflacion: number) {
     if (dado(g) < 0.3) { q.seVa = g.dia + 1 + Math.floor(dado(g) * 28); continue }
     const e = g.emp.find(f => f.id === q.emp)!, pago = finiquito(g, q); salir(g, q, 'renuncia')
     const nuevo = r.reponer && enEmpresa(g, e).length < necesita(g, e) && contratarVarios(g, e, 1, true) === 1
-    if (nuevo && q.oficio === 'encargado') ascender(g, enEmpresa(g, e).sort((a, b) => b.hab - a.hab)[0])
+    if (nuevo && q.oficio === 'jefe') ponerJefe(g, e)
+    else if (nuevo && q.oficio === 'encargado') ascender(g, enEmpresa(g, e).sort((a, b) => b.hab - a.hab)[0])
     avisar(g, `${q.nombre} renunció en ${e.nombre}. Finiquito: ${Math.round(pago).toLocaleString('es-MX')} pesos.${nuevo ? ' Ya contrataste reemplazo.' : ''}`, 'mal')
   }
   for (const p of Object.keys(r.aux ?? {}) as Puesto[]) for (const q of auxDe(g, p)) {

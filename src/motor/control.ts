@@ -68,7 +68,7 @@ export const horas = (e: Empresa) => (grande(e) ? CONTROL.horas.grande : CONTROL
 export function costoExtra(g: Estado, e: Empresa) { const q = R.enEmpresa(g, e); return q.length ? (q.reduce((a, x) => a + x.sueldo, 0) / q.length / 30 / 8) * 2 * horas(e) * ayudan(q.length) : 0 }
 
 // ---------- Cobro ----------
-export const responsable = (g: Estado, e: Empresa) => R.enEmpresa(g, e).find(q => q.oficio === 'encargado')
+export const responsable = (g: Estado, e: Empresa) => R.jefeDe(g, e) ?? R.supervisorDe(g, e)
 /** Reparte un excedente entre quien responde y los demás. Nadie llega a deber más de un mes de sueldo; lo que no se cobra lo paga la empresa. */
 export function cobrar(g: Estado, e: Empresa, exceso: number, parte: number) {
   if (g.ctl?.absorbe || exceso < 1) return 0

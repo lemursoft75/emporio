@@ -19,7 +19,7 @@ import { AvisoEstres } from './ui/Estres'
 import { aspirantes, publicar, crearPuesto, type Puesto } from './motor/rh'
 import { Consejos, Tablero, type Fallo } from './ui/Asesor'
 import { MODOS, consejos, tocaConsejo, type Consejo, type Destino, type Modo } from './motor/asesor'
-import { Ciudades, Empresas, Finanzas, Mercado, Objetivos, Plaza, Terreno, VistaEmpresa } from './ui/Paneles'
+import { Ciudades, Empresas, Finanzas, Mercado, Objetivos, Plaza, Terreno, Vacantes, VistaEmpresa } from './ui/Paneles'
 import { Exportar, Importar } from './ui/Copia'
 import { Reporte } from './ui/Reporte'
 import { avanceClase, Docente, EntrarClase, FinClase } from './ui/Clase'
@@ -36,7 +36,7 @@ import * as CA from './motor/campana'
 import { borrar, borrarVieja, cargar, cargarAvance, cargarClase, cargarMision, cargarPerfil, cargarRecords, corta, guardar, guardarAvance, guardarPerfil, hayVieja, otroIntento, pct, plata } from './ui/util'
 
 import type { Perfil } from './ui/util'
-type Vista = null | 'plaza' | 'equipo' | 'empresas' | 'mercado' | 'finanzas' | 'objetivos' | { x: number; y: number; ini?: { tipo: Tipo; ps: string[] } } | { id: number }
+type Vista = null | 'vacantes' | 'plaza' | 'equipo' | 'empresas' | 'mercado' | 'finanzas' | 'objetivos' | { x: number; y: number; ini?: { tipo: Tipo; ps: string[] } } | { id: number }
 const RITMO = [0, 700, 250, 70]
 const NAV = [['mapa', 'Mapa'], ['empresas', 'Empresas'], ['equipo', 'Equipo'], ['mercado', 'Mercado'], ['finanzas', 'Finanzas'], ['objetivos', 'Metas']] as const
 
@@ -175,6 +175,7 @@ function Juego({ g, salir, cerrar, otra }: { g: Estado; salir: () => void; cerra
   const alMenu = () => { if (!eliminada.current) guardar(g); salir() }
   const reporte = () => { setVel(0); setRep(true) }
   // En pausa hay que avisarlo: el juego también se detiene solo. Antes de abrir la primera tienda no hace falta.
+  const alPuesto = (p: Puesto) => { setBuzon(0); setIni(p); setSalto(n => n + 1); setVista('equipo'); cambio() }
   const parado = !vel && !acabo && (g.dia > 0 || g.emp.some(q => q.co === 0)), reanuda = () => { setVel(ultima.current); setMsg(null) }
   const casos = g.rh.casos.length, alBuzon = () => { setVel(0); setIni(undefined); setBuzon(n => n + 1); setVista('equipo') }
   const pend = M.siguiente(g), ult = c.hist.at(-1)
@@ -182,17 +183,17 @@ function Juego({ g, salir, cerrar, otra }: { g: Estado; salir: () => void; cerra
     <header><button className="yo-foto" aria-label="Ver tu equipo" onClick={() => { setBuzon(0); setVista('equipo') }}><Retrato n={g.rh.dir.foto} img={g.rh.dir.img} de={g.rh.dir.nombre} s={48} /></button><VerLogo l={g.logo} s={44} /><div className="marca"><b>{c.nombre}</b><span>{M.ciudad(g).nombre}</span></div>
       <div className="caja"><b className={c.caja < 0 ? 'mal' : ''}>{corta(c.caja)}</b><span>{ult ? <>{corta(ult.neta)} <span className="largo">el </span>mes ant.</> : 'en caja'}</span></div>
       <Buzon n={casos} abrir={alBuzon} /><div className="tiempo"><span>{M.fecha(g.dia)}</span><div role="group" aria-label="Velocidad">{['Pausa', 'Normal', 'Rápido', 'Muy rápido'].map((t, i) => <button key={t} aria-label={t} aria-pressed={vel === i} className={parado && i === ultima.current ? 'llama' : ''} onClick={() => setVel(i)}>{i ? <>{Array.from({ length: i }, (_, k) => <Glifo key={k} n="play" s={12} />)}</> : <Glifo n="pausa" s={18} />}</button>)}</div></div></header>
-    <Tablero g={g} />
+    <Tablero g={g} vacantes={() => setVista('vacantes')} />
     <main><Mapa g={g} tic={g.dia % 5 ? 0 : g.dia} sel={sel} tocar={(x, y) => { const f = g.emp.find(q => q.ci === g.ciudad && q.x === x && q.y === y); setVista(!abierta ? 'plaza' : f ? { id: f.id } : { x, y }) }} />
       <Ciudades g={g} ir={viaja} />
       {!vista && quedan > 0 && <button className="mision" onClick={() => { setVel(0); setCons({ ...cons!, abierto: true }) }}><Glifo n="alerta" /><span>{quedan === 1 ? 'Te queda 1 consejo por ver' : `Te quedan ${quedan} consejos por ver`}</span></button>}
       {!vista && !quedan && !abierta && <button className="mision" onClick={() => setVista('plaza')}><Glifo n="mapa" /><span>Todavía no operas en {M.ciudad(g).nombre}. Ve qué necesitas</span></button>}
       {!vista && !quedan && abierta && <button className="mision" onClick={() => setVista('objetivos')}><Glifo n="objetivos" /><span>{g.clase ? avanceClase(g) : g.mision ? pendiente(g) : pend?.txt ?? metaLibre(g)}</span></button>}
-      {parado && <button className="reanuda" onClick={reanuda}><span className="disco"><Glifo n="play" s={20} /></span><span><b>Juego en pausa</b>{g.dia ? 'Toca para continuar' : 'Toca para empezar'}</span></button>}
-      <div className={'toast' + (parado ? ' sube' : '') + (vista ? ' sobre' : '')} role="status">{msg && <p>{msg}</p>}</div><button className="menu" onClick={alMenu}><Glifo n="inicio" s={20} /><span>Menú</span></button><Musica /></main>
+      {parado && <button className={vista ? 'reanuda chica' : 'reanuda'} onClick={reanuda}><span className="disco"><Glifo n="play" s={vista ? 20 : 34} /></span><span><b>Juego en pausa</b>{g.dia ? 'Toca para continuar' : 'Toca para empezar'}</span></button>}
+      <div className={'toast' + (vista ? ' sobre' : '')} role="status">{msg && <p>{msg}</p>}</div><button className="menu" onClick={alMenu}><Glifo n="inicio" s={20} /><span>Menú</span></button><Musica /></main>
     {vista && <aside ref={hoja}><button className="cerrar" aria-label="Cerrar" onClick={() => setVista(null)}><Glifo n="x" /></button>
-      {persona && <Ficha key={persona.nombre + persona.desde} {...ctx} q={persona} volver={cierraFicha} ver={p => { crearPuesto(g, p); setBuzon(0); setIni(p); setSalto(n => n + 1); setVista('equipo'); cambio() }} />}
-      <div className="capa" hidden={!!persona}>{vista === 'plaza' ? <Plaza {...ctx} /> : vista === 'equipo' ? <Equipo key={`${ini}${buzon}-${salto}`} {...ctx} ini={ini} pestana={buzon ? 2 : 0} /> : vista === 'empresas' ? <Empresas {...ctx} /> : vista === 'mercado' ? <Mercado {...ctx} /> : vista === 'finanzas' ? <Finanzas {...ctx} reporte={reporte} /> : vista === 'objetivos' ? <Objetivos {...ctx} reporte={reporte} pedir={() => { previo.current = vel; aconseja() }} salir={alMenu} cerrarJuego={() => { guardar(g); cerrar() }} exportar={() => { setVel(0); guardar(g); setCopia(true) }} eliminar={() => { setVel(0); setQuitar(true) }} /> : e ? <VistaEmpresa key={clave} {...ctx} e={e} /> : 'x' in vista ? <Terreno key={clave} {...ctx} {...vista} /> : <p>Esta empresa ya no existe.</p>}</div></aside>}
+      {persona && <Ficha key={persona.nombre + persona.desde} {...ctx} q={persona} volver={cierraFicha} ver={p => { crearPuesto(g, p); alPuesto(p) }} />}
+      <div className="capa" hidden={!!persona}>{vista === 'vacantes' ? <Vacantes {...ctx} puesto={alPuesto} /> : vista === 'plaza' ? <Plaza {...ctx} /> : vista === 'equipo' ? <Equipo key={`${ini}${buzon}-${salto}`} {...ctx} ini={ini} pestana={buzon ? 2 : 0} /> : vista === 'empresas' ? <Empresas {...ctx} /> : vista === 'mercado' ? <Mercado {...ctx} /> : vista === 'finanzas' ? <Finanzas {...ctx} reporte={reporte} /> : vista === 'objetivos' ? <Objetivos {...ctx} reporte={reporte} pedir={() => { previo.current = vel; aconseja() }} salir={alMenu} cerrarJuego={() => { guardar(g); cerrar() }} exportar={() => { setVel(0); guardar(g); setCopia(true) }} eliminar={() => { setVel(0); setQuitar(true) }} /> : e ? <VistaEmpresa key={clave} {...ctx} e={e} /> : 'x' in vista ? <Terreno key={clave} {...ctx} {...vista} /> : <p>Esta empresa ya no existe.</p>}</div></aside>}
     <nav>{NAV.map(([k, t]) => <button key={k} aria-pressed={k === 'mapa' ? !vista : vista === k} onClick={() => { setIni(undefined); setBuzon(0); setVista(k === 'mapa' ? null : k) }}><Glifo n={k} /><span>{t}</span></button>)}</nav>
     {encargo && <Encargo g={g} empezar={() => setEncargo(false)} />}
     {cons?.abierto && !encargo && !acabo && !quitar && <Consejos g={g} lista={cons.lista} hechos={cons.hechos} cambio={cambio} ir={lleva} seguir={() => { setCons(null); setVel(previo.current); previo.current = 0 }} />}

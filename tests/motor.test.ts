@@ -1100,6 +1100,10 @@ describe('relaciones del dueño', () => {
     for (let j = 0; j < 40 && q.dueno !== 'si'; j++) { delete q.dueno; delete q.lazo; g.rh.lazos = []; if (!g.rh.gente.includes(q)) g.rh.gente.push(q); AM.declararse(g, q) } g.dia += 10; R.salir(g, q, 'renuncia'); const ido = AM.registro(g).find(x => x.nombre === q.nombre)!; expect(ido).toMatchObject({ estado: 'fin', fin: g.dia }); expect(ido.q).toBeUndefined()
     const a = base(0), w = a.g.rh.gente.find(x => x.oficio === 'ventas')!; w.oficio = 'encargado'; w.lazo = 4; w.dueno = 'si'; a.g.rh.lazos = [{ id: 4, nombre: w.nombre, puesto: '', estado: 'si', dia: 3 }]; a.g.rh.creados.push('jef:operaciones'); const e = R.promover(a.g, w); if (e) { expect(e.lazo).toBe(4); expect(AM.registro(a.g)).toHaveLength(1) }
   })
+  it('las vacantes del tablero dicen dónde falta gente', () => {
+    const { g } = base(0), cuenta = () => { const d = A.dondeFalta(g); return d.negocios.reduce((a, x) => a + x.n, 0) + d.puestos.length }; g.rh.gente.splice(0, 3); g.rh.abiertos.push('operaciones'); expect(cuenta()).toBeGreaterThan(0); expect(cuenta()).toBe(A.indicadores(g).vacantes)
+    const { e, n } = A.dondeFalta(g).negocios[0]; R.contratarVarios(g, e, n); expect(A.dondeFalta(g).negocios.some(x => x.e === e)).toBe(false); expect(cuenta()).toBe(A.indicadores(g).vacantes)
+  })
   it('la ficha completa se arma para cualquiera: empleado, auxiliar o directivo', () => {
     const { g, q } = base(0); g.rh.ej.finanzas = jefe('Dora Ek Pat'); g.rh.creados.push('ger:finanzas'); g.rh.ej['ger:finanzas'] = jefe('Gil Uc Chi'); R.contratarAux(g, 'ger:finanzas'); const x = R.auxDe(g, 'ger:finanzas')[0], nada = () => {}
     const ve = (p: AM.Persona) => renderToStaticMarkup(createElement(Ficha, { g, q: p, volver: nada, ver: nada, cambio: nada, abrir: nada, aviso: nada, cerrar: nada }))

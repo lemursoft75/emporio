@@ -12,7 +12,7 @@ import type { Depto, Tipo } from '../motor/datos'
 import * as M from '../motor/motor'
 import type { Empresa, Estado, Libro, Unidad } from '../motor/motor'
 import * as RH from '../motor/rh'
-import { MODOS, modoDe } from '../motor/asesor'
+import { dondeFalta, MODOS, modoDe } from '../motor/asesor'
 import * as SOC from '../motor/socios'
 import { Glifo, Icono } from './iconos'
 import { MiLogo } from './Logo'
@@ -135,6 +135,19 @@ function NotaTaller({ g, p }: { g: Estado; p: string }) {
   const ts = M.tiendasDe(g, 0), n = ts.filter(e => e.u.some(u => u?.t === 'venta' && u.p === p)).length, primero = g.inicio === 'taller' && !g.emp.some(e => e.co === 0), gente = D.TALLER[p].gente
   return <><p className="receta">Compra {Object.keys(P[p].receta!).map(m => P[m].nombre.toLowerCase()).join(' y ')} y ocupa {gente === 1 ? '1 persona' : `${gente} personas`}{primero && ', contándote a ti'}.</p>
     <p className={n < 2 && ts.length ? 'mal' : 'nota'}>{!ts.length ? `Le venderás a ${P[p].soloSuper ? 'boutiques y mercados' : 'los abarrotes'} de la zona.${P[p].soloSuper ? '' : ' Cuando abras tiendas, también las surtirá.'}` : n === 0 ? `Ninguna de tus tiendas vende ${P[p].nombre.toLowerCase()}: dependerías solo de ${P[p].soloSuper ? 'boutiques y mercados' : 'abarrotes'} de la zona.` : n < 3 ? `${n === 1 ? 'Solo 1 de tus tiendas vende' : `${n} de tus tiendas venden`} ${P[p].nombre.toLowerCase()}. El equipo estaría ocioso parte del día: lo pagan las ventas a vecinos.` : `${n} de tus tiendas venden ${P[p].nombre.toLowerCase()}: hay volumen para aprovecharlo.`}</p></>
+}
+
+// ---------- Vacantes ----------
+/** Dónde falta gente, para contratar ahí mismo. */
+export function Vacantes({ puesto, ...c }: Ctx & { /** lleva al puesto de dirección */ puesto: (p: RH.Puesto) => void }) {
+  const { g } = c, { negocios, puestos } = dondeFalta(g), [ve, setVe] = useState<number | null>(negocios[0]?.e.id ?? null), total = negocios.reduce((a, x) => a + x.n, 0) + puestos.length
+  const abre = negocios.some(x => x.e.id === ve) ? ve : null
+  return <><h2>Vacantes</h2>{!total ? <p>Tu plantilla está completa: no falta nadie.</p> : <p>{total === 1 ? 'Te falta 1 persona' : `Te faltan ${total} personas`}. Con lugares vacíos vendes y produces menos.</p>}
+    {negocios.length > 0 && <h3>En tus negocios</h3>}
+    {negocios.map(({ e, n }) => { const h = [...new Set(e.tipo === 'oficina' ? RH.huecos(g, e) : [])], hay = RH.aspirantes(g, e).length
+      return <section className="editor plazas" key={e.id}><button className="abre" aria-expanded={abre === e.id} onClick={() => setVe(abre === e.id ? null : e.id)}><span><b>{e.nombre}</b><small className="bloque">{donde(g, e) && `${donde(g, e)}. `}Tiene {RH.enEmpresa(g, e).length} de {RH.necesita(g, e)}{hay > 0 && `. ${hay} ${hay === 1 ? 'candidato espera' : 'candidatos esperan'}`}</small></span><b className="mal">{n === 1 ? 'Falta 1' : `Faltan ${n}`}</b></button>
+        {abre === e.id && <>{h.length > 0 && <p>Puestos sin cubrir: {h.map(o => D.OFICIOS[o].nombre.toLowerCase()).join(', ')}.</p>}<Aspirantes g={g} cambio={c.cambio} aviso={c.aviso} e={e} /><button onClick={() => c.abrir(e)}>Ver {e.nombre}</button></>}</section> })}
+    {puestos.length > 0 && <><h3>En tu dirección</h3><div className="opciones">{puestos.map(p => <button key={p} onClick={() => puesto(p)}><b>{RH.datosPuesto(p).nombre}</b><small>{RH.datosPuesto(p).texto} Toca para ver a los candidatos.</small></button>)}</div></>}</>
 }
 
 // ---------- Empresa ----------

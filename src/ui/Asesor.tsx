@@ -17,10 +17,10 @@ export function Consejos({ g, lista, hechos, cambio, ir, seguir }: { g: Estado; 
       {hechos[c.id] ? <p role="status">{hechos[c.id]}</p> : <><p>{c.texto}</p>{c.accion && <p className="hara">Si aceptas: {c.accion.replace(/^./, l => l.toLowerCase())}.</p>}<div className="fila"><button className="acepta" onClick={() => { if (c.ir) return ir(c.ir, c.id); const t = c.hacer!(); if (t) omitir(g, c.id); pon(c.id, t ?? 'Ya no se pudo: cambió la situación.') }}>Aceptar</button><button onClick={() => { omitir(g, c.id); pon(c.id, 'Omitido.') }}>Omitir</button></div></>}</section>)}
     <button className={faltan ? 'todo' : 'principal'} onClick={() => { for (const c of lista) if (!hechos[c.id]) omitir(g, c.id); seguir() }}>{faltan === 0 ? 'Seguir jugando' : lista.length === 1 ? 'Omitir y seguir jugando' : 'Omitir lo demás y seguir jugando'}</button></div></div>
 }
-export function Tablero({ g }: { g: Estado }) {
+export function Tablero({ g, vacantes }: { g: Estado; /** lleva a donde falta gente */ vacantes?: () => void }) {
   const i = indicadores(g)
   return <dl className="tablero" aria-label="Indicadores del mes">
     <div><dt><Que id="ventas">Ventas {i.mes}</Que></dt><dd>{corta(i.ventas)}</dd></div><div><dt><Que id="proyeccion">Proyección {i.mesProyeccion}</Que></dt><dd>{corta(i.proyeccion)}</dd></div><div><dt><Que id="neta">Utilidad neta</Que></dt><dd className={i.neta < -0.5 ? 'mal' : ''}>{corta(i.neta)}</dd></div>
-    <div><dt>Empleados</dt><dd>{i.empleados}</dd></div><div><dt><Que id="vacantes">Vacantes</Que></dt><dd className={i.vacantes ? 'mal' : ''}>{i.vacantes} de {i.plantilla}</dd></div><div><dt><Que id="merma">Merma</Que></dt><dd>{corta(i.merma)}{i.ventas > 0 && <small> {pct(i.mermaPct)}</small>}</dd></div>
+    <div><dt>Empleados</dt><dd>{i.empleados}</dd></div><div><dt>{i.vacantes && vacantes ? <button type="button" className="que" aria-label={`Vacantes: ${i.vacantes}. Ver dónde falta gente`} onClick={vacantes}>Vacantes</button> : <Que id="vacantes">Vacantes</Que>}</dt><dd className={i.vacantes ? 'mal' : ''}>{i.vacantes} de {i.plantilla}</dd></div><div><dt><Que id="merma">Merma</Que></dt><dd>{corta(i.merma)}{i.ventas > 0 && <small> {pct(i.mermaPct)}</small>}</dd></div>
     <div className="mio"><dt>Tu estrés</dt><dd><BarraEstres x={g.rh.dir} corta /></dd></div></dl>
 }

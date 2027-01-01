@@ -170,6 +170,10 @@ export const omitir = (g: Estado, id: string) => { g.omitidos[id] = g.dia }
 
 // ---------- Indicadores ----------
 export interface Indicadores { mes: string; ventas: number; mesProyeccion: string; proyeccion: number; empleados: number; vacantes: number; plantilla: number; merma: number; mermaPct: number; neta: number }
+/** Dónde están los lugares sin ocupar: la suma es el número de vacantes del tablero. */
+export function dondeFalta(g: Estado) {
+  return { negocios: mias(g).map(e => ({ e, n: falta(g, e) })).filter(x => x.n > 0).sort((a, b) => b.n - a.n), puestos: R.pendientes(g) }
+}
 /** El primer día de cada mes muestra el mes que acaba de cerrar. */
 export function indicadores(g: Estado): Indicadores {
   const c = g.co[0], dias = g.dia % 30, m = Math.floor(g.dia / 30), ult = c.hist.at(-1), cerrado = dias === 0 && !!ult

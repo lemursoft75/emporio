@@ -278,7 +278,14 @@ export function fijar(g: Estado, q: Empleado | Ejecutivo | Dueno, x: { nombre: s
 }
 /** Retratos que ya usa alguien más. */
 export const ocupados = (g: Estado, yo?: Ejecutivo | Dueno) => [g.rh.dir, ...ejes(g)].filter(o => o !== yo && o.foto >= 0).map(o => o.foto)
+/** En el corporativo no hay supervisores: ahí mandan las jefaturas, gerencias y direcciones. */
+export const supervisable = (e: { tipo: D.Tipo }) => e.tipo !== 'oficina'
+/** Cambia a alguien de negocio. Quien supervisaba entra a la oficina como administrativo, con el mismo sueldo. */
+export function trasladar(q: Empleado, e: Empresa) { q.emp = e.id; if (q.oficio !== 'encargado' || !supervisable(e)) { q.oficio = oficioDe(e); delete q.estres } }
+/** Partidas anteriores: había supervisores en el corporativo. */
+export function sinSupervisorEnOficina(g: Estado) { for (const e of mias(g)) if (!supervisable(e)) for (const q of enEmpresa(g, e)) if (q.oficio === 'encargado') trasladar(q, e) }
 export function ascender(g: Estado, q: Empleado) {
+  const e = g.emp.find(x => x.id === q.emp); if (e && !supervisable(e)) return
   if (!q.prep) { q.prep = true; q.hab = Math.min(90, q.hab + efecto(perfil(g, q).educacion).asc) }
   q.oficio = 'encargado'; q.estres = 40; q.sueldo = Math.max(q.sueldo, Math.round((sueldoOficio(g, 'encargado', ciDe(g, q)) * g.rh.politica) / 50) * 50)
 }

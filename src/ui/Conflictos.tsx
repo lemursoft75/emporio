@@ -16,7 +16,7 @@ function Persona({ g, id }: { g: Estado; id?: number }) {
 /** Con quién puedes dejar el asunto y qué tan arriesgado es. */
 function Delegar({ g, c, hecho }: { g: Estado; c: Caso; hecho: (t: string, j?: Jefe) => void }) {
   const l = C.delegados(g, c).slice(0, 2), alta = C.estrategico(g, c)
-  if (!l.length) return <p className="nota">{alta ? 'Es un tema estratégico: lo puedes delegar cuando tengas una gerencia o dirección de esa área.' : `Aquí no hay a quién delegarle: asciende a un supervisor en Nómina o crea una jefatura en Organigrama.${R.ejes(g).length ? ' Las gerencias y direcciones solo ven temas estratégicos.' : ''}`}</p>
+  if (!l.length) return <p className="nota">{alta ? 'Es un tema estratégico: lo puedes delegar cuando tengas una gerencia o dirección de esa área.' : `Aquí no hay a quién delegarle: ${g.emp.find(e => e.id === c.emp)?.tipo === 'oficina' ? '' : 'asciende a un supervisor en Nómina o '}crea una jefatura en Organigrama.${R.ejes(g).length ? ' Las gerencias y direcciones solo ven temas estratégicos.' : ''}`}</p>
   return <><h4>Delegarlo</h4><div className="opciones">{l.map(j => { const p = C.acierto(g, c, j), s = Math.round(j.quien.estres ?? 25)
     return <button key={j.cargo + j.nombre} className="delega" onClick={() => { const r = C.delegar(g, c, j); hecho(`${j.nombre} ${r.bien ? 'lo resolvió' : 'no lo manejó bien'}. ${r.t}`, j) }}><b>Delegar a {j.nombre}</b><small>{j.cargo[0].toUpperCase() + j.cargo.slice(1)}, habilidad {Math.round(j.hab)}{s >= 85 ? `, con ${s} % de estrés` : ''}. <b>Riesgo {C.riesgo(p)}</b>: le sale bien {Math.round(p * 10)} de cada 10 veces. Si no, {C.siFalla(c)}.</small></button> })}</div><h4>Resolverlo tú</h4></>
 }

@@ -287,6 +287,12 @@ describe('diez direcciones', () => {
     const antes = R.auxTotal(h); arreglar(h); expect((Object.values(h.rh.ej) as R.Ejecutivo[]).map(e => e.nombre + e.sueldo).sort()).toEqual(['A1', 'B2', 'C3', 'D4', 'E5', 'F6']); expect(R.auxTotal(h)).toBe(antes); expect(h.rh.ej[h.rh.casos[0].pu!]!.nombre).toBe('B')
     for (const p of Object.keys(h.rh.ej) as R.Puesto[]) { expect(R.disponible(h, p)).toBe(true); expect(R.datosPuesto(p).nombre).toBeTruthy() } const z = JSON.stringify(h.rh.ej); arreglar(h); expect(JSON.stringify(h.rh.ej)).toBe(z); correr(h, 65); cuadra(h)
   })
+  it('en el corporativo no hay supervisores', () => {
+    const g = M.nuevaPartida('merida', 'X', 9), s = M.sitio(g, 'tienda')!; g.co[0].caja += 9e6; g.co[0].capital += 9e6; const e = M.construir(g, 0, 'tienda', s.x, s.y, ['pan'])!; R.contratarVarios(g, e, 2)
+    const o: M.Empresa = { ...JSON.parse(JSON.stringify(e)), id: 901, tipo: 'oficina', nombre: 'Corporativo', u: Array(9).fill(null) }; g.emp.push(o); const [a, b] = R.enEmpresa(g, e); R.ascender(g, a); expect(a.oficio).toBe('encargado'); const k = a.sueldo
+    a.emp = o.id; arreglar(g); expect(a).toMatchObject({ oficio: 'admin', sueldo: k }); R.ascender(g, a); expect(a.oficio).toBe('admin')
+    R.ascender(g, b); R.trasladar(b, o); expect(b.oficio).toBe('admin'); R.trasladar(b, e); expect(b.oficio).toBe('ventas'); R.ascender(g, b); R.trasladar(b, e); expect(b.oficio).toBe('encargado')
+  })
   it('nadie recibe foto sin que la elijas, y una dirección abre el corporativo', () => {
     const g = M.nuevaPartida('merida', 'X', 9); g.co[0].caja += 5e6; g.co[0].capital += 5e6; const t = M.sitio(g, 'tienda')!; M.construir(g, 0, 'tienda', t.x, t.y, ['pan'])
     const ya = (p: R.Puesto) => { if (!g.rh.abiertos.includes(p)) g.rh.abiertos.push(p); R.buscar(g, p); g.rh.cand[p]!.forEach(c => { c.gen = 'h' }) }, ok = () => M.requisitos(g, 0, 'oficina', true)[0].ok

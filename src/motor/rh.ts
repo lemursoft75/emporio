@@ -328,10 +328,10 @@ export function capacitar(g: Estado, p: Puesto) {
 export const igualar = (g: Estado, p: Puesto) => { const e = g.rh.ej[p]; if (e) { e.sueldo = Math.max(e.sueldo, sueldoMercado(g, p, e.hab)); e.quejas = 0 } }
 export const liquidacion = (e: Ejecutivo) => e.sueldo * 3
 /** Renuncia de un directivo: solo se paga el finiquito. */
-export function salirDireccion(g: Estado, p: Puesto) {
+export function salirDireccion(g: Estado, p: Puesto, liquida = false) {
   const e = g.rh.ej[p]; if (!e) return 0
-  const pago = finiquito(g, e); gasto(g, pago); delete g.rh.ej[p]; buscar(g, p)
-  g.rh.bajas.unshift({ nombre: e.nombre, motivo: 'interes', pago, dia: g.dia }); g.rh.bajas.length = Math.min(200, g.rh.bajas.length); return pago
+  const pago = liquida ? indemnizacion(g, e) : finiquito(g, e); gasto(g, pago); delete g.rh.ej[p]; buscar(g, p)
+  g.rh.bajas.unshift({ nombre: e.nombre, motivo: liquida ? 'despido' : 'interes', pago, dia: g.dia }); g.rh.bajas.length = Math.min(200, g.rh.bajas.length); return pago
 }
 export function despedir(g: Estado, p: Puesto) {
   const e = g.rh.ej[p]; if (!e) return

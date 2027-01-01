@@ -445,9 +445,15 @@ describe('relaciones entre empleados', () => {
     for (const x of R.enEmpresa(g, f)) g.rh.gente.splice(g.rh.gente.indexOf(x), 1); g.rh.dueno = e.id; f.pot = 20000; R.ascender(g, q[1]); expect(C.decidir(g, c, 'separar')).toBeTruthy(); expect(q[0].emp).toBe(f.id); expect(q[1].emp).toBe(e.id)
   })
   it('desvincular paga solo el finiquito y se registra como renuncia por conflicto de intereses', () => {
-    const { g, q } = con(), c = caso(g, { b: q[1].id, evid: true }), o = C.opciones(g, c); expect(o.map(x => x.id)).toEqual(['separar', 'sale1', 'sale0', 'ambos', 'dejar']); expect(o[1].nombre).toContain(q[1].nombre); expect(o[2].nombre).toContain(q[0].nombre)
+    const { g, q } = con(), c = caso(g, { b: q[1].id, evid: true }), o = C.opciones(g, c); expect(o.map(x => x.id)).toEqual(['separar', 'sale1', 'sale0', 'ambos', 'liq1', 'liq0', 'liqambos', 'dejar']); expect(o[1].nombre).toContain(q[1].nombre); expect(o[2].nombre).toContain(q[0].nombre)
     const k = R.finiquito(g, q[0]), caja = g.co[0].caja; expect(k).toBeLessThan(R.indemnizacion(g, q[0])); C.decidir(g, c, 'sale0'); expect(g.co[0].caja).toBeCloseTo(caja - k, 4); expect(g.rh.bajas[0]).toMatchObject({ nombre: q[0].nombre, motivo: 'interes', pago: k }); expect(g.rh.gente).toContain(q[1]); cuadra(g)
-    const h = con(), d = caso(h.g, { b: h.q[1].id, evid: true }); h.q[1].hab = 10; expect(C.opciones(h.g, d).length).toBe(4); const n = h.g.rh.gente.length; C.decidir(h.g, d, 'ambos'); expect(h.g.rh.gente.length).toBe(n - 2); cuadra(h.g)
+    const h = con(), d = caso(h.g, { b: h.q[1].id, evid: true }); h.q[1].hab = 10; expect(C.opciones(h.g, d).length).toBe(6); const n = h.g.rh.gente.length; C.decidir(h.g, d, 'ambos'); expect(h.g.rh.gente.length).toBe(n - 2); cuadra(h.g)
+  })
+  it('con liquidación completa se paga más y nunca hay demanda, tampoco con un directivo', () => {
+    for (const id of ['liq0', 'liq1', 'liqambos']) for (let s = 1; s <= 25; s++) for (const alto of [false, true]) {
+      const { g, q } = con(); g.rh.sem = s * 991; ej(g, 'comercial'); const a = q[0], b = alto ? g.rh.ej.comercial! : q[1], van = id === 'liq0' ? [a] : id === 'liq1' ? [b] : [a, b], k = van.reduce((t, x) => t + R.indemnizacion(g, x), 0), caja = g.co[0].caja
+      expect(C.decidir(g, caso(g, alto ? { pu: 'comercial', nombre: b.nombre, evid: true } : { b: q[1].id, evid: true }), id)).toContain('demandarte'); expect(caja - g.co[0].caja).toBeCloseTo(k, 4); expect(g.rh.demandas.length).toBe(0); expect(g.rh.bajas.slice(0, van.length).every(x => x.motivo === 'despido')).toBe(true); expect(g.rh.gente.includes(a)).toBe(id === 'liq1'); cuadra(g)
+    }
   })
   it('no hacer nada empeora el clima, más si hay jerarquía, y vuelve a pasar', () => {
     const { g, q } = con(), c0 = g.rh.clima; C.decidir(g, caso(g, { b: q[1].id, evid: true }), 'dejar'); const baja = c0 - g.rh.clima; expect(baja).toBeGreaterThan(3); expect(q[0].amor!.dia).toBeGreaterThanOrEqual(g.dia + 60); g.rh.clima = c0; R.ascender(g, q[0]); C.decidir(g, caso(g, { b: q[1].id, evid: true }), 'dejar'); expect(c0 - g.rh.clima).toBeGreaterThan(baja)

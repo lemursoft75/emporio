@@ -47,21 +47,29 @@ const mueve = (p: [Alguien, Alguien]) => [p[1].q, p[0].q].find(q => q && q.ofici
 const reciente = (p: [Alguien, Alguien]) => (p[0].x.desde >= p[1].x.desde ? 0 : 1)
 const flojo = (p: [Alguien, Alguien]) => (p[0].x.hab <= p[1].x.hab ? 0 : 1)
 const exito = (g: Estado, c: Caso, jefe?: Jefe) => Math.min(0.9, (jefe ? 0.35 + 0.5 * (jefe.hab / 100) : 0.42 + 0.2 * (g.rh.clima / 100) + 0.13 * (g.rh.dir.energia / 100)) - (c.pu ? 0.08 : 0))
+const RENUNCIA = 'Con renuncia: cuesta menos, pero pueden demandarte', LIQUIDA = 'Con liquidación completa: cuesta más, sin riesgo de demanda'
 export function opciones(g: Estado, c: Caso): Opcion[] {
   const p = pareja(g, c), caja = g.co[0].caja; if (!p) return []
   if (!c.evid) return [{ id: 'hablar', nombre: 'Hablar con ambas personas', efecto: 'Sin evidencia es lo único que procede. Les recuerdas las reglas del trabajo; si no funciona, el asunto volverá.', prob: exito(g, c) }]
   const d = lugar(g, c), m = mueve(p), r = reciente(p), f = flojo(p), k = [0, 1].map(i => R.finiquito(g, p[i].x)), no = (v: number) => (caja < v ? 'No te alcanza para el finiquito.' : undefined)
-  const sale = (i: number, por: string): Opcion => ({ id: `sale${i}`, nombre: `Desvincular a ${p[i].x.nombre}`, efecto: `${por}. Firma su renuncia por conflicto de intereses: pagas ${pesos(k[i])} de finiquito, sin liquidación. Puede demandarte (riesgo de ${Math.round(riesgoDemanda(g, p[i].x) * 100)} %).`, peligro: true, no: no(k[i]) })
+  const sale = (i: number, por: string): Opcion => ({ id: `sale${i}`, nombre: `Desvincular a ${p[i].x.nombre}`, efecto: `${por}. Firma su renuncia por conflicto de intereses: pagas ${pesos(k[i])} de finiquito, sin liquidación. Puede demandarte (riesgo de ${Math.round(riesgoDemanda(g, p[i].x) * 100)} %).`, peligro: true, no: no(k[i]), grupo: RENUNCIA })
+  const t = [0, 1].map(i => R.indemnizacion(g, p[i].x)), noL = (v: number) => (caja < v ? 'No te alcanza para la liquidación.' : undefined)
+  const liquida = (i: number, por: string): Opcion => ({ id: `liq${i}`, nombre: `Liquidar a ${p[i].x.nombre}`, efecto: `${por}. Pagas ${pesos(t[i])} de liquidación completa y no puede demandarte.`, peligro: true, no: noL(t[i]), grupo: LIQUIDA })
+  const MENOS = 'Es quien tiene menos antigüedad', FLOJO = 'Es quien menos produce', DOS = 'Es quien tiene menos antigüedad y también quien menos produce'
   return [
     { id: 'separar', nombre: 'Separar a la pareja de sucursal', efecto: d && m ? `${m.nombre} pasa a ${d.nombre}, donde hay un puesto disponible.` : 'Una de las dos personas pasa a otra sucursal.', no: !m ? 'Ninguna de las dos puede cambiar de sucursal.' : !d ? 'No hay un puesto disponible en otra sucursal de esta ciudad.' : undefined },
-    ...(r === f ? [sale(r, 'Es quien tiene menos antigüedad y también quien menos produce')] : [sale(r, 'Es quien tiene menos antigüedad'), sale(f, 'Es quien menos produce')]),
-    { id: 'ambos', nombre: 'Desvincular a ambas personas', efecto: `Dos renuncias por conflicto de intereses: pagas ${pesos(k[0] + k[1])} de finiquitos y quedan dos vacantes. Cada persona puede demandarte.`, peligro: true, no: no(k[0] + k[1]) },
-    { id: 'dejar', nombre: 'No hacer nada', efecto: 'El clima empeora, y volverá a pasar.' },
+    ...(r === f ? [sale(r, DOS)] : [sale(r, MENOS), sale(f, FLOJO)]),
+    { id: 'ambos', nombre: 'Desvincular a ambas personas', efecto: `Dos renuncias por conflicto de intereses: pagas ${pesos(k[0] + k[1])} de finiquitos y quedan dos vacantes. Cada persona puede demandarte.`, peligro: true, no: no(k[0] + k[1]), grupo: RENUNCIA },
+    ...(r === f ? [liquida(r, DOS)] : [liquida(r, MENOS), liquida(f, FLOJO)]),
+    { id: 'liqambos', nombre: 'Liquidar a ambas personas', efecto: `Pagas ${pesos(t[0] + t[1])} de dos liquidaciones completas y quedan dos vacantes. Nadie puede demandarte.`, peligro: true, no: noL(t[0] + t[1]), grupo: LIQUIDA },
+    { id: 'dejar', nombre: 'No hacer nada', efecto: 'El clima empeora, y volverá a pasar.', grupo: 'Dejarlo pasar' },
   ]
 }
 
 // ---------- Decidir ----------
-function sale(g: Estado, p: Alguien, emp: number) {
+/** Con renuncia se paga el finiquito y puede demandar; con liquidación completa ya no hay nada que reclamar. */
+function sale(g: Estado, p: Alguien, emp: number, liquida = false) {
+  if (liquida) { const k = R.indemnizacion(g, p.x); if (p.q) R.salir(g, p.q, 'despido'); else R.salirDireccion(g, p.pu!, true); return k }
   quiza(g, emp, p.x)
   if (p.q) { const k = R.finiquito(g, p.q); R.salir(g, p.q, 'interes'); return k }
   return R.salirDireccion(g, p.pu!)
@@ -74,10 +82,11 @@ export function decidir(g: Estado, c: Caso, id: string, jefe?: Jefe): { t: strin
   if (id === 'dejar') { if (c.evid) otra(60, 60); else otra(12, 25); return { t: c.evid ? `Nadie hizo nada con ${dos}. El equipo habla de favoritismos y el ambiente empeora.` : `Nadie habló con ${dos} y el rumor creció.`, ok: false, animo: (c.evid ? -7 : -2) * peso } }
   if (id === 'separar') { const m = mueve(p), d = lugar(g, c); if (!m || !d) return null; m.emp = d.id; return { t: `${m.nombre} pasó a ${d.nombre}. Siguen trabajando para ti, sin mezclar las cosas.`, ok: true, animo: 1 } }
   if (id === 'ambos') { const k = sale(g, p[0], c.emp) + sale(g, p[1], c.emp); return { t: `${dos} firmaron su renuncia por conflicto de intereses. Pagaste ${pesos(k)} de finiquitos.`, ok: true, animo: -4 } }
-  const i = id === 'sale1' ? 1 : 0, va = p[i], queda = p[1 - i], k = sale(g, va, c.emp); let mas = ''
+  if (id === 'liqambos') { const k = sale(g, p[0], c.emp, true) + sale(g, p[1], c.emp, true); return { t: `Liquidaste a ${dos} conforme a la ley. Pagaste ${pesos(k)} y no pueden demandarte.`, ok: true, animo: -4 } }
+  const liq = id.startsWith('liq'), i = id.endsWith('1') ? 1 : 0, va = p[i], queda = p[1 - i], k = sale(g, va, c.emp, liq); let mas = ''
   // Quien se queda puede tomarlo mal.
   if (queda.q) { queda.q.tenso = g.dia + 60; if (R.dado(g) < 0.25) { queda.q.seVa ??= g.dia + 5 + Math.floor(R.dado(g) * 20); mas = ` ${queda.x.nombre} lo tomó muy mal.` } } else sumar(queda.x, 12)
-  return { t: `${va.x.nombre} firmó su renuncia por conflicto de intereses. Pagaste ${pesos(k)} de finiquito.${mas}`, ok: true, animo: -2 }
+  return { t: liq ? `Liquidaste a ${va.x.nombre} conforme a la ley. Pagaste ${pesos(k)} y no puede demandarte.${mas}` : `${va.x.nombre} firmó su renuncia por conflicto de intereses. Pagaste ${pesos(k)} de finiquito.${mas}`, ok: true, animo: -2 }
 }
 /** Lo que haría alguien con criterio: hablar, separar y, si no hay lugar, que salga quien menos aporta. */
 export function sensata(g: Estado, c: Caso) {

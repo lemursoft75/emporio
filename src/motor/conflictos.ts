@@ -20,7 +20,7 @@ export interface Caso {
   /** clase de problema con proveedor o equipo */ sub?: string; /** producto */ p?: string; /** pesos en juego */ monto?: number; /** ya falló la reparación barata */ fallo?: boolean
 }
 export interface Resuelto { dia: number; tipo: TipoCaso; txt: string; quien: string; ok: boolean; tit?: string }
-export interface Opcion { id: string; nombre: string; efecto: string; /** de 0 a 1 */ prob?: number; /** por qué no se puede */ no?: string; peligro?: boolean }
+export interface Opcion { /** encabezado bajo el que se muestra */ grupo?: string; id: string; nombre: string; efecto: string; /** de 0 a 1 */ prob?: number; /** por qué no se puede */ no?: string; peligro?: boolean }
 
 export const TITULO: Record<TipoCaso, string> = { pleito: 'Pleito entre empleados', insubordinacion: 'Insubordinación', retardo: 'Llega tarde', falta: 'No se presentó', abandono: 'Se fue sin avisar', romance: 'Relación entre empleados', demanda: 'Demanda laboral', proveedor: 'Proveedor', equipo: 'Equipo descompuesto', cliente: 'Un cliente se queja' }
 /** Los que no son del personal. */
